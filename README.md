@@ -1,5 +1,7 @@
 # Pocket Industries
 
+[Play Pocket Industries on GitHub Pages](https://lasseastrup.github.io/gamejam-planet/)
+
 Grow a garden of factory worlds. Turn nectar and dew into silk, raise a fleet of wisps and send it into orbit to reclaim four neighboring planets. The twelve field orders lead from one small factory on Bramblewick to the first world you grow yourself.
 
 ![A working production line on Bramblewick](docs/pocket-industries.jpg)
@@ -61,6 +63,10 @@ Open the URL Vite prints. The build in `dist/` uses relative paths and can be se
 For the desktop and touch browser tests, install Chromium once with `npx playwright install chromium`, then run `npm run test:browser`. To use an existing installation, set the `CHROMIUM` environment variable to its executable path. The test starts its own local server against a production build. Set `GAME_SCREENSHOT` to a JPEG path to capture the first production line.
 
 Machine portraits are rendered from the game models. With the Vite development server running on its default port, run `npm run icons` to regenerate the WebP files. For a different port, supply the URL of `icons.html` as the first argument.
+
+## Deployment
+
+Every push to `main` runs the tests and production build. [The Pages workflow](https://github.com/lasseastrup/gamejam-planet/actions/workflows/pages.yml) publishes `dist/` after both pass. To redeploy manually, select **Run workflow** on `main`. Keep **Settings → Pages → Source** set to **GitHub Actions**.
 
 ## Where to work
 
