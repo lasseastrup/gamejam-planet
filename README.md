@@ -20,6 +20,14 @@ Every planet starts without industrial buildings or belts. Cottages are part of 
 
 Drag to orbit the planet. Scroll or pinch to zoom from 0.7× to 1.3×. Press **R** to return to the starting view. Select a building to inspect it, enable vault imports, change its route or upgrade it. The production list locates buildings on the far side.
 
+## Building rows
+
+Select a machine and tap to build one. An isolated building offers eight nearby positions, wherever the terrain is suitable. Place a neighbor on a dot to set the local grid direction. You can start a separate grid farther away. Hold **Alt** or tap **Snap on** to place freely.
+
+Drag on the surface to preview a row. Start from an existing building to extend its line without paying for the starting building again. Start on a dot beside the line to lay out a parallel row. The count and total price update as you drag. Release to review, then select **Build** or press **Enter**. Drag again to change the row, or cancel with **×** or **Esc**. A red cross marks a blocked site. You need valid sites and enough crowns for the entire row.
+
+With a machine selected, drag from space to orbit. Two fingers can orbit or zoom. The Starport remains a single permanent placement. Belts are always freehand.
+
 ## Drawing belts
 
 Drag from a supplier or its name with the **Belt** tool. The dashed line follows your stroke and turns mint over a valid destination. A winding route takes longer to travel.
@@ -42,7 +50,7 @@ The tray starts with the Starport alone. After you place one, its shortcut goes 
 
 ## Factory rules
 
-- An Apiary near trees and a pump in shallow water gain 30% more production speed. Each grid is local. Demand above capacity slows every machine on that planet.
+- An Apiary near trees and a pump in shallow water gain 30% more production speed. Each planet has its own power grid. Demand above capacity slows every machine on that planet.
 - A Silk mill uses two nectar and one dew. A Hatchery uses one silk and one dew. A Seed spire uses two wisps and three nectar.
 - Each supplier needs one player-built output belt. A gold dot marks an unconnected output. An exclamation mark indicates a missing input. If the destination fills up, the supplier waits for space.
 - Belts are free. Use **Belt** again to replace a route or tap **×** beside the output in the machine inspector to disconnect it. Cargo already on a belt finishes its journey. Recycling a machine removes its belts and returns stranded goods to the vault without a delivery reward.
@@ -58,7 +66,10 @@ The tray starts with the Starport alone. After you place one, its shortcut goes 
 | Select an unlocked building    | 1–6                 |
 | Draw belts                     | 7                   |
 | Recycle                        | 8                   |
-| Place several of one building  | Shift + click       |
+| Repeat single placement        | Shift + click       |
+| Preview a row                  | Drag on the planet  |
+| Confirm a row                  | Enter               |
+| Temporarily disable snapping   | Hold Alt            |
 | Orbit the planet               | Drag or arrow keys  |
 | Reset the camera               | R                   |
 | Hide or restore controls       | H                   |
@@ -104,6 +115,7 @@ Every push to `main` runs the tests and production build. [The Pages workflow](h
 | ------------------------------------------------ | ---------------------------------------------------------------- |
 | `src/catalog.ts`                                 | Recipes, economies, world bonuses and field orders               |
 | `src/sim.ts`                                     | Fixed-step factory model, freight, upgrades and offline progress |
+| `src/construction.ts`                            | Local alignment, row previews and purchases                      |
 | `src/belts.ts`                                   | Surface stroke smoothing, belt geometry and travel distance      |
 | `src/terrain.ts`                                 | Terrain and placement requirements                               |
 | `src/orbit.ts`, `src/planet.ts`, `src/models.ts` | Three.js camera, curved routes, models and rendering             |

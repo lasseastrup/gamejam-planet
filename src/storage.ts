@@ -46,6 +46,7 @@ export function decode(text: string): Game {
           s.level <= 6,
       )
       check(validDirection(s.at))
+      check(s.pole === undefined || validDirection(s.pole))
       check(s.bends === undefined || (s.target !== null && validBends(s.bends)))
       check(whole(s.paid) && stockOk(s.inputs) && positive(s.progress) && s.progress <= 1)
       // In saves predating this flag, the game placed every Starport.

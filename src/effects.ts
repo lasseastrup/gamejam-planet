@@ -1,3 +1,4 @@
+import type { Plan } from './construction'
 import { halo, glint } from './sky'
 import { canRoute, missing, type Building } from './sim'
 import { machines, type Direction } from './catalog'
@@ -254,12 +255,86 @@ function drawWarnings(view: Globe) {
   }
 }
 
-export function paintFX(t: number, dt: number, v: Globe, b?: Siege, aim?: number, routing?: Routing) {
+export interface ConstructionOverlay {
+  dots: Direction[]
+  plan?: Plan
+  row?: boolean
+}
+
+function drawConstruction(view: Globe, { dots, plan, row }: ConstructionOverlay) {
+  ctx.save()
+  const outline = '#0a213cdd'
+  const mint = '#85ffdb'
+  // Only draw the nearby district. A dark rim keeps the lights legible
+  // against both pale beaches and forest shadows.
+  ctx.lineWidth = 1.4
+  ctx.strokeStyle = outline
+  ctx.fillStyle = '#b7ffe6cf'
+  for (const at of dots) {
+    const p = view.screen(at, 0.008)
+    if (!p) continue
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, Math.max(2, Math.min(3, view.radius * 0.011)), 0, tau)
+    ctx.fill()
+    ctx.stroke()
+  }
+  if (plan) {
+    const size = Math.max(6, view.radius * sizeOf(plan.kind) * 1.43)
+    let prev = plan.anchor && view.screen(plan.anchor.at, 0.015)
+    for (const lot of plan.lots) {
+      const p = view.screen(lot.at, 0.015)
+      if (p) {
+        const color = lot.error ? '#ff8984' : mint
+        if (prev) {
+          ctx.beginPath()
+          const angle = Math.atan2(p.y - prev.y, p.x - prev.x)
+          const dx = Math.cos(angle) * size,
+            dy = Math.sin(angle) * size
+          ctx.moveTo(prev.x + dx, prev.y + dy)
+          ctx.lineTo(p.x - dx, p.y - dy)
+          ctx.setLineDash([3, 3])
+          ctx.strokeStyle = color
+          ctx.lineWidth = 2
+          ctx.stroke()
+          ctx.setLineDash([])
+        }
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, size, 0, tau)
+        if (lot.error) {
+          const d = size * 0.46
+          ctx.moveTo(p.x - d, p.y - d)
+          ctx.lineTo(p.x + d, p.y + d)
+          ctx.moveTo(p.x - d, p.y + d)
+          ctx.lineTo(p.x + d, p.y - d)
+        }
+        ctx.lineWidth = 3.8
+        ctx.strokeStyle = outline
+        ctx.stroke()
+        ctx.lineWidth = row || plan.pole ? 2 : 1.5
+        ctx.strokeStyle = color
+        ctx.stroke()
+      }
+      prev = p
+    }
+  }
+  ctx.restore()
+}
+
+export function paintFX(
+  t: number,
+  dt: number,
+  v: Globe,
+  b?: Siege,
+  aim?: number,
+  routing?: Routing,
+  construction?: ConstructionOverlay,
+) {
   ctx.clearRect(0, 0, innerWidth, innerHeight)
   if (!routing) tags.length = 0
   if (b) drawCombat(b, v, aim)
   else if (!document.getElementById('hud')!.hidden) {
     if (routing) drawPorts(v, routing, t)
+    else if (construction) drawConstruction(v, construction)
     else drawWarnings(v)
     for (let i = sparks.length - 1; i >= 0; i--) {
       const spark = sparks[i]

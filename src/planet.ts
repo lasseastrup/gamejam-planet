@@ -1,3 +1,4 @@
+import type { Lot } from './construction'
 import { beltPath } from './belts'
 import { OrbitCamera } from './orbit'
 import { bakeSurface } from './lightweight'
@@ -128,7 +129,13 @@ export class Globe {
     new T.TorusGeometry(1, 0.052, 6, 56),
     new T.MeshBasicMaterial({ color: 0xffe98a }),
   )
-  private ghost?: T.Group
+  private ghosts = new T.Group()
+  private previewMaterial = new T.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.79,
+    depthWrite: false,
+  })
   private globe!: PlanetView
   private high = false
   private soft = false
@@ -171,9 +178,9 @@ export class Globe {
     this.surfaceMask.renderOrder = -10
     this.surfaceMask.visible = false
     this.scene.add(this.haze, this.orbit, this.surfaceMask)
-    this.scene.add(this.factories, this.parcels, this.ring)
+    this.scene.add(this.factories, this.parcels, this.ring, this.ghosts)
     this.ring.geometry.rotateX(-Math.PI / 2)
-    this.ring.visible = false
+    this.ring.visible = this.ghosts.visible = false
     sunshine(this.scene)
     this.orbit.rotateZ(0.32)
     this.orbit.rotateX(-0.29)
@@ -353,15 +360,27 @@ export class Globe {
     const side = this.side
     return { x: this.center.x + (ndc.x * side) / 2, y: this.center.y - (ndc.y * side) / 2 }
   }
-  surfaceAt(x: number, y: number) {
+  surfaceAt(x: number, y: number, followGround = false) {
     const side = this.side
     const ray = new T.Raycaster()
     ray.setFromCamera(
       new T.Vector2(((x - this.center.x) * 2) / side, ((this.center.y - y) * 2) / side),
       this.camera,
     )
-    const point = ray.ray.intersectSphere(new T.Sphere(new V(), 1.012), new V())
-    return point?.normalize().toArray()
+    const sphere = new T.Sphere(new V(), 1.012)
+    const point = ray.ray.intersectSphere(sphere, new V())
+    if (!point) return
+    let at = point.normalize().toArray()
+    if (followGround) {
+      // Project back onto the raised terrain so tapping a guide near the
+      // limb still lands on the same cell that is drawn on screen.
+      for (let i = 0; i < 2; i++) {
+        sphere.radius = this.land.ground(at).radius + 0.008
+        if (!ray.ray.intersectSphere(sphere, point)) break
+        at = point.normalize().toArray()
+      }
+    }
+    return at
   }
   pick(x: number, y: number) {
     const mouse = new T.Vector2(x, y)
@@ -378,30 +397,43 @@ export class Globe {
     }
     return { at: this.surfaceAt(x, y), building }
   }
-  highlight(at?: Direction, kind?: Kind, error = false) {
+  screenRight(): Direction {
+    return new V(1, 0, 0).applyQuaternion(this.camera.quaternion).toArray()
+  }
+  highlight(at?: Direction) {
     this.ring.visible = !!at
-    this.hovering = !!kind
-    if (this.ghost && this.ghost.name !== kind) {
-      this.scene.remove(this.ghost)
-      this.ghost = undefined
-    }
+    this.ghosts.visible = this.hovering = false
     if (!at) return
-    const r = this.land.ground(at).radius
-    face(this.ring, at, r + 0.014)
-    this.ring.material.color.setHex(error ? 0xff594e : kind ? 0x5effbb : 0xffdb60)
+    face(this.ring, at, this.land.ground(at).radius + 0.014)
+    this.ring.material.color.setHex(0xffdb60)
     this.ring.scale.setScalar(Math.max(0.048, 10 / this.radius))
-    if (kind && !error) {
-      if (!this.ghost) {
-        this.ghost = miniature(kind)
-        this.ghost.name = kind
-        this.ghost.scale.setScalar(sizeOf(kind))
-        this.scene.add(this.ghost)
-      }
-      face(this.ghost, at, r)
-    } else if (this.ghost) {
-      this.scene.remove(this.ghost)
-      this.ghost = undefined
+  }
+
+  // Keep the models in a separate layer so they never enter the terrain
+  // cache. Reuse the same meshes as the player adjusts a row.
+  previewLots(kind: Kind, lots: Lot[]) {
+    this.ring.visible = false
+    this.ghosts.visible = this.hovering = true
+    if (this.ghosts.name !== kind) {
+      this.ghosts.clear()
+      this.ghosts.name = kind
     }
+    while (this.ghosts.children.length < lots.length) {
+      const ghost = miniature(kind)
+      ghost.scale.setScalar(sizeOf(kind))
+      ghost.traverse((m) => {
+        if (m instanceof T.Mesh) {
+          m.material = this.previewMaterial
+          m.layers.set(0)
+        }
+      })
+      this.ghosts.add(ghost)
+    }
+    this.ghosts.children.forEach((ghost, i) => {
+      const lot = lots[i]
+      ghost.visible = !!lot && !lot.error
+      if (ghost.visible) face(ghost, lot.at, this.land.ground(lot.at).radius + 0.01)
+    })
   }
 
   draw(t: number, dt: number, partial = 0) {
@@ -450,8 +482,7 @@ export class Globe {
     this.still.hidden = false
     const base = this.globe.root
     if (this.stale) {
-      const layers = [this.factories, this.parcels, this.orbit, this.ring]
-      if (this.ghost) layers.push(this.ghost)
+      const layers = [this.factories, this.parcels, this.orbit, this.ring, this.ghosts]
       const visibility = layers.map((layer) => layer.visible)
       layers.forEach((layer) => (layer.visible = false))
       this.renderer.render(this.scene, this.camera)

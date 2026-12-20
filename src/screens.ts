@@ -543,6 +543,8 @@ export function guide() {
   return (
     '<p>Start each world by placing a free Starport on land. This permanent building powers your first machines and connects your world to the shared vault.</p>' +
     '<h3>Building from orbit</h3><p>Drag or use the arrow keys to orbit the planet. Pinch or scroll to zoom. Press R to reset the camera. Pick a tool, then tap a site. Hold Shift to build again. Select a building to upgrade it or change its output.</p>' +
+    '<h3>Aligning factories</h3><p>Place one building anywhere it fits. Pick a nearby dot for the second building to set the grid direction. The dots follow the planet as you orbit. Hold Alt or tap Snap on to place freely.</p>' +
+    '<h3>Building rows</h3><p>With a machine selected, drag on the planet to lay out a row. Start on an existing building to extend it, or start on a dot beside it for a parallel row. Drag from space to orbit while building.</p><p>Release to check the total cost. Red crosses mark blocked sites. Drag again to adjust, choose Build or press Enter to confirm, or cancel with × or Esc. You only pay when you confirm. Draw each output belt yourself.</p>' +
     kinds
       .map(
         (k) =>

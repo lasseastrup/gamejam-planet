@@ -1,4 +1,5 @@
 import './style.css'
+import { construct, gridSlots, placementAt, planConstruction, type Plan } from './construction'
 import { sampleStroke, smoothBends } from './belts'
 import { Globe } from './planet'
 import { art, icon, type Glyph } from './art'
@@ -20,7 +21,6 @@ import {
   current,
   grid,
   tick,
-  build,
   recycle,
   route,
   find,
@@ -37,7 +37,7 @@ import {
 } from './sim'
 import { siege, pulse, fight, type Siege } from './battle'
 import { OrbitSky } from './sky'
-import { beltPort, burst, floating, paintFX, resizeEffects } from './effects'
+import { beltPort, burst, floating, paintFX, resizeEffects, type ConstructionOverlay } from './effects'
 import { enable, wake, tone, flourish } from './audio'
 import { backup, decode, read, save } from './storage'
 import {
@@ -79,6 +79,11 @@ let tool: Tool | undefined
 let supplier: Building | undefined
 let stroke: Direction[] = []
 let drawing: number | undefined
+let snapEnabled = true,
+  altHeld = false
+let overlay: ConstructionOverlay | undefined
+let row: { kind: Kind; start: Direction; pointer?: number; plan?: Plan } | undefined
+let rowMarkup = ''
 let battle: Siege | undefined
 let aim: number | undefined
 let menu = ''
@@ -238,6 +243,7 @@ function hud() {
     art('power') + '<b>' + load + ' / ' + power + '</b> ' + (load > power ? 'Low power' : 'Power'),
   )
   updateTray()
+  if (row?.plan) showRowCost(row.plan)
   document.querySelector('#side [data-do="research"]')?.classList.toggle(
     'ready',
     studies.some((_, i) => g.research[i] < 5 && afford(g.bag, studyCost(g, i))),
@@ -278,6 +284,8 @@ function hud() {
 }
 
 function cancel() {
+  row = overlay = undefined
+  rowMarkup = ''
   tool = undefined
   supplier = undefined
   stroke = []
@@ -323,15 +331,56 @@ function select(k: Tool) {
   if (k === 'belt') chooseSupplier()
   else if (k === 'hub') mode('Free Starport · Choose a permanent site on land')
   else if (k === 'bulldoze') mode('Choose a building to recycle')
-  else
-    mode(
-      name(k) +
-        ' ' +
-        item('coin', machines[k].gold) +
-        ' · ' +
-        (k === 'pump' ? 'Water' : k === 'wind' ? 'Anywhere' : 'Land'),
-    )
+  else {
+    cursor = undefined
+    $('message').hidden = true
+    showBuildTool(k)
+    previewPlacement()
+  }
 }
+
+function showBuildTool(kind: Kind) {
+  rowMarkup = ''
+  const snap = snapEnabled && !altHeld
+  const label = kind === 'pump' ? 'Water' : kind === 'wind' ? 'Anywhere' : 'Land'
+  mode(
+    '<span class="build-info"><b>' +
+      name(kind) +
+      '</b><small>' +
+      label +
+      ' · Drag for a row</small></span>' +
+      item('coin', machines[kind].gold) +
+      '<button data-do="snap" class="snap" aria-pressed="' +
+      snap +
+      '" title="Toggle grid snapping · Hold Alt for free placement">' +
+      (snap ? 'Snap on' : 'Free') +
+      '</button>',
+  )
+}
+
+function showRowCost(plan: Plan) {
+  const short = Math.ceil(plan.cost - g.bag.coin)
+  const issue = plan.error || (short > 0 ? 'Need ' + num(short) + ' more crowns' : '')
+  const moving = row?.pointer !== undefined
+  const markup =
+    '<span class="build-info"><b>' +
+    plan.lots.length +
+    ' × ' +
+    name(plan.kind) +
+    '</b><small class="' +
+    (issue ? 'bad' : '') +
+    '">' +
+    (issue || (moving ? 'Release to review' : 'Drag again to adjust')) +
+    '</small></span>' +
+    item('coin', plan.cost, short > 0) +
+    (moving
+      ? ''
+      : '<button data-do="construct" class="belt-done" ' + (issue ? 'disabled' : '') + '>Build</button>')
+  if (markup === rowMarkup) return
+  rowMarkup = markup
+  mode(markup)
+}
+
 function showInspector(b: Building) {
   cancel()
   building = b
@@ -495,29 +544,29 @@ function finishFight(result: 'won' | 'lost' | 'retreat') {
         btn('research', 'Research'),
     )
 }
-function placement(k: Kind, at: Direction, x: number, y: number, repeat: boolean) {
-  if (unlockHint(g, k)) return cancel()
-  const loc = view.land.preview(k, at)
-  if (loc.error) {
-    notify(loc.error)
+function placement(plan: Plan, repeat = false) {
+  const { kind: k, lots } = plan
+  if (plan.error) return notify(plan.error)
+  if (!construct(g, view.land, plan)) {
+    notify(g.bag.coin < plan.cost ? 'Need more crowns. Tap your Starport to collect.' : 'Choose another site')
     return
   }
-  if (!spend(g.bag, { coin: machines[k].gold })) {
-    notify('Need more crowns. Tap your Starport to collect.')
-    return
-  }
-  const b = build(current(g), k, at, loc.bonus)
   view.rebuild()
-  burst(x, y)
+  for (const lot of lots) {
+    const p = view.screen(lot.at, 0.025)
+    if (p) burst(p.x, p.y, '#ffde77', lots.length > 1 ? 6 : 16)
+  }
   tone(330, 615)
   if (!repeat || k === 'hub') cancel()
+  else clearRow()
   if (grid(current(g)).efficiency < 1)
     notify(unlockHint(g, 'wind') ? 'Low power · Upgrade your Starport' : 'Low power · Build a Windmill')
   else
     notify(
-      name(k) +
+      (lots.length > 1 ? lots.length + ' × ' : '') +
+        name(k) +
         ' built' +
-        (b.bonus ? ' · +30% yield' : '') +
+        (lots.length === 1 && lots[0].bonus ? ' · +30% yield' : '') +
         (machines[k].output ? ' · Connect with Belt' : ''),
     )
   hud()
@@ -537,7 +586,14 @@ function tap(x: number, y: number, repeat: boolean) {
     return
   }
   if (tool === 'belt') return endStroke(x, y, false)
-  const { at, building: b } = view.pick(x, y)
+  if (tool && tool !== 'bulldoze') {
+    if (row) return clearRow()
+    const at = view.surfaceAt(x, y, true)
+    if (at) placement(planConstruction(view.land, tool, siteAt(tool, at).origin), repeat)
+    else notify('Choose a spot on the planet')
+    return
+  }
+  const { building: b } = view.pick(x, y)
   if (tool === 'bulldoze') {
     if (!b?.id) {
       notify('Choose a machine other than the Starport')
@@ -545,9 +601,6 @@ function tap(x: number, y: number, repeat: boolean) {
     }
     building = b
     act('remove')
-  } else if (tool) {
-    if (at) placement(tool, view.land.snap(tool, at), x, y, repeat)
-    else notify('Choose a spot on the planet')
   } else if (b) {
     if (!b.id) {
       tapHub(b)
@@ -610,6 +663,16 @@ function act(action: string) {
   const b = building
   $('help').hidden = true
   switch (cmd) {
+    case 'snap':
+      if (isMachine(tool) && !row) {
+        snapEnabled = !snapEnabled
+        showBuildTool(tool)
+        previewPlacement()
+      }
+      break
+    case 'construct':
+      if (row?.plan && row.pointer === undefined) placement(row.plan)
+      break
     case 'cancel':
       cancel()
       break
@@ -870,7 +933,7 @@ dialog.oncancel = (e) => {
   e.preventDefault()
   close()
 }
-type Contact = { x: number; y: number; moved: boolean; port?: Building }
+type Contact = { x: number; y: number; moved: boolean; port?: Building; from?: Direction }
 const contacts = new Map<number, Contact>()
 let cursor: { x: number; y: number } | undefined
 
@@ -879,12 +942,91 @@ function pinchDistance() {
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
 
+function isMachine(k: Tool | undefined): k is Exclude<Kind, 'hub'> {
+  return !!k && k !== 'hub' && k !== 'belt' && k !== 'bulldoze'
+}
+function siteAt(k: Kind, at: Direction, dragging = false) {
+  return placementAt(
+    current(g).sites,
+    view.land,
+    k,
+    at,
+    view.screenRight(),
+    k !== 'hub' && (!snapEnabled || altHeld),
+    dragging,
+  )
+}
+
+function clearRow() {
+  row = overlay = cursor = undefined
+  view.highlight()
+  if (isMachine(tool)) {
+    showBuildTool(tool)
+    previewPlacement()
+  }
+}
+
 function previewPlacement() {
-  if (!tool || tool === 'belt' || tool === 'bulldoze') return
-  const at = cursor && view.pick(cursor.x, cursor.y).at
-  if (!at) return view.highlight()
-  const snapped = view.land.snap(tool, at)
-  view.highlight(snapped, tool, !!view.land.preview(tool, snapped).error)
+  if (!tool || tool === 'belt' || tool === 'bulldoze' || row) return
+  const at = cursor && view.surfaceAt(cursor.x, cursor.y, true)
+  if (!at) {
+    view.highlight()
+    overlay = undefined
+    // A touchscreen has no hover. Reveal the nearest visible patches
+    // of grid when a tool is picked, without blanketing the whole world.
+    if (!cursor && snapEnabled && !altHeld && tool !== 'hub' && !contacts.size) {
+      const dots: Direction[] = []
+      const right = view.screenRight()
+      const front = view.camera.position.clone().normalize()
+      const score = (b: Building) => front.x * b.at[0] + front.y * b.at[1] + front.z * b.at[2]
+      const visible = current(g)
+        .sites.filter((b) => score(b) > 0.26)
+        .sort((a, b) => score(b) - score(a))
+      for (const site of visible.slice(0, 4)) {
+        for (const slot of gridSlots(site, right)) {
+          if (!view.land.preview(tool, slot.at).error) dots.push(slot.at)
+        }
+        if (dots.length >= 30) break
+      }
+      overlay = { dots }
+    }
+    return
+  }
+  const { origin, dots } = siteAt(tool, at)
+  const plan = planConstruction(view.land, tool, origin)
+  overlay = { dots, plan }
+  view.previewLots(tool, plan.lots)
+}
+
+function previewRow(x: number, y: number) {
+  if (!row) return
+  const end = view.surfaceAt(x, y, true)
+  if (!end) {
+    overlay = row.plan = undefined
+    rowMarkup = ''
+    view.highlight()
+    mode('Return to the planet to continue')
+    return
+  }
+  const { origin } = siteAt(row.kind, row.start, true)
+  const plan = planConstruction(view.land, row.kind, origin, end)
+  row.plan = plan
+  showRowCost(plan)
+  overlay = { dots: [], plan, row: true }
+  view.previewLots(row.kind, plan.lots)
+}
+
+function setAlt(held: boolean) {
+  if (altHeld === held) return
+  altHeld = held
+  if (!isMachine(tool)) return
+  if (row) {
+    const point = row.pointer !== undefined && contacts.get(row.pointer)
+    if (point) previewRow(point.x, point.y)
+  } else {
+    showBuildTool(tool)
+    previewPlacement()
+  }
 }
 
 // The globe uses pointer events for every gesture. Suppress the browser's
@@ -898,6 +1040,10 @@ stage.onpointerdown = (e) => {
   const x = e.clientX,
     y = e.clientY
   const touch: Contact = { x, y, moved: false }
+  if (!battle && isMachine(tool) && !contacts.size) {
+    setAlt(e.altKey)
+    touch.from = view.surfaceAt(x, y, true)
+  }
   if (!battle && tool === 'belt' && contacts.size === 0) {
     const port = beltAt(x, y)
     const tip = stroke.at(-1)
@@ -909,6 +1055,7 @@ stage.onpointerdown = (e) => {
   if (battle) aimAt(e)
   if (contacts.size === 2) {
     if (drawing !== undefined) chooseSupplier()
+    if (row?.pointer !== undefined) clearRow()
     // Lifting either finger after a pinch must never place a building.
     for (const point of contacts.values()) point.moved = true
     cursor = undefined
@@ -923,6 +1070,7 @@ stage.onpointermove = (e) => {
   }
   const x = e.clientX,
     y = e.clientY
+  if (isMachine(tool)) setAlt(e.altKey)
   if (!point) {
     if (!contacts.size && e.pointerType !== 'touch') {
       cursor = { x, y }
@@ -933,6 +1081,18 @@ stage.onpointermove = (e) => {
   const dx = x - point.x,
     dy = y - point.y
   if (!point.moved && Math.hypot(dx, dy) < 4) return
+  if (!point.moved && point.from && isMachine(tool)) {
+    point.moved = true
+    row = { kind: tool, start: point.from, pointer: e.pointerId }
+    $('message').hidden = true
+    cursor = undefined
+  }
+  if (row?.pointer === e.pointerId) {
+    point.x = x
+    point.y = y
+    previewRow(x, y)
+    return
+  }
   if (!point.moved && point.port && tool === 'belt') {
     point.moved = true
     if (!supplier) reroute(point.port)
@@ -968,14 +1128,25 @@ stage.onpointermove = (e) => {
 }
 function release(e: PointerEvent) {
   if (!contacts.delete(e.pointerId)) return
+  if (row?.pointer === e.pointerId) clearRow()
   if (drawing === e.pointerId) chooseSupplier()
   if (!contacts.size) {
     aim = undefined
     stage.classList.remove('drag')
+    if (isMachine(tool) && !row && e.pointerType === 'touch') previewPlacement()
   }
 }
 stage.onpointerup = (e) => {
   const point = contacts.get(e.pointerId)
+  if (isMachine(tool)) setAlt(e.altKey)
+  if (row?.pointer === e.pointerId) {
+    previewRow(e.clientX, e.clientY)
+    if (!row.plan || !row.plan.lots.length || paused || battle || dialog.open) clearRow()
+    else {
+      row.pointer = undefined
+      showRowCost(row.plan)
+    }
+  }
   if (drawing === e.pointerId) {
     drawing = undefined
     cursor = undefined
@@ -998,10 +1169,19 @@ stage.onwheel = (e) => {
   if (battle || paused) return
   e.preventDefault()
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stage.clientHeight : 1
-  if (drawing !== undefined) return
+  if (drawing !== undefined || row?.pointer !== undefined) return
   view.camera.dolly(0.95 ** (e.deltaY * unit * 0.009))
 }
+window.addEventListener('blur', () => setAlt(false))
+document.addEventListener('keyup', (e) => {
+  if (e.key === 'Alt') setAlt(false)
+})
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Alt' && isMachine(tool) && !dialog.open) {
+    e.preventDefault()
+    setAlt(true)
+    return
+  }
   if (e.metaKey || e.ctrlKey || e.altKey || (e.repeat && !e.key.startsWith('Arrow'))) return
   if (dialog.open) {
     if (paused && e.code === 'Space') {
@@ -1019,6 +1199,16 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') act('retreat')
     return
   }
+  if (
+    e.key === 'Enter' &&
+    row?.plan &&
+    row.pointer === undefined &&
+    !(e.target instanceof HTMLButtonElement)
+  ) {
+    e.preventDefault()
+    placement(row.plan, e.shiftKey)
+    return
+  }
   if (e.key === 'Escape') {
     $('hud').hidden = false
     cancel()
@@ -1034,7 +1224,7 @@ document.addEventListener('keydown', (e) => {
     const k = e.key === '1' && !current(g).sites.length ? 'hub' : tools[Number(e.key) - 1]
     if (shownTools.includes(k)) select(k)
   }
-  if (drawing !== undefined) return
+  if (drawing !== undefined || row?.pointer !== undefined) return
   if (e.key === 'ArrowLeft') view.camera.orbit(-24, 0, stage.clientHeight)
   if (e.key === 'ArrowRight') view.camera.orbit(24, 0, stage.clientHeight)
   if (e.key === 'ArrowUp') view.camera.orbit(0, -24, stage.clientHeight)
@@ -1080,7 +1270,7 @@ function frame(now: number) {
   const dt = Math.max(0, Math.min(0.8, (now - last) / 1000))
   last = now
   if (!paused && !document.hidden) {
-    if (view.advanceCamera(dt) && cursor) previewPlacement()
+    if (view.advanceCamera(dt) && (cursor || (isMachine(tool) && !contacts.size))) previewPlacement()
     elapsed += dt
     bank += dt * (battle ? 1 : speed)
     // A Seed spire cannot import the fleet currently defending another world.
@@ -1133,6 +1323,7 @@ function frame(now: number) {
       battle,
       aim,
       tool === 'belt' ? { supplier, cursor, stroke, drawing: drawing !== undefined } : undefined,
+      overlay,
     )
     if (elapsed - lastSaved > 5) {
       persist()

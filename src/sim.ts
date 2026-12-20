@@ -23,6 +23,7 @@ export interface Building {
   target: number | null // null is unconnected. The Starport has id 0.
   paid: number
   starter: boolean
+  pole?: Direction // Local construction grid orientation in planet coordinates.
   importStock?: boolean
   longArc?: boolean
   bends?: Direction[]

@@ -535,6 +535,34 @@ footer {
   text-align: center;
   pointer-events: auto;
 }
+.build-info {
+  display: grid;
+  text-align: left;
+  min-width: 0;
+  line-height: 1.22;
+}
+.build-info small {
+  color: var(--muted);
+  font-weight: 750;
+}
+#mode .snap {
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--muted);
+  background: #ffffff10;
+  border: 1px solid #ffffff25;
+}
+#mode .snap[aria-pressed='true'] {
+  color: var(--mint);
+  background: #35f0b322;
+  border-color: #76ffd678;
+}
+#mode button,
+#mode .cost {
+  flex-shrink: 0;
+}
 .belt-done {
   padding: 5px 12px;
   border-radius: 12px;
