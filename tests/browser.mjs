@@ -9,12 +9,17 @@ const browser = await chromium.launch({
   args: ['--enable-unsafe-swiftshader'],
 })
 const errors = []
-async function open(width, height, touch = false) {
+async function open(width, height, touch = false, saved) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch })
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text())
   })
+  if (saved)
+    await page.addInitScript((game) => {
+      const key = 'pocket-industries.save.v1'
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(game))
+    }, saved)
   await page.goto(url)
   await page.locator('#boot').waitFor({ state: 'hidden' })
   return page
@@ -39,16 +44,33 @@ try {
   const p = await open(1280, 800)
   const click = (id) => run(p, id)
   const tray = () => p.locator('#tools button').evaluateAll((nodes) => nodes.map((b) => b.ariaLabel))
-  assert.deepEqual(await tray(), ['Silk mill', 'Belt', 'Recycle'])
+  const home = async () => (await state(p)).planets[0]
+  assert.deepEqual(await tray(), ['Starport'])
+  assert.deepEqual((await home()).sites, [])
+  assert.deepEqual((await home()).cargo, [])
+  await p.reload()
+  await p.locator('#boot').waitFor({ state: 'hidden' })
+  assert.deepEqual((await home()).sites, [])
+  assert.deepEqual(await tray(), ['Starport'])
   await p.keyboard.press('2')
+  await p.keyboard.press('7')
+  assert.equal(await p.locator('#tools .active').count(), 0)
+  await click('order')
+  await click('plan-hub')
+  await p.mouse.click(590, 460) // Water
+  assert.equal((await home()).sites.length, 0)
+  await p.keyboard.down('Shift')
+  await p.mouse.click(658, 321)
+  await p.keyboard.up('Shift')
+  assert.deepEqual(
+    (await home()).sites.map((s) => s.kind),
+    ['hub'],
+  )
+  assert.equal((await state(p)).bag.coin, 240)
+  assert.deepEqual(await tray(), ['Apiary'])
   assert.equal(await p.locator('#tools .active').count(), 0)
   await click('speed')
   await click('speed')
-  await click('tool-mill')
-  await p.mouse.click(692, 477)
-  assert.equal((await state(p)).planets[0].sites[5].kind, 'mill')
-  assert.ok((await state(p)).planets[0].sites.every((site) => site.target === null))
-  await click('order')
   const link = async (from, to, via = []) => {
     await p.mouse.move(...from)
     await p.mouse.down()
@@ -60,9 +82,39 @@ try {
     hub = [658, 321],
     bee = [502, 421],
     pump = [625, 491]
+  await p.keyboard.press('1')
+  await p.mouse.click(...bee)
+  assert.deepEqual(await tray(), ['Apiary', 'Belt', 'Recycle'])
+  assert.ok((await home()).sites.every((s) => s.target === null))
+  await click('tool-belt')
+  await link(bee, hub, [
+    [523, 391],
+    [568, 359],
+    [618, 363],
+    [647, 341],
+  ])
+  await waitForStock(p, 'nectar', 1)
+  assert.deepEqual(await tray(), ['Apiary', 'Dew pump', 'Belt', 'Recycle'])
+  await click('tool-pump')
+  await p.mouse.click(...pump)
+  assert.equal((await home()).sites[2].target, null)
+  await click('tool-belt')
+  await link(pump, hub, [
+    [643, 461],
+    [649, 392],
+    [662, 368],
+  ])
+  await waitForStock(p, 'dew', 1)
+  assert.deepEqual(await tray(), ['Apiary', 'Dew pump', 'Silk mill', 'Belt', 'Recycle'])
+  await click('tool-mill')
+  await p.mouse.click(692, 477)
+  assert.equal((await home()).sites[3].kind, 'mill')
+  assert.equal((await home()).sites[3].target, null)
+  await click('order')
   await click('tool-belt')
   await link(bee, pump)
-  assert.equal((await state(p)).planets[0].sites[1].target, null)
+  assert.equal((await home()).sites[1].target, 0)
+  console.log('Player-founded Starport, first suppliers and delivery unlocks passed')
   // Lift partway across the inlet, then pick the trail back up.
   await link(
     bee,
@@ -92,6 +144,15 @@ try {
     [663, 374],
     [649, 350],
   ])
+  await p.keyboard.press('Escape')
+  await waitForStock(p, 'silk', 1)
+  assert.deepEqual(await tray(), ['Apiary', 'Dew pump', 'Silk mill', 'Windmill', 'Belt', 'Recycle'])
+  await click('tool-wind')
+  await p.mouse.click(537, 247)
+  await click('tool-apiary')
+  await p.mouse.click(777, 421)
+  assert.equal((await home()).sites[5].target, null)
+  await click('tool-belt')
   await link([777, 421], hub, [
     [769, 396],
     [764, 367],
@@ -100,13 +161,19 @@ try {
   ])
   assert.deepEqual(
     (await state(p)).planets[0].sites.map((b) => b.target),
-    [null, 5, 5, 0, null, 0],
+    [null, 3, 3, 0, null, 0],
   )
   await p.keyboard.press('Escape')
-  await waitForStock(p, 'silk', 1)
-  assert.deepEqual(await tray(), ['Silk mill', 'Dew pump', 'Belt', 'Recycle'])
   await waitForStock(p, 'silk', 3)
-  assert.deepEqual(await tray(), ['Silk mill', 'Dew pump', 'Hatchery', 'Belt', 'Recycle'])
+  assert.deepEqual(await tray(), [
+    'Apiary',
+    'Dew pump',
+    'Silk mill',
+    'Windmill',
+    'Hatchery',
+    'Belt',
+    'Recycle',
+  ])
   await click('order')
   await click('tool-hatchery')
   await p.mouse.click(700, 240)
@@ -115,7 +182,7 @@ try {
   await click('tool-pump')
   await p.mouse.click(480, 295)
   assert.equal((await state(p)).planets[0].sites[7].target, null)
-  assert.equal((await state(p)).planets[0].sites[5].target, 0)
+  assert.equal((await state(p)).planets[0].sites[3].target, 0)
   const hatchery = [700, 240]
   await click('tool-belt')
   await link(mill, hatchery, [
@@ -139,7 +206,7 @@ try {
   ])
   assert.deepEqual(
     (await state(p)).planets[0].sites.map((b) => b.target),
-    [null, 5, 5, 0, null, 6, 0, 6],
+    [null, 3, 3, 6, null, 0, 0, 6],
   )
   await p.keyboard.press('Escape')
   console.log('Freehand belts, interrupted strokes, progressive unlocks, invalid links and rerouting passed')
@@ -158,13 +225,25 @@ try {
   await p.getByText('Lagoon reclaimed').waitFor({ timeout: 60000 })
   await click('close')
   assert.equal((await state(p)).here, 1)
+  assert.deepEqual((await state(p)).planets[1].sites, [])
+  assert.deepEqual(await tray(), ['Starport'])
   await p.reload()
   await p.locator('#boot').waitFor({ state: 'hidden' })
   assert.equal((await state(p)).here, 1)
+  assert.deepEqual((await state(p)).planets[1].sites, [])
+  assert.deepEqual(await tray(), ['Starport'])
+  // The home supply chain keeps earning while Lagoon is still empty.
+  await p.waitForTimeout(1200)
+  await click('tool-hub')
+  await p.mouse.click(565, 314)
+  assert.deepEqual(
+    (await state(p)).planets[1].sites.map((b) => b.kind),
+    ['hub'],
+  )
   await click('map')
   await click('world-0')
   await click('stats')
-  await click('site-5')
+  await click('site-3')
   await click('upgrade')
   await click('arc')
   await click('cancel')
@@ -173,8 +252,8 @@ try {
   await click('close')
   const s = await state(p)
   assert.equal(s.research[0], 1)
-  assert.equal(s.planets[0].sites[5].level, 2)
-  assert.equal(s.planets[0].sites[5].longArc, true)
+  assert.equal(s.planets[0].sites[3].level, 2)
+  assert.equal(s.planets[0].sites[3].longArc, true)
   // A half orbit should place the machine on the opposite hemisphere.
   await p.keyboard.press('r')
   await p.waitForTimeout(1200)
@@ -194,7 +273,7 @@ try {
   await click('cancel')
   // Refocus across the planet, pick the mill and connect it to the port.
   await click('stats')
-  await click('site-5')
+  await click('site-3')
   await p.waitForTimeout(1300)
   await click('cancel')
   await click('tool-belt')
@@ -204,7 +283,7 @@ try {
   await p.waitForTimeout(1100)
   await click('tool-belt')
   await link(mill, hub)
-  assert.equal((await state(p)).planets[0].sites[5].target, 0)
+  assert.equal((await state(p)).planets[0].sites[3].target, 0)
   await p.keyboard.press('Escape')
   await p.mouse.click(...hub)
   assert.equal(await p.locator('#inspect h3').innerText(), 'Starport')
@@ -218,10 +297,15 @@ try {
     const rect = await tool.boundingBox()
     assert.ok(rect.x >= 0 && rect.x + rect.width <= 390)
   }
-  await phone.getByRole('button', { name: 'Silk mill', exact: true }).tap()
+  assert.deepEqual((await state(phone)).planets[0].sites, [])
+  await phone.getByRole('button', { name: 'Starport', exact: true }).tap()
   await phone.touchscreen.tap(231, 489)
-  assert.equal((await state(phone)).planets[0].sites[5].kind, 'mill')
-  await phone.locator('#order').tap()
+  await phone.locator('[data-do="tool-apiary"]').tap()
+  await phone.touchscreen.tap(99, 450)
+  assert.deepEqual(
+    (await state(phone)).planets[0].sites.map((b) => b.kind),
+    ['hub', 'apiary'],
+  )
   await phone.locator('[data-do="tool-belt"]').tap()
   // Draw from the label above the machine, outside its model's hit radius.
   await phone.waitForTimeout(450)
@@ -244,7 +328,7 @@ try {
   await finger('touchEnd')
   // An immediate tap on Done after drawing must still reach the HUD.
   assert.ok((await state(phone)).planets[0].sites[1].bends.length >= 6)
-  assert.equal((await state(phone)).planets[0].sites[1].target, 5)
+  assert.equal((await state(phone)).planets[0].sites[1].target, 0)
   await phone.locator('#mode [data-do="cancel"]').tap()
   await phone.locator('#mode').waitFor({ state: 'hidden' })
   await phone.touchscreen.tap(99, 450)
@@ -257,7 +341,7 @@ try {
   await phone.touchscreen.tap(232, 492)
   const bends = (await state(phone)).planets[0].sites[1].bends
   assert.ok(bends.length > 0)
-  assert.equal((await state(phone)).planets[0].sites[1].target, 5)
+  assert.equal((await state(phone)).planets[0].sites[1].target, 0)
   await phone.locator('#mode [data-do="cancel"]').tap()
   console.log('Touch labels, belt removal and reconnection passed')
   await phone.locator('[data-do="guide"]').tap()
@@ -269,14 +353,14 @@ try {
   assert.ok(download.suggestedFilename().endsWith('.json'))
   await phone.locator('[data-do="reset"]').tap()
   await phone.locator('[data-do="erase"]').tap()
-  assert.equal((await state(phone)).planets[0].sites.length, 5)
+  assert.equal((await state(phone)).planets[0].sites.length, 0)
   await phone.locator('[data-do="settings"]').tap()
   const chooser = phone.waitForEvent('filechooser')
   await phone.locator('[data-do="load"]').tap()
   await (await chooser).setFiles(await download.path())
   await phone.locator('[data-do="restore"]').tap()
-  assert.equal((await state(phone)).planets[0].sites[5].kind, 'mill')
-  assert.equal((await state(phone)).planets[0].sites[1].target, 5)
+  assert.equal((await state(phone)).planets[0].sites[0].kind, 'hub')
+  assert.equal((await state(phone)).planets[0].sites[1].target, 0)
   assert.deepEqual((await state(phone)).planets[0].sites[1].bends, bends)
   const pinch = (type, spread) =>
     touch.send('Input.dispatchTouchEvent', {
@@ -288,17 +372,34 @@ try {
           ]
         : [],
     })
-  await phone.locator('[data-do="tool-mill"]').tap()
+  await phone.locator('[data-do="tool-apiary"]').tap()
   await pinch('touchStart', 70)
   await pinch('touchMove', 45)
   await pinch('touchEnd', 0)
   await phone.waitForFunction(
     () => parseFloat(document.documentElement.style.getPropertyValue('--diameter')) < 250,
   )
-  assert.equal((await state(phone)).planets[0].sites.length, 6)
+  assert.equal((await state(phone)).planets[0].sites.length, 2)
   console.log('Pinch zoom without an accidental build passed')
+  const saved = await state(phone)
   await phone.close()
   console.log('Touch placement, guide, export, reset and restore passed')
+
+  // Recreate a pre-update Starport and a saved user-drawn belt.
+  for (const b of saved.planets[0].sites) {
+    b.starter = true
+    b.paid = 0
+  }
+  const returning = await open(1280, 800, false, saved)
+  await returning.getByRole('button', { name: 'Start on an empty planet' }).click()
+  assert.equal((await state(returning)).planets[0].sites.length, 2)
+  await returning.getByRole('button', { name: 'Cancel' }).click()
+  await returning.reload()
+  await returning.locator('#boot').waitFor({ state: 'hidden' })
+  assert.equal(await returning.locator('dialog').isVisible(), false)
+  assert.deepEqual((await state(returning)).planets[0].sites[1].bends, bends)
+  await returning.close()
+  console.log('Old settlement preserved after canceling a new game')
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

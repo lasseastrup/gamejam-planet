@@ -30,10 +30,16 @@ import {
 
 export const $ = (id: string) => document.getElementById(id)!
 export type Tool = Kind | 'belt' | 'bulldoze'
-// Keep keys stable as the tray grows. Belt and Recycle stay on 7 and 8.
-export const tools: Tool[] = ['mill', 'pump', 'hatchery', 'wind', 'apiary', 'spire', 'belt', 'bulldoze']
-export function visibleTools(g: Game) {
-  return tools.filter((k) => k === 'belt' || k === 'bulldoze' || unlocked(g, k))
+// The one-time landing tool hands its key to the first factory.
+export const tools: Tool[] = ['apiary', 'pump', 'mill', 'wind', 'hatchery', 'spire', 'belt', 'bulldoze']
+export function visibleTools(g: Game): Tool[] {
+  const { sites } = current(g)
+  if (!sites.length) return ['hub']
+  return tools.filter((k) => {
+    if (k === 'belt') return sites.some((b) => machines[b.kind].output)
+    if (k === 'bulldoze') return sites.length > 1
+    return unlocked(g, k)
+  })
 }
 export function name(k: Tool) {
   return k === 'belt' ? 'Belt' : k === 'bulldoze' ? 'Recycle' : machines[k].name
@@ -75,12 +81,12 @@ export const progress = (a: number, b: number) =>
   b +
   '</b></div>'
 const tutorial = [
-  'Choose Silk mill and tap an open patch of grass. Your first suppliers are already on the planet. Deliver goods to learn how to build more machines.',
-  'Select Belt. Drag from an Apiary to the Silk mill, curving around the landscape. Draw another belt from the Dew pump to the mill. Finish with a belt from the mill to the Starport. The first spool unlocks Dew pumps. The third unlocks the Hatchery.',
-  'Place a Hatchery on land and a second Dew pump on water. Leave the first pump supplying your mill.',
-  'Use Belt to redirect the Silk mill to the Hatchery. Connect the second Dew pump to the Hatchery, then the Hatchery to the Starport. Your first delivered wisp unlocks Windmills.',
-  'Reclaim Lagoon to unlock Apiaries. Open the star map and choose Lagoon. Hold over attacking spores to focus your wisps. Use Pulse if a group gets too close.',
-  'Each planet has its own power grid. Build a local supply chain and use the shared vault to bring materials from other planets.',
+  'Build a Silk mill on land between your suppliers and the Starport. You can redraw your first two belts to feed it.',
+  'Draw a new belt from the Apiary to the Silk mill. Redirect the Dew pump to the mill too. Finish with a belt from the mill to the Starport. The first spool unlocks Windmills. The third unlocks the Hatchery.',
+  'Build a Windmill to expand the grid, a Hatchery on land and a second Dew pump on water. Leave the first pump supplying your mill.',
+  'Use Belt to redirect the Silk mill to the Hatchery. Connect the second Dew pump to the Hatchery, then the Hatchery to the Starport. Each wisp delivered joins your fleet.',
+  'Open the star map and choose Lagoon. Hold over attacking spores to focus your wisps. Use Pulse if a group gets too close.',
+  'Place a free Starport on Lagoon, then build three machines. Each planet has its own power grid. Starports share the vault.',
   'Open Research. All studies benefit every planet, including future settlements.',
   'Assemble 10 wisps at your Starports. Upgrade Prism lenses if you need more firepower.',
   'Connect an Apiary and a Hatchery to your Seed spire, or enable imports to use your stockpile. Run a belt from the spire to the Starport.',
@@ -88,7 +94,51 @@ const tutorial = [
   'Bring 32 wisps. Keep your beam on the largest spores and plan your Pulse for the final wave.',
   'Spend five Worldseeds on the star map to germinate your own planet. Each new world makes production 15% faster everywhere.',
 ]
-// Surface the next missing connection without adding orders to old saves.
+// Teach the first production loop within the first field order, so existing
+// campaigns keep their order numbers and rewards.
+export function foundingStep(
+  g: Game,
+): { title: string; hint: string; detail: string; action?: Tool } | undefined {
+  const { sites } = current(g)
+  if (!sites.length)
+    return {
+      title: 'Landfall',
+      hint: 'Place a free Starport on land.',
+      detail:
+        'Choose a permanent home for your Starport. It supplies four power and connects this planet to your vault. A spot near trees and water leaves room for your first belts.',
+      action: 'hub',
+    }
+  if (g.order !== 0 || unlocked(g, 'mill')) return
+  const nectar = !unlocked(g, 'pump')
+  const source = nectar ? 'apiary' : 'pump'
+  const title = nectar ? 'First nectar' : 'Fresh water'
+  const supplies = sites.filter((b) => b.kind === source)
+  if (!supplies.length)
+    return {
+      title,
+      hint: nectar ? 'Build an Apiary near trees.' : 'Build a Dew pump on water.',
+      detail: nectar
+        ? 'Place an Apiary on land. Nearby trees help it gather nectar faster. Your first delivery unlocks the Dew pump.'
+        : 'Pick a patch of shallow water for a faster Dew pump. Deliver dew to unlock the Silk mill.',
+      action: source,
+    }
+  if (!supplies.some((s) => s.target === 0))
+    return {
+      title,
+      hint: 'Draw · ' + name(source) + ' → Starport',
+      detail:
+        'Select Belt and drag from the ' +
+        name(source) +
+        ' or its label to the Starport. Curve the line around the landscape and release on the highlighted target.',
+      action: 'belt',
+    }
+  return {
+    title,
+    hint: nectar ? 'Deliver nectar for the Dew pump.' : 'Deliver dew for the Silk mill.',
+    detail: 'Your line is running. The next building appears when the first shipment reaches your Starport.',
+  }
+}
+
 function beltHint(g: Game) {
   const product = g.order === 1 ? 'mill' : g.order === 3 ? 'hatchery' : null
   if (!product) return
@@ -100,6 +150,8 @@ function beltHint(g: Game) {
     const input = missing(c, line)[0]
     if (input) {
       const source = kinds.find((k) => machines[k].output === input)!
+      if (!c.sites.some((b) => b.kind === source))
+        return 'Build ' + name(source) + (source === 'pump' ? ' on water.' : ' on land.')
       if (
         !c.sites.some((b) => b.kind === source && b.target === null) &&
         input === 'dew' &&
@@ -113,6 +165,19 @@ function beltHint(g: Game) {
 }
 
 export function orderContent(g: Game) {
+  const step = foundingStep(g)
+  if (step)
+    return (
+      '<div class="kicker">' +
+      art('task') +
+      'Field orders ' +
+      icon('ChevronRight') +
+      '</div><h2>' +
+      step.title +
+      '</h2><p>' +
+      step.hint +
+      '</p>'
+    )
   const order = orders[g.order]
   if (!order)
     return (
@@ -139,6 +204,24 @@ export function orderContent(g: Game) {
   )
 }
 export function ordersPage(g: Game) {
+  const step = foundingStep(g)
+  if (step)
+    return (
+      '<div class="feature">' +
+      (step.action ? model(step.action) : art('task')) +
+      '<h2>' +
+      step.title +
+      '</h2></div><p>' +
+      step.detail +
+      '</p>' +
+      (step.action
+        ? btn(
+            'plan-' + step.action,
+            step.action === 'belt' ? 'Draw belt' : 'Place ' + name(step.action),
+            'primary',
+          )
+        : btn('close', 'Back to work', 'primary'))
+    )
   const o = orders[g.order]
   if (!o)
     return (
@@ -180,7 +263,7 @@ export function tray(available: Tool[]) {
         '" aria-label="' +
         name(k) +
         '"><kbd>' +
-        (tools.indexOf(k) + 1) +
+        (k === 'hub' ? 1 : tools.indexOf(k) + 1) +
         '</kbd>' +
         model(k) +
         '<span>' +
@@ -194,6 +277,8 @@ export function tip(g: Game, k: Tool) {
     return '<h3>Route cargo</h3><p>Draw from a supplier to a highlighted destination. Lift on open terrain to continue later. Belts are free.</p>'
   if (k === 'bulldoze')
     return '<h3>Recycle</h3><p>Recover the crowns you spent on a building and its upgrades.</p>'
+  if (k === 'hub')
+    return '<h3>Starport · Free</h3><p>Place once on land. Provides four power and access to your vault. Its location is permanent.</p>'
   const spec = machines[k]
   return (
     '<div class="row"><h3>' +
@@ -324,10 +409,13 @@ export function production(g: Game) {
     ' / ' +
     power.power +
     '</span></div>' +
+    (!c.sites.length ? '<p>Place your free Starport on land to start the local grid.</p>' : '') +
     (power.efficiency < 1
       ? '<p class="bad">Grid at ' +
         Math.floor(100 * power.efficiency) +
-        '%. Build a Windmill to restore full speed.</p>'
+        (unlocked(g, 'wind')
+          ? '%. Build a Windmill to restore full speed.</p>'
+          : '%. Recycle unused machines or upgrade the Starport.</p>')
       : '') +
     c.sites
       .map((s) => {
@@ -453,7 +541,7 @@ export function briefing(id: number, g: Game) {
 }
 export function guide() {
   return (
-    '<p>Turn wild planets into thriving gardens. Follow the field orders to reach your first new world.</p>' +
+    '<p>Start each world by placing a free Starport on land. This permanent building powers your first machines and connects your world to the shared vault.</p>' +
     '<h3>Building from orbit</h3><p>Drag or use the arrow keys to orbit the planet. Pinch or scroll to zoom. Press R to reset the camera. Pick a tool, then tap a site. Hold Shift to build again. Select a building to upgrade it or change its output.</p>' +
     kinds
       .map(
@@ -469,9 +557,9 @@ export function guide() {
       .join('') +
     '<h3>Moving goods</h3><p>Select Belt, then drag from a supplier or its label to a highlighted destination. Curve around villages and bays. Longer belts take more time to deliver. To cross the horizon, lift on open terrain, orbit by dragging elsewhere, then continue from the gold dot.</p><p>You can also tap the supplier, tap the ground to add one or more bends, then tap the destination. Press Esc to discard your drawing.</p><p>Each supplier has one belt. A full destination pauses the supplier. Connect spare machines directly to the Starport for crowns and shared stock. Vault imports can supply ingredients from any world.</p><p>Draw from the same supplier to reroute, or tap the × beside a machine’s route to disconnect it. Cargo already on a belt finishes its journey.</p>' +
     '<h3>The long way round</h3><p>Switch on Long route at a supplier to send its belt around the far side. Starlight doubles every shipment. Mint rails mark these routes. They draw four extra power each and take longer to reach the destination. Switch Long route off to return to the path you drew.</p>' +
-    '<h3>New buildings</h3><p>Deliver one silk to unlock Dew pumps and three to unlock Hatcheries. Deliver a wisp to unlock Windmills. Reclaim Lagoon for Apiaries and Honeyvale for Seed spires. You can always replace a dismantled starter machine.</p>' +
+    '<h3>New buildings</h3><p>Build an Apiary near trees and draw its belt to your Starport. Your first nectar delivery unlocks Dew pumps. Deliver dew to unlock Silk mills, then redirect both suppliers to the mill. Send silk to the Starport. One spool unlocks Windmills and three unlock Hatcheries. Reclaim Honeyvale for Seed spires.</p>' +
     '<h3>While away</h3><p>Production continues for up to two hours. Deep roots research extends that time. Longer absences use estimated output based on the first three minutes.</p>' +
-    '<h3>Shortcuts</h3><p>1–8 tools · Arrows turn · R center · H hide controls · M audio · Space pause or pulse · Esc cancel</p>'
+    '<h3>Shortcuts</h3><p>1 Starport or Apiary · 2–6 buildings · 7 Belt · 8 Recycle · Arrows orbit · R center · H hide controls · M audio · Space pause or pulse · Esc cancel</p>'
   )
 }
 export function settings(g: Game) {

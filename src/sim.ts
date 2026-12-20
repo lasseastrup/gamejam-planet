@@ -55,6 +55,7 @@ export interface Game {
   clock: number
   stamp: number
   minted: number
+  landingNoticeSeen?: boolean
   sound: boolean
   quality: 'auto' | 'high' | 'low'
 }
@@ -87,7 +88,9 @@ export function canRoute(source: Building, dest: Building) {
   return !!item && (dest.kind === 'hub' || !!machines[dest.kind].needs[item])
 }
 
-export function build(c: Colony, kind: Kind, at: Direction, bonus = false, free = false) {
+export function build(c: Colony, kind: Kind, at: Direction, bonus = false) {
+  // Site zero is the sole Starport and the destination for vault deliveries.
+  if ((kind === 'hub') !== (c.sites.length === 0)) throw new Error('Place exactly one Starport first')
   const spec = machines[kind]
   const site: Building = {
     id: c.nextId++,
@@ -98,8 +101,8 @@ export function build(c: Colony, kind: Kind, at: Direction, bonus = false, free 
     inputs: stock(),
     progress: 0,
     target: null,
-    paid: free ? 0 : spec.gold,
-    starter: free,
+    paid: spec.gold,
+    starter: false,
   }
   c.sites.push(site)
   return site
@@ -139,21 +142,20 @@ export function spend(s: Stock, c: Cost) {
   for (const [k, n] of entries(c)) s[k] -= n
   return true
 }
+// Older saves had a pre-built Starport and suppliers. Preserve their
+// existing production options without granting free sites on any new world.
+export const legacyStart = (g: Game) => !!g.planets[0]?.sites[0]?.starter
 export function unlockHint(g: Game, k: Kind) {
-  // A starter machine can always be replaced if dismantled. Also keep
-  // blueprints for machines players already built in a previous release.
-  const home = g.planets[0]
-  if (home?.sites.length && (k === 'apiary' || k === 'pump' || k === 'wind')) {
-    const existing = home.sites.filter((b) => b.kind === k)
-    const starters = k === 'apiary' ? 2 : 1
-    if (existing.length < starters || existing.some((b) => !b.starter)) return
-  }
+  const landed = !!current(g)?.sites.length
+  if (k === 'hub') return landed ? 'This planet already has a Starport' : undefined
+  if (!landed) return 'Place a Starport'
   if (k === 'spire' && g.planets.length < 3) return 'Reclaim Honeyvale'
   if (g.planets.length >= 2) return
-  if (k === 'pump' && g.delivered.silk < 1) return 'Deliver your first silk'
   if (k === 'hatchery' && g.delivered.silk < 3) return 'Deliver 3 silk'
-  if (k === 'wind' && g.delivered.wisp < 1) return 'Deliver your first wisp'
-  if (k === 'apiary') return 'Reclaim Lagoon'
+  if (legacyStart(g)) return
+  if (k === 'pump' && g.delivered.nectar < 1) return 'Deliver your first nectar'
+  if (k === 'mill' && g.delivered.dew < 1) return 'Deliver your first dew'
+  if (k === 'wind' && g.delivered.silk < 1) return 'Deliver your first silk'
 }
 export const unlocked = (g: Game, k: Kind) => !unlockHint(g, k)
 export const upgradeCost = (s: Building) =>
@@ -171,7 +173,7 @@ export function grid(c: Colony) {
     if (draw > 0) load += draw + s.level - 1
     else power -= draw * s.level
   }
-  return { load, power, efficiency: Math.min(1, power / Math.max(1, load)) }
+  return { load, power, efficiency: load ? Math.min(1, power / load) : 1 }
 }
 export function rate(g: Game, c: Colony, s: Building) {
   const i = s.kind === 'apiary' ? 0 : s.kind === 'pump' ? 1 : 2

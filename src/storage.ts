@@ -19,6 +19,7 @@ export function decode(text: string): Game {
   }
   check(g.version === 1 && stockOk(g.bag) && stockOk(g.delivered))
   check(whole(g.stamp) && positive(g.clock) && whole(g.order) && g.order <= orders.length)
+  check(g.landingNoticeSeen === undefined || typeof g.landingNoticeSeen === 'boolean')
   check(typeof g.sound === 'boolean' && ['auto', 'high', 'low'].includes(g.quality))
   check(
     Array.isArray(g.research) &&
@@ -28,7 +29,12 @@ export function decode(text: string): Game {
   check(Array.isArray(g.planets) && whole(g.here) && g.here < g.planets.length)
   for (const [id, c] of g.planets.entries()) {
     check(whole(c.climate) && c.climate < realms.length && c.id === id && whole(c.seed) && whole(c.nextId))
-    check(Array.isArray(c.sites) && c.sites[0]?.kind === 'hub' && c.sites[0]?.id === 0)
+    check(Array.isArray(c.sites) && Array.isArray(c.cargo))
+    if (c.sites.length === 0) {
+      check(c.nextId === 0 && c.cargo.length === 0)
+      continue
+    }
+    check(c.sites[0]?.kind === 'hub' && c.sites[0]?.id === 0)
     check(new Set(c.sites.map((s) => s.id)).size === c.sites.length)
     for (const s of c.sites) {
       check(
@@ -42,9 +48,8 @@ export function decode(text: string): Game {
       check(validDirection(s.at))
       check(s.bends === undefined || (s.target !== null && validBends(s.bends)))
       check(whole(s.paid) && stockOk(s.inputs) && positive(s.progress) && s.progress <= 1)
-      // Before staged unlocks, upgraded starters and purchased machines
-      // both recorded money spent. Keep those blueprints available.
-      if (s.starter === undefined) s.starter = s.paid === 0
+      // In saves predating this flag, the game placed every Starport.
+      if (s.starter === undefined) s.starter = s.kind === 'hub' || s.paid === 0
       check(typeof s.starter === 'boolean')
       // Older saves used 0 even for windmills and the Starport itself.
       if (s.target === 0 && !machines[s.kind].output) s.target = null
@@ -56,7 +61,6 @@ export function decode(text: string): Game {
       check(!s.longArc || (s.target !== null && machines[s.kind].output))
       check([s.importStock, s.longArc, s.bonus].every((v) => v === undefined || typeof v === 'boolean'))
     }
-    check(Array.isArray(c.cargo))
     for (const p of c.cargo) {
       const a = find(c, p.from)!,
         b = find(c, p.to)!

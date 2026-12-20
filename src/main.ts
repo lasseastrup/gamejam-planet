@@ -25,8 +25,8 @@ import {
   route,
   find,
   collect,
-  objective,
   unlockHint,
+  legacyStart,
   spend,
   studyCost,
   upgradeCost,
@@ -48,6 +48,7 @@ import {
   item,
   planetName,
   orderContent,
+  foundingStep,
   ordersPage,
   production,
   guide,
@@ -81,6 +82,7 @@ let drawing: number | undefined
 let battle: Siege | undefined
 let aim: number | undefined
 let menu = ''
+let orderBody = ''
 let elapsed = 0,
   bank = 0,
   lastSaved = 0,
@@ -201,15 +203,17 @@ let shownTools: Tool[] = []
 function updateTray() {
   const available = visibleTools(g)
   if (available.length === shownTools.length && available.every((k, i) => k === shownTools[i])) return
-  const fresh = shownTools.length ? available.filter((k) => !shownTools.includes(k)) : []
+  const fresh = shownTools.length
+    ? available.filter((k) => !shownTools.includes(k) && k !== 'bulldoze' && k !== 'belt')
+    : []
   shownTools = available
   const bar = $('tools')
   bar.innerHTML = tray(available)
   bar.style.setProperty('--count', String(available.length))
   if (tool) bar.querySelector('[data-do="tool-' + tool + '"]')?.classList.add('active')
   for (const k of fresh) bar.querySelector('[data-do="tool-' + k + '"]')?.classList.add('unlocked')
-  if (fresh.length) {
-    notify(fresh.map(name).join(' & ') + ' unlocked')
+  if (fresh.length === 1) {
+    notify(name(fresh[0]) + ' unlocked')
     flourish()
   }
 }
@@ -227,6 +231,7 @@ function hud() {
   }
   html($('order'), orderContent(g))
   const { load, power } = grid(current(g))
+  $('power').hidden = !current(g).sites.length
   $('power').classList.toggle('bad', load > power)
   html(
     $('power'),
@@ -254,13 +259,10 @@ function hud() {
         const i = Number(button.dataset.do!.split('-')[1])
         button.classList.toggle('available', g.research[i] < 5 && afford(g.bag, studyCost(g, i)))
       })
-    if (
-      menu === 'order' &&
-      orders[g.order] &&
-      objective(g) >= orders[g.order][2] &&
-      !dialog.querySelector('[data-do="claim"]')
-    )
-      show('order', 'Field orders', ordersPage(g))
+    if (menu === 'order') {
+      const content = ordersPage(g)
+      if (content !== orderBody) show('order', 'Field orders', content)
+    }
   }
   if (dialog.open || building)
     document.querySelectorAll<HTMLElement>('[data-price]').forEach((x) => {
@@ -306,6 +308,7 @@ function select(k: Tool) {
     cancel()
     return
   }
+  if ((k === 'belt' || k === 'bulldoze') && !visibleTools(g).includes(k)) return
   if (k !== 'belt' && k !== 'bulldoze') {
     const hint = unlockHint(g, k)
     if (hint) {
@@ -318,6 +321,7 @@ function select(k: Tool) {
   stage.classList.add('build')
   document.querySelector('[data-do="tool-' + k + '"]')?.classList.add('active')
   if (k === 'belt') chooseSupplier()
+  else if (k === 'hub') mode('Free Starport · Choose a permanent site on land')
   else if (k === 'bulldoze') mode('Choose a building to recycle')
   else
     mode(
@@ -394,6 +398,7 @@ function show(id: string, title: string, body: string) {
   const scroll = menu === id ? dialog.scrollTop : 0
   if (dialog.contains($('message'))) document.body.append($('message'))
   menu = id
+  if (menu === 'order') orderBody = body
   $('help').hidden = true
   dialog.innerHTML =
     '<header><h2>' +
@@ -418,6 +423,7 @@ function changeWorld(c = current(g)) {
   cancel()
   view.battle = !!battle
   view.load(c, g.quality)
+  shownTools = []
   if (!battle) header()
 }
 function chooseWorld(id: number) {
@@ -477,7 +483,7 @@ function finishFight(result: 'won' | 'lost' | 'retreat') {
         r.bonus +
         '</h3></div><p>Your wisps cleared ' +
         kills +
-        ' spores. The new Starport is connected to your vault. Power is local to this world.</p>' +
+        ' spores. Place a free Starport to connect this world to your vault. Power is local to this world.</p>' +
         btn('close', 'Start building', 'primary'),
     )
   if (result === 'lost')
@@ -490,6 +496,7 @@ function finishFight(result: 'won' | 'lost' | 'retreat') {
     )
 }
 function placement(k: Kind, at: Direction, x: number, y: number, repeat: boolean) {
+  if (unlockHint(g, k)) return cancel()
   const loc = view.land.preview(k, at)
   if (loc.error) {
     notify(loc.error)
@@ -503,7 +510,7 @@ function placement(k: Kind, at: Direction, x: number, y: number, repeat: boolean
   view.rebuild()
   burst(x, y)
   tone(330, 615)
-  if (!repeat) cancel()
+  if (!repeat || k === 'hub') cancel()
   if (grid(current(g)).efficiency < 1)
     notify(unlockHint(g, 'wind') ? 'Low power · Upgrade your Starport' : 'Low power · Build a Windmill')
   else
@@ -550,7 +557,7 @@ function tap(x: number, y: number, repeat: boolean) {
   } else cancel()
 }
 function claim() {
-  if (collect(g)) {
+  if (!foundingStep(g) && collect(g)) {
     close()
     flourish()
     burst(innerWidth * 0.14, innerHeight * 0.24)
@@ -561,7 +568,6 @@ function claim() {
   } else show('order', 'Field orders', ordersPage(g))
 }
 function startGame(next: Game) {
-  shownTools = []
   g = next
   storageError = false
   speed = 1
@@ -754,6 +760,11 @@ function act(action: string) {
     case 'order':
     case 'claim':
       claim()
+      break
+    case 'plan':
+      close()
+      cancel()
+      select(arg as Tool)
       break
     case 'tool':
       select(arg as Tool)
@@ -1019,7 +1030,10 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault()
     act('pause')
   }
-  if (/^[1-8]$/.test(e.key) && !$('hud').hidden) select(tools[Number(e.key) - 1])
+  if (/^[1-8]$/.test(e.key) && !$('hud').hidden) {
+    const k = e.key === '1' && !current(g).sites.length ? 'hub' : tools[Number(e.key) - 1]
+    if (shownTools.includes(k)) select(k)
+  }
   if (drawing !== undefined) return
   if (e.key === 'ArrowLeft') view.camera.orbit(-24, 0, stage.clientHeight)
   if (e.key === 'ArrowRight') view.camera.orbit(24, 0, stage.clientHeight)
@@ -1057,7 +1071,7 @@ document.onvisibilitychange = () => {
   last = performance.now()
   if (!paused && !battle && !storageError) {
     returned()
-    if (away > 60) notify('While away · +' + num(earnings) + ' crowns')
+    if (away > 60 && earnings > 0) notify('While away · +' + num(earnings) + ' crowns')
   }
 }
 window.onpagehide = persist
@@ -1082,11 +1096,13 @@ function frame(now: number) {
       !battle &&
       !dialog.open &&
       !$('hud').hidden &&
+      g.planets.length === 1 &&
+      current(g).sites.length > 0 &&
       g.delivered.coin > oldCoins &&
       elapsed - lastFloat > 0.85
     ) {
       const hub = view.screen(current(g).sites[0].at, 0.06)
-      if (hub && g.planets.length === 1) {
+      if (hub) {
         floating(
           hub.x,
           hub.y - Math.max(12, view.radius * 0.055),
@@ -1126,18 +1142,28 @@ function frame(now: number) {
   requestAnimationFrame(frame)
 }
 header()
+const explainLanding = legacyStart(g) && !g.landingNoticeSeen
 if (storageError) notify('Save unavailable. Use Settings to download your progress.')
-else if (away >= 90)
-  show(
-    'welcome',
-    'Welcome back',
-    '<p>Your factories ran for ' +
-      clock(away) +
-      '. The Starports earned ' +
-      num(earnings) +
-      ' crowns while you were away.</p>' +
-      btn('close', 'Continue', 'primary'),
-  )
-else persist()
+else {
+  if (explainLanding) g.landingNoticeSeen = true
+  if (explainLanding || (away >= 90 && earnings > 0))
+    show(
+      'welcome',
+      'Welcome back',
+      (explainLanding
+        ? '<p>This saved game started with a Starport and machines. In a new game you choose where every building goes.</p>'
+        : '') +
+        (earnings > 0
+          ? '<p>Your factories ran for ' +
+            clock(away) +
+            '. The Starports earned ' +
+            num(earnings) +
+            ' crowns while you were away.</p>'
+          : '') +
+        btn('close', 'Continue', 'primary') +
+        (explainLanding ? btn('reset', 'Start on an empty planet', 'secondary') : ''),
+    )
+  persist()
+}
 $('boot').hidden = true
 requestAnimationFrame(frame)

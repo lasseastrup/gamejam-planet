@@ -6,13 +6,17 @@ Grow a garden of factory worlds. Turn nectar and dew into silk, raise a fleet of
 
 ![A working production line on Bramblewick](docs/pocket-industries.jpg)
 
-## Your first delivery
+## Your first settlement
 
-1. Select **Silk mill**, tap a free patch of grass and claim your first field order.
-2. Select **Belt** or press **7**. Drag from an **Apiary** to the **Silk mill**, tracing a path around the bay. Release over the mill or its label. Draw another belt from the **Dew pump** to the mill.
-3. Connect the **Silk mill** to the **Starport**. You can also send the spare Apiary’s nectar to the Starport for extra crowns. Select **Done** to leave Belt mode.
-4. Three delivered spools unlock the **Hatchery**. Build one on land and add a second Dew pump on water. Redirect the mill to the Hatchery, connect the new pump to it and send the Hatchery’s output to the Starport.
-5. Send four wisps to Lagoon from the star map. Hold over spores to concentrate fire. Pulse hits every spore and takes nine seconds to recharge.
+Every planet starts without industrial buildings or belts. Cottages are part of the scenery. You choose where to found your settlement and draw every connection.
+
+1. Select **Starport** and tap a permanent site on land. The Starport is free and provides four power.
+2. Place an **Apiary** near trees. Select **Belt** or press **7**, then drag from the Apiary to the Starport. The first nectar delivery unlocks the **Dew pump**.
+3. Put a pump in shallow water and draw a belt from it to the Starport. The first dew delivery unlocks the **Silk mill**.
+4. Build a mill on land and claim your first field order. Draw new belts from the Apiary and the pump to the mill. Connect the mill to the Starport.
+5. The first spool unlocks **Windmills**. Build one to power the next machines. After three spools, add a **Hatchery** on land and another pump on water.
+6. Redirect silk and the new pump’s dew to the Hatchery. Draw its output belt to the Starport. Send four wisps to Lagoon from the star map. Hold over spores to concentrate fire. Pulse hits every spore and takes nine seconds to recharge.
+7. Once Lagoon is yours, pick a site for its first Starport. Your factories on Bramblewick keep running while you explore.
 
 Drag to orbit the planet. Scroll or pinch to zoom while keeping the whole world in view. Select a building to inspect it, enable vault imports, change its route or upgrade it. The production list locates buildings on the far side.
 
@@ -24,16 +28,17 @@ To cross the horizon, lift on open ground, drag elsewhere to orbit and resume dr
 
 ## Building unlocks
 
-Bramblewick starts with two Apiaries, a Dew pump, a Windmill and a Starport. Only the Silk mill, Belt and Recycle appear in the tray at first. Replacing a dismantled starter machine is always possible.
+The tray starts with the Starport alone. After you place one, its shortcut goes to the Apiary. Belt and Recycle appear as you build your first machines.
 
-| Building   | Unlock                 | Key |
-| ---------- | ---------------------- | --- |
-| Silk mill  | Available at the start | 1   |
-| Dew pump   | Deliver 1 silk         | 2   |
-| Hatchery   | Deliver 3 silk         | 3   |
-| Windmill   | Deliver 1 wisp         | 4   |
-| Apiary     | Reclaim Lagoon         | 5   |
-| Seed spire | Reclaim Honeyvale      | 6   |
+| Building   | Unlock               | Key |
+| ---------- | -------------------- | --- |
+| Starport   | Free once per planet | 1   |
+| Apiary     | Place the Starport   | 1   |
+| Dew pump   | Deliver nectar       | 2   |
+| Silk mill  | Deliver dew          | 3   |
+| Windmill   | Deliver 1 silk       | 4   |
+| Hatchery   | Deliver 3 silk       | 5   |
+| Seed spire | Reclaim Honeyvale    | 6   |
 
 ## Factory rules
 
@@ -66,7 +71,7 @@ The speed control cycles between 1×, 2× and 4×. Battles run at normal speed.
 
 ## Saves
 
-Existing saves keep their connected belts. Redraw any of them to give them a custom shape. For extra income from surplus resources, dedicate a supplier to the Starport.
+Earlier saves keep their buildings, belts and progress. To start on an empty planet, choose **Settings → New game**. Download a save before confirming if you want to keep your old settlement.
 
 The game saves to this browser and origin every five seconds and after major changes. Use **Settings → Download save** to move your game to another browser or origin. **Restore from file** validates the version, inventory and belt connections before asking to replace local progress.
 
@@ -100,7 +105,7 @@ Every push to `main` runs the tests and production build. [The Pages workflow](h
 | `src/catalog.ts`                                 | Recipes, economies, world bonuses and field orders               |
 | `src/sim.ts`                                     | Fixed-step factory model, freight, upgrades and offline progress |
 | `src/belts.ts`                                   | Surface stroke smoothing, belt geometry and travel distance      |
-| `src/terrain.ts`                                 | Terrain, site requirements and opening layout                    |
+| `src/terrain.ts`                                 | Terrain and placement requirements                               |
 | `src/orbit.ts`, `src/planet.ts`, `src/models.ts` | Three.js camera, curved routes, models and rendering             |
 | `src/battle.ts`, `src/effects.ts`                | Orbital encounters and effects                                   |
 | `src/storage.ts`                                 | Save format and backup validation                                |

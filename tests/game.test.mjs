@@ -20,12 +20,13 @@ import {
 import { siege, pulse, fight } from '../src/battle.ts'
 import { beltPath, beltLength, smoothBends, sampleStroke, maxStroke, maxBends } from '../src/belts.ts'
 import { decode } from '../src/storage.ts'
+import { machines, kinds } from '../src/catalog.ts'
 
 function start(linked = true) {
   const g = fresh()
   const c = colony(0)
   g.planets.push(c)
-  build(c, 'hub', [0, 0, 1], false, true)
+  build(c, 'hub', [0, 0, 1])
   const bee = build(c, 'apiary', [0.6, 0, 0.8])
   const pump = build(c, 'pump', [-0.6, 0, 0.8])
   const wind = build(c, 'wind', [0, 0.6, 0.8])
@@ -53,7 +54,9 @@ test('fresh factories and processors stay disconnected even after time away', ()
   assert.deepEqual(c.cargo, [])
   assert.equal(route(c, bee, pump), false)
   assert.equal(route(c, wind, mill), false)
-  assert.equal(route(c, bee, build(colony(1), 'mill', [1, 0, 0])), false)
+  const other = colony(1)
+  build(other, 'hub', [0, 0, 1])
+  assert.equal(route(c, bee, build(other, 'mill', [1, 0, 0])), false)
   assert.equal(route(c, bee, c.sites[0]), true)
   build(c, 'mill', [1, 0, 0])
   assert.equal(bee.target, 0)
@@ -301,47 +304,97 @@ test('all twelve campaign orders, research and procedurally seeded expansion', (
   assert.deepEqual(decode(JSON.stringify(g)), g)
 })
 
-test('blueprints appear in delivery order and starter production is recoverable', () => {
+test('empty planets can be saved, revisited and simulated without adding anything', () => {
+  const g = fresh()
+  const c = colony(0)
+  g.planets.push(c)
+  assert.deepEqual(
+    kinds.filter((k) => unlocked(g, k)),
+    ['hub'],
+  )
+  assert.deepEqual(grid(c), { power: 0, load: 0, efficiency: 1 })
+  assert.throws(() => build(c, 'apiary', [1, 0, 0]))
+  catchUp(g, g.stamp + 3600000)
+  assert.deepEqual(c, colony(0))
+  assert.deepEqual(decode(JSON.stringify(g)), g)
+  c.nextId = 1
+  assert.throws(() => decode(JSON.stringify(g)))
+  c.nextId = 0
+  c.cargo.push({ from: 0, to: 0 })
+  assert.throws(() => decode(JSON.stringify(g)))
+})
+
+test('the first line runs on the starting budget and unlocks each machine through real deliveries', () => {
   const g = fresh(),
     c = colony(0)
   g.planets.push(c)
-  build(c, 'hub', [0, 0, 1], false, true)
-  const bee = build(c, 'apiary', [0.6, 0, 0.8], false, true)
-  const pump = build(c, 'pump', [-0.6, 0, 0.8], false, true)
-  build(c, 'apiary', [0, -0.6, 0.8], false, true)
-  const wind = build(c, 'wind', [0, 0.6, 0.8], false, true)
-  const order = ['mill', 'pump', 'hatchery', 'wind', 'apiary', 'spire']
-  const check = (n) =>
-    assert.deepEqual(
-      order.filter((k) => unlocked(g, k)),
-      order.slice(0, n),
-    )
-  check(1)
-  const legacy = structuredClone(g)
-  for (const s of legacy.planets[0].sites) delete s.starter
-  assert.deepEqual(decode(JSON.stringify(legacy)), g)
-  bee.paid = 60
-  bee.level++
-  check(1)
-  assert.equal(unlocked(decode(JSON.stringify(g)), 'apiary'), false)
-  for (const starter of [bee, pump, wind]) {
-    const copy = structuredClone(g)
-    recycle(copy, copy.planets[0].sites[starter.id])
-    assert.equal(unlocked(copy, starter.kind), true)
-    const replacement = build(copy.planets[0], starter.kind, starter.at)
-    assert.ok(replacement.paid > 0)
-    assert.equal(unlocked(decode(JSON.stringify(copy)), starter.kind), true)
+  const place = (kind, at) => {
+    assert.ok(unlocked(g, kind), kind)
+    assert.ok(spend(g.bag, { coin: machines[kind].gold }))
+    const b = build(c, kind, at)
+    assert.equal(b.target, null)
+    return b
   }
-  g.delivered.silk = 1
-  check(2)
-  g.delivered.silk = 3
-  check(3)
-  g.delivered.wisp = 1
-  check(4)
-  g.planets.push(colony(1))
-  check(5)
-  g.planets.push(colony(2))
-  check(6)
+  const hub = place('hub', [0, 0, 1])
+  assert.equal(hub.id, 0)
+  assert.equal(g.bag.coin, 240)
+  assert.throws(() => build(c, 'hub', [0, 0, -1]))
+  assert.deepEqual(
+    kinds.filter((k) => unlocked(g, k)),
+    ['apiary'],
+  )
+  const bee = place('apiary', [0.6, 0, 0.8])
+  advance(g, 30)
+  assert.equal(unlocked(g, 'pump'), false)
+  assert.equal(g.bag.nectar, 0)
+  route(c, bee, hub)
+  advance(g, 7)
+  assert.ok(unlocked(g, 'pump'))
+  const pump = place('pump', [-0.6, 0, 0.8])
+  assert.equal(unlocked(g, 'mill'), false)
+  route(c, pump, hub)
+  advance(g, 7)
+  assert.ok(unlocked(g, 'mill'))
+  const mill = place('mill', [0, -0.6, 0.8])
+  assert.equal(grid(c).efficiency, 1)
+  assert.equal(collect(g), true)
+  route(c, bee, mill)
+  route(c, pump, mill)
+  route(c, mill, hub)
+  assert.equal(unlocked(g, 'wind'), false)
+  advance(g, 16)
+  assert.ok(unlocked(g, 'wind'))
+  assert.equal(unlocked(g, 'hatchery'), false)
+  advance(g, 24)
+  assert.equal(collect(g), true)
+  place('wind', [0, 0.6, 0.8])
+  place('hatchery', [1, 0, 0])
+  place('pump', [0, 0, -1])
+  assert.equal(grid(c).efficiency, 1)
+  assert.deepEqual(decode(JSON.stringify(g)), g)
+  assert.equal(unlocked(g, 'spire'), false)
+})
+
+test('previous saves keep starter factories and belts, while new colonies still require a Starport', () => {
+  const { g, c } = start()
+  for (const site of c.sites) delete site.starter
+  const loaded = decode(JSON.stringify(g))
+  assert.equal(loaded.planets[0].sites[1].target, 4)
+  for (const k of ['apiary', 'pump', 'mill', 'wind']) assert.ok(unlocked(loaded, k))
+  assert.equal(unlocked(loaded, 'hatchery'), false)
+  loaded.planets.push(colony(1))
+  loaded.here = 1
+  assert.deepEqual(
+    kinds.filter((k) => unlocked(loaded, k)),
+    ['hub'],
+  )
+  advance(loaded, 30)
+  assert.ok(loaded.delivered.silk > 0)
+  assert.deepEqual(loaded.planets[1], colony(1))
+  assert.deepEqual(decode(JSON.stringify(loaded)), loaded)
+  build(loaded.planets[1], 'hub', [0, 0, 1])
+  assert.equal(unlocked(loaded, 'hub'), false)
+  assert.equal(unlocked(loaded, 'apiary'), true)
 })
 
 test('drawn belts follow smooth bends on the sphere and longer detours cost time', () => {

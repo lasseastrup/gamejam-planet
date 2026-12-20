@@ -3,7 +3,7 @@ import { generateTerrain } from './tinyplanet/planet/generator'
 import { effectiveHeightScale, shapeParamsOf, type PlanetParams } from './tinyplanet/planet/params'
 import { getPreset } from './tinyplanet/planet/presets'
 import { placeProps, sampleSurface } from './tinyplanet/planet/props'
-import { build, dot, type Colony } from './sim.ts'
+import { dot, type Colony } from './sim.ts'
 import type { Direction, Kind } from './catalog.ts'
 
 const palettes: Partial<PlanetParams>[] = [
@@ -114,44 +114,16 @@ function makeLandscape(c: Colony) {
     }
     return at
   }
-  // Start around a village, adjusting for the actual coast and terrain of each seed.
-  function nearest(kind: Kind, x: number, y: number) {
-    for (let i = 0; i < 3200; i++) {
-      const radius = 0.024 * Math.sqrt(i)
-      const u = x + radius * Math.cos(i * 2.4),
-        v = y + radius * Math.sin(i * 2.4)
-      if (u * u + v * v > 0.83) continue
-      const at: Direction = [u, v, Math.sqrt(1 - u * u - v * v)]
-      const site = preview(kind, at)
-      if (!site.error) return { at, bonus: site.bonus }
-    }
-    return null
-  }
-  return { terrain, p, props, rotation, heightScale, preview, ground, nearest, snap }
+  return { terrain, p, props, rotation, heightScale, preview, ground, snap }
 }
 
 export function landscape(c: Colony) {
-  let land = makeLandscape(c)
-  if (!c.sites.length) {
-    const start = (kind: Kind, x: number, y: number) => {
-      const s = land.nearest(kind, x, y)
-      if (s) build(c, kind, s.at, s.bonus, true)
-    }
-    start('hub', 0.065, 0.19)
-    if (!c.id) {
-      start('apiary', -0.53, -0.185)
-      start('pump', -0.04, -0.48)
-      start('apiary', 0.53, -0.19)
-      start('wind', -0.38, 0.48)
-    }
-    if (!c.sites.length && c.seed) {
-      // An all-ocean random draw has nowhere for the Starport. Use the
-      // known habitable seed for this climate before committing the colony.
-      c.seed = 0
-      land = makeLandscape(c)
-      start('hub', 0.065, 0.19)
-    }
-    if (!c.sites.length) throw Error('This world has no dry land.')
+  const land = makeLandscape(c)
+  // Generated worlds need a coast where the player can found a settlement.
+  // Never move existing buildings or add sites while loading a landscape.
+  if (!c.sites.length && c.seed && land.terrain.landFraction < 0.01) {
+    c.seed = 0
+    return makeLandscape(c)
   }
   return land
 }
