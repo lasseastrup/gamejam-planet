@@ -35,7 +35,8 @@ import {
   type Game,
 } from './sim'
 import { siege, pulse, fight, type Siege } from './battle'
-import { burst, floating, paintFX, resizeSky } from './effects'
+import { OrbitSky } from './sky'
+import { burst, floating, paintFX, resizeEffects } from './effects'
 import { enable, wake, tone, flourish } from './audio'
 import { backup, decode, read, save } from './storage'
 import {
@@ -131,8 +132,9 @@ function setup() {
     throw error
   }
 }
-resizeSky()
+resizeEffects()
 const view = setup()
+const sky = new OrbitSky($('sky') as HTMLCanvasElement)
 enable(g.sound)
 function round(action: string, glyph: Glyph, title: string) {
   return (
@@ -166,7 +168,7 @@ function header() {
     icon('ChevronRight')
   $('camera').innerHTML =
     btn('speed', speed + '×', 'round') +
-    round('home', 'LocateFixed', 'Center world') +
+    round('home', 'LocateFixed', 'Reset camera') +
     round('hide', 'EyeOff', 'Hide controls')
   $('camera').firstElementChild?.setAttribute('title', 'Change game speed')
   $('tools').innerHTML = tray(g)
@@ -348,7 +350,6 @@ function close() {
 function changeWorld(c = current(g)) {
   cancel()
   view.battle = !!battle
-  view.zoom = 1
   view.load(c, g.quality)
   if (!battle) header()
 }
@@ -612,9 +613,7 @@ function act(action: string) {
       break
     case 'home':
       cancel()
-      view.zoom = 1
-      view.resize()
-      view.home()
+      view.camera.home()
       break
     case 'research':
       show('research', 'Research', research(g))
@@ -643,7 +642,7 @@ function act(action: string) {
     case 'site': {
       close()
       const s = find(c, n)!
-      view.focus(s.at)
+      view.camera.focusOn(s.at)
       showInspector(s)
       break
     }
@@ -763,7 +762,6 @@ function act(action: string) {
       break
   }
 }
-let drag: { x: number; y: number; id: number; moved: boolean } | undefined
 function aimAt(e: PointerEvent) {
   aim = Math.atan2(e.clientY - view.center.y, e.clientX - view.center.x)
 }
@@ -784,55 +782,95 @@ dialog.oncancel = (e) => {
   e.preventDefault()
   close()
 }
+type Contact = { x: number; y: number; moved: boolean }
+const contacts = new Map<number, Contact>()
+let cursor: { x: number; y: number } | undefined
+
+function pinchDistance() {
+  const [a, b] = contacts.values()
+  return Math.hypot(a.x - b.x, a.y - b.y)
+}
+
+function previewPlacement() {
+  if (!tool || tool === 'belt' || tool === 'bulldoze') return
+  const at = cursor && view.pick(cursor.x, cursor.y).at
+  if (!at) return view.highlight()
+  const snapped = view.land.snap(tool, at)
+  view.highlight(snapped, tool, !!view.land.preview(tool, snapped).error)
+}
+
 stage.onpointerdown = (e) => {
-  if (e.button || drag || paused) return
+  if (e.button || paused || contacts.size >= (battle ? 1 : 2)) return
   stage.setPointerCapture(e.pointerId)
-  drag = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false }
+  if (!contacts.size) view.camera.stop()
+  contacts.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: false })
   if (battle) aimAt(e)
+  if (contacts.size === 2) {
+    // Lifting either finger after a pinch must never place a building.
+    for (const point of contacts.values()) point.moved = true
+    cursor = undefined
+    previewPlacement()
+  }
 }
 stage.onpointermove = (e) => {
-  const x = e.clientX,
-    y = e.clientY
+  const point = contacts.get(e.pointerId)
   if (battle) {
-    if (drag?.id === e.pointerId) aimAt(e)
+    if (point) aimAt(e)
     return
   }
-  if (drag) {
-    if (drag.id !== e.pointerId) return
-    if (Math.hypot(x - drag.x, y - drag.y) < 4 && !drag.moved) return
-    drag.moved = true
-    stage.classList.add('drag')
-    view.rotate(x - drag.x, y - drag.y)
-    drag.x = x
-    drag.y = y
-  } else if (tool && tool !== 'belt' && tool !== 'bulldoze') {
-    const { at } = view.pick(x, y)
-    if (!at) view.highlight()
-    else {
-      const snapped = view.land.snap(tool, at)
-      view.highlight(snapped, tool, !!view.land.preview(tool, snapped).error)
+  const x = e.clientX,
+    y = e.clientY
+  if (!point) {
+    if (!contacts.size && e.pointerType !== 'touch') {
+      cursor = { x, y }
+      previewPlacement()
     }
+    return
+  }
+  const dx = x - point.x,
+    dy = y - point.y
+  if (!point.moved && Math.hypot(dx, dy) < 4) return
+  if (!point.moved) {
+    point.moved = true
+    cursor = undefined
+    previewPlacement()
+  }
+  stage.classList.add('drag')
+  const pinch = contacts.size === 2 ? pinchDistance() : 0
+  point.x = x
+  point.y = y
+  view.camera.orbit(dx / contacts.size, dy / contacts.size, stage.clientHeight)
+  if (pinch > 0) {
+    const distance = pinchDistance()
+    if (distance > 0) view.camera.dolly(distance / pinch)
+  }
+}
+function release(e: PointerEvent) {
+  if (!contacts.delete(e.pointerId)) return
+  if (!contacts.size) {
+    aim = undefined
+    stage.classList.remove('drag')
   }
 }
 stage.onpointerup = (e) => {
-  if (drag?.id !== e.pointerId) return
-  if (!battle && !drag.moved) tap(e.clientX, e.clientY, e.shiftKey)
-  aim = drag = undefined
-  stage.classList.remove('drag')
+  const point = contacts.get(e.pointerId)
+  release(e)
+  if (point && !point.moved && !battle && !paused) tap(e.clientX, e.clientY, e.shiftKey)
 }
-stage.onlostpointercapture = () => {
-  aim = drag = undefined
-  stage.classList.remove('drag')
+stage.onpointercancel = stage.onlostpointercapture = release
+stage.onpointerleave = () => {
+  cursor = undefined
+  previewPlacement()
 }
 stage.oncontextmenu = (e) => {
   e.preventDefault()
   cancel()
 }
 stage.onwheel = (e) => {
-  if (battle) return
+  if (battle || paused) return
   e.preventDefault()
-  view.zoom = Math.min(1.09, Math.max(0.7, view.zoom - e.deltaY * 0.00075))
-  view.resize()
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stage.clientHeight : 1
+  view.camera.dolly(0.95 ** (e.deltaY * unit * 0.009))
 }
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || (e.repeat && !e.key.startsWith('Arrow'))) return
@@ -864,10 +902,10 @@ document.addEventListener('keydown', (e) => {
     act('pause')
   }
   if (/^[1-8]$/.test(e.key) && !$('hud').hidden) select(tools[Number(e.key) - 1])
-  if (e.key === 'ArrowLeft') view.rotate(-24, 0)
-  if (e.key === 'ArrowRight') view.rotate(24, 0)
-  if (e.key === 'ArrowUp') view.rotate(0, -24)
-  if (e.key === 'ArrowDown') view.rotate(0, 24)
+  if (e.key === 'ArrowLeft') view.camera.orbit(-24, 0, stage.clientHeight)
+  if (e.key === 'ArrowRight') view.camera.orbit(24, 0, stage.clientHeight)
+  if (e.key === 'ArrowUp') view.camera.orbit(0, -24, stage.clientHeight)
+  if (e.key === 'ArrowDown') view.camera.orbit(0, 24, stage.clientHeight)
 })
 document.onmouseover = (e) => {
   if (!matchMedia('(hover:hover)').matches) return
@@ -887,7 +925,8 @@ document.onmouseover = (e) => {
   box.style.top = (cmd === 'tool' ? r.y - box.offsetHeight - 23 : r.bottom + 19) + 'px'
 }
 window.onresize = () => {
-  resizeSky()
+  resizeEffects()
+  sky.resize()
   view.resize()
 }
 let last = performance.now()
@@ -908,6 +947,7 @@ function frame(now: number) {
   const dt = Math.max(0, Math.min(0.8, (now - last) / 1000))
   last = now
   if (!paused && !document.hidden) {
+    if (view.advanceCamera(dt) && cursor) previewPlacement()
     elapsed += dt
     bank += dt * (battle ? 1 : speed)
     // A Seed spire cannot import the fleet currently defending another world.
@@ -944,6 +984,7 @@ function frame(now: number) {
       hud()
       nextHud = elapsed + 0.24
     }
+    sky.draw(view.camera.quaternion)
     view.draw(elapsed, dt, bank)
     paintFX(elapsed, dt, view, battle, aim)
     if (elapsed - lastSaved > 5) {

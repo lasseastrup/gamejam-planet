@@ -70,7 +70,7 @@ export const progress = (a: number, b: number) =>
   b +
   '</b></div>'
 const tutorial = [
-  'Select Silk mill in the building tray, then tap an open patch of grass. Drag anywhere to turn the planet. The mill will find nearby suppliers on its own.',
+  'Select Silk mill in the building tray, then tap an open patch of grass. Drag to orbit the planet. The mill will find nearby suppliers on its own.',
   'A mill needs two nectar and one dew per spool. Watch the belts bring both ingredients. Tap a machine to check its connections or import from the vault.',
   'Place a Hatchery, then build a second Dew pump on water. If the first pump is busy supplying silk, the new one will connect to the Hatchery.',
   'Feed the Hatchery with silk and dew. Add a Windmill if power is low. Wisps reaching the Starport join your defense fleet.',
@@ -413,7 +413,7 @@ export function briefing(id: number, g: Game) {
 export function guide() {
   return (
     '<p>Turn wild planets into thriving gardens. Follow the field orders to reach your first new world.</p>' +
-    '<h3>Building from orbit</h3><p>Drag to turn the planet. Use the wheel for distance. Pick a tool, then tap a site. Hold Shift to build again. Select a building to upgrade it or change its output.</p>' +
+    '<h3>Building from orbit</h3><p>Drag or use the arrow keys to orbit the planet. Pinch or scroll to zoom. Press R to reset the camera. Pick a tool, then tap a site. Hold Shift to build again. Select a building to upgrade it or change its output.</p>' +
     kinds
       .map(
         (k) =>

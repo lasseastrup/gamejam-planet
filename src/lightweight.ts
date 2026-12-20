@@ -53,7 +53,8 @@ export function bakeSurface(world: PlanetView, land: Landscape) {
     void main(){
       albedo=baked;
       h=aData.x;
-      N=normalMatrix*normal;
+      // Keep normals and the sun in world space while the camera orbits.
+      N=mat3(modelMatrix)*normal;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`
   mat.fragmentShader = `
@@ -65,9 +66,11 @@ export function bakeSurface(world: PlanetView, land: Landscape) {
     void main(){
       vec3 n=normalize(N);
       float s=dot(n,uSunDir);
-      vec3 col=albedo*(vec3(.17,.22,.33)+max(0.,s)*vec3(1.7,1.52,1.28));
+      vec3 night=vec3(.16,.27,.53)*(.68+.84*max(0.,-s));
+      vec3 fill=mix(night,vec3(.17,.22,.33),smoothstep(-.18,.3,s));
+      vec3 col=albedo*(fill+max(0.,s)*vec3(1.7,1.52,1.28));
       if(h<uSeaLevel){
-        col+=pow(max(0.,dot(n,normalize(vec3(0.,0.,1.)+uSunDir))),90.)*.31;
+        if(s>0.) col+=pow(max(0.,dot(n,normalize(normalize(cameraPosition)+uSunDir))),90.)*.31;
         col+=vec3(.22,.3,.28)*(1.-smoothstep(.0,.034,uSeaLevel-h));
       }
       gl_FragColor=vec4(col,1.);

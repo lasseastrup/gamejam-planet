@@ -85,6 +85,40 @@ try {
   assert.equal(s.research[0], 1)
   assert.equal(s.planets[0].sites[5].level, 2)
   assert.equal(s.planets[0].sites[5].longArc, true)
+  // A half orbit should place the machine on the opposite hemisphere.
+  await p.keyboard.press('r')
+  await p.waitForTimeout(1200)
+  await click('tool-wind')
+  await p.mouse.move(300, 373)
+  await p.mouse.down()
+  await p.mouse.move(1027, 373)
+  await p.mouse.up()
+  await p.waitForTimeout(2200)
+  assert.equal((await state(p)).planets[0].sites.length, 8)
+  await p.mouse.click(640, 373)
+  const far = (await state(p)).planets[0].sites[8]
+  assert.equal(far.kind, 'wind')
+  assert.ok(far.at[2] < -0.99)
+  await p.mouse.click(640, 373)
+  assert.equal(await p.locator('#inspect h3').innerText(), 'Windmill')
+  await click('cancel')
+  // Refocus across the planet, pick the mill and connect it to the port.
+  await click('stats')
+  await click('site-5')
+  await p.waitForTimeout(1300)
+  await click('cancel')
+  await click('tool-belt')
+  await p.mouse.click(640, 373)
+  assert.match(await p.locator('#mode').innerText(), /Silk mill/)
+  await p.keyboard.press('r')
+  await p.waitForTimeout(1100)
+  await click('tool-belt')
+  await p.mouse.click(700, 485)
+  await p.mouse.click(660, 320)
+  assert.equal((await state(p)).planets[0].sites[5].target, 0)
+  await p.mouse.click(660, 320)
+  assert.equal(await p.locator('#inspect h3').innerText(), 'Starport')
+  console.log('Far-side placement, picking, belt connection, focus and camera reset passed')
   await p.close()
   console.log('Desktop campaign, battle, save, upgrades and routing passed')
 
@@ -114,6 +148,26 @@ try {
   await (await chooser).setFiles(await download.path())
   await phone.locator('[data-do="restore"]').tap()
   assert.equal((await state(phone)).planets[0].sites[5].kind, 'mill')
+  const touch = await phone.context().newCDPSession(phone)
+  const pinch = (type, spread) =>
+    touch.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: spread
+        ? [
+            { x: 195 - spread, y: 410, id: 1 },
+            { x: 195 + spread, y: 410, id: 2 },
+          ]
+        : [],
+    })
+  await phone.locator('[data-do="tool-wind"]').tap()
+  await pinch('touchStart', 70)
+  await pinch('touchMove', 45)
+  await pinch('touchEnd', 0)
+  await phone.waitForFunction(
+    () => parseFloat(document.documentElement.style.getPropertyValue('--diameter')) < 250,
+  )
+  assert.equal((await state(phone)).planets[0].sites.length, 6)
+  console.log('Pinch zoom without an accidental build passed')
   await phone.close()
   console.log('Touch placement, guide, export, reset and restore passed')
   assert.deepEqual(errors, [])

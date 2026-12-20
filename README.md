@@ -13,7 +13,7 @@ Grow a garden of factory worlds. Turn nectar and dew into silk, raise a fleet of
 3. Build a Hatchery on land and a second Dew pump on water. A yellow exclamation point indicates a missing supplier. Tap the machine to see what it needs.
 4. Send four wisps to Lagoon from the star map. Hold over spores to concentrate fire. Pulse hits every spore and takes nine seconds to recharge.
 
-Drag the globe to turn it. The wheel adjusts the camera within the whole-planet view. Select a building to inspect it, enable vault imports, change its route or upgrade it. The production list locates buildings on the far side.
+Drag to orbit the planet. Scroll or pinch to zoom while keeping the whole world in view. Select a building to inspect it, enable vault imports, change its route or upgrade it. The production list locates buildings on the far side.
 
 ## Factory rules
 
@@ -31,8 +31,8 @@ Drag the globe to turn it. The wheel adjusts the camera within the whole-planet 
 | ------------------------------ | ------------------- |
 | Select a tool                  | 1–8                 |
 | Place several of one building  | Shift + click       |
-| Turn the planet                | Drag or arrow keys  |
-| Center the starting view       | R                   |
+| Orbit the planet               | Drag or arrow keys  |
+| Reset the camera               | R                   |
 | Hide or restore controls       | H                   |
 | Toggle sound                   | M                   |
 | Pause or resume                | Space               |
@@ -70,21 +70,21 @@ Every push to `main` runs the tests and production build. [The Pages workflow](h
 
 ## Where to work
 
-| Module                            | Responsibility                                                   |
-| --------------------------------- | ---------------------------------------------------------------- |
-| `src/catalog.ts`                  | Recipes, economies, world bonuses and field orders               |
-| `src/sim.ts`                      | Fixed-step factory model, freight, upgrades and offline progress |
-| `src/terrain.ts`                  | Terrain, site requirements and opening layout                    |
-| `src/planet.ts`, `src/models.ts`  | Three.js camera, curved routes, models and rendering             |
-| `src/battle.ts`, `src/effects.ts` | Orbital encounters and effects                                   |
-| `src/storage.ts`                  | Save format and backup validation                                |
-| `src/main.ts`, `src/screens.ts`   | Controls, screen flow and HUD                                    |
+| Module                                           | Responsibility                                                   |
+| ------------------------------------------------ | ---------------------------------------------------------------- |
+| `src/catalog.ts`                                 | Recipes, economies, world bonuses and field orders               |
+| `src/sim.ts`                                     | Fixed-step factory model, freight, upgrades and offline progress |
+| `src/terrain.ts`                                 | Terrain, site requirements and opening layout                    |
+| `src/orbit.ts`, `src/planet.ts`, `src/models.ts` | Three.js camera, curved routes, models and rendering             |
+| `src/battle.ts`, `src/effects.ts`                | Orbital encounters and effects                                   |
+| `src/storage.ts`                                 | Save format and backup validation                                |
+| `src/main.ts`, `src/screens.ts`                  | Controls, screen flow and HUD                                    |
 
 **High** uses live terrain, oceans, moving clouds and sun shadows. **Low** bakes biome colors at load time. **Auto** also caches the stationary terrain on software WebGL. The factories and cargo remain separate 3D objects in that mode.
 
 ## Credits
 
-The generator and rendering modules in `src/tinyplanet/` come from [Lasse Astrup's Tinyplanet](https://github.com/lasseastrup/Tinyplanet/tree/9da3516384503f3bbdc1fa6717b07caea76dfe97). The game uses its Pocket, Isle and Snowglobe presets. Tinyplanet credits the GLSL simplex noise to [webgl-noise](https://github.com/ashima/webgl-noise) and the CPU simplex noise to Stefan Gustavson's public-domain reference.
+The generator and rendering modules in `src/tinyplanet/` come from [Lasse Astrup's Tinyplanet](https://github.com/lasseastrup/Tinyplanet/tree/9da3516384503f3bbdc1fa6717b07caea76dfe97). The game uses its Pocket, Isle and Snowglobe presets. The orbit camera adapts Tinyplanet’s GlobeControls to construction, keyboard input and combat. Tinyplanet credits the GLSL simplex noise to [webgl-noise](https://github.com/ashima/webgl-noise) and the CPU simplex noise to Stefan Gustavson's public-domain reference.
 
 Interface icons use Lucide. Lilita One, Fredoka and Nunito are bundled through Fontsource.
 

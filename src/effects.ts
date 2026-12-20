@@ -1,12 +1,10 @@
-import { halo, sky, glint } from './sky'
+import { halo, glint } from './sky'
 import { missing } from './sim'
 import type { Siege } from './battle'
 import type { Globe } from './planet'
 
 const fx = document.querySelector<HTMLCanvasElement>('#fx')!
 const ctx = fx.getContext('2d')!
-const bg = document.querySelector<HTMLCanvasElement>('#sky')!
-const backdrop = bg.getContext('2d')!
 const tau = Math.PI * 2
 const bits: { x: number; y: number; vx: number; vy: number; life: number; color: string }[] = []
 const sparks: { x: number; y: number; label: string; color: string; life: number }[] = []
@@ -28,14 +26,11 @@ export function burst(x: number, y: number, color = '#ffde77', n = 16) {
     })
   }
 }
-export function resizeSky() {
+export function resizeEffects() {
   const density = Math.min(devicePixelRatio, 2)
-  for (const canvas of [fx, bg]) {
-    canvas.width = innerWidth * density
-    canvas.height = innerHeight * density
-    canvas.getContext('2d')!.setTransform(density, 0, 0, density, 0, 0)
-  }
-  sky(backdrop, innerWidth, innerHeight)
+  fx.width = innerWidth * density
+  fx.height = innerHeight * density
+  ctx.setTransform(density, 0, 0, density, 0, 0)
 }
 
 function drawCombat(s: Siege, view: Globe, aim?: number) {
@@ -178,12 +173,5 @@ export function paintFX(t: number, dt: number, v: Globe, b?: Siege, aim?: number
       continue
     }
     glint(ctx, bit.x, bit.y, bit.life * 12, bit.color)
-  }
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    for (let i = 0; i < 20; i++) {
-      const x = ((0.071 + i * 0.627) % 1) * innerWidth
-      if (Math.abs(x - innerWidth / 2) < v.radius * 1.2) continue
-      glint(ctx, x, ((0.21 + i * 0.239) % 1) * innerHeight, 2 + Math.cos(t * 1.6 + i) * 2, '#ceddff')
-    }
   }
 }

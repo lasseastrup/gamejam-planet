@@ -1,3 +1,4 @@
+import { OrbitCamera } from './orbit'
 import { bakeSurface } from './lightweight'
 import * as T from 'three'
 import { PlanetView } from './tinyplanet/render/PlanetView'
@@ -86,8 +87,7 @@ function atmosphere() {
 export class Globe {
   renderer: T.WebGLRenderer
   scene = new T.Scene()
-  camera = new T.PerspectiveCamera(26, 1, 0.05, 30)
-  holder = new T.Group()
+  readonly camera = new OrbitCamera()
   factories = new T.Group()
   routes = new Map<string, ReturnType<typeof track>>()
   buildings = new Map<number, T.Group>()
@@ -107,7 +107,6 @@ export class Globe {
   private shadowDirty = true
   private lastLight = 0
   private lastDraw = 0
-  private target?: T.Quaternion
   // The planet is much more expensive than the machinery under software
   // WebGL. Cache its lit surface only while the camera is stationary.
   private still = document.createElement('canvas')
@@ -119,9 +118,11 @@ export class Globe {
   private hovering = false
   land!: Landscape
   colony!: Colony
-  radius = 0
+  private side = 0
+  get radius() {
+    return this.camera.radius
+  }
   center = { x: 0, y: 0 }
-  zoom = 1
   battle = false
 
   constructor(public canvas: HTMLCanvasElement) {
@@ -141,8 +142,8 @@ export class Globe {
     canvas.before(this.still)
     this.surfaceMask.renderOrder = -10
     this.surfaceMask.visible = false
-    this.scene.add(this.holder, this.haze, this.orbit, this.surfaceMask)
-    this.holder.add(this.factories, this.parcels, this.ring)
+    this.scene.add(this.haze, this.orbit, this.surfaceMask)
+    this.scene.add(this.factories, this.parcels, this.ring)
     this.ring.geometry.rotateX(-Math.PI / 2)
     this.ring.visible = false
     sunshine(this.scene)
@@ -169,27 +170,25 @@ export class Globe {
     const bottom = mobile ? 174 : h < 510 ? 74 : 145
     const r = this.battle
       ? Math.min(h * 0.18, w * 0.22)
-      : Math.min(w * (mobile ? 0.4 : 0.269), Math.max(95, (h - top - bottom) * 0.401)) * this.zoom
+      : Math.min(w * (mobile ? 0.4 : 0.269), Math.max(95, (h - top - bottom) * 0.401))
     this.center = { x: w * 0.5, y: this.battle ? h * 0.5 : (h + top - bottom) / 2 }
-    this.radius = r
-    document.documentElement.style.setProperty('--diameter', r * 2 + 'px')
     document.documentElement.style.setProperty('--center', this.center.y + 'px')
-    const side = Math.round(4.25 * r)
+    const side = (this.side = Math.round(4.25 * r))
     this.canvas.style.width = this.canvas.style.height = side + 'px'
     const density = this.soft ? 1 : Math.min(devicePixelRatio, this.high ? 1.8 : 1.25)
     const pixels = Math.min(this.soft && !this.high ? 1040 : 2600, Math.round(side * density))
     this.renderer.setSize(pixels, pixels, false)
     this.still.style.width = this.still.style.height = side + 'px'
     this.stale = true
-    this.camera.position.z = Math.hypot(1, side / (2 * r * Math.tan((13 * Math.PI) / 180)))
-    this.camera.updateMatrixWorld()
+    this.camera.frame(r, side)
+    document.documentElement.style.setProperty('--diameter', this.radius * 2 + 'px')
     this.orbit.visible = !this.battle
     this.shadowDirty = true
   }
 
   load(c: Colony, quality: Game['quality']) {
     if (this.globe) {
-      this.holder.remove(this.globe.root)
+      this.scene.remove(this.globe.root)
       this.globe.dispose()
     }
     this.colony = c
@@ -204,8 +203,8 @@ export class Globe {
     globe.root.quaternion.copy(rotation)
     globe.uniforms.uAmbient.value.add(new T.Color(0.07, 0.077, 0.15))
     globe.shadowReach = 1.4
-    this.holder.add(globe.root)
-    this.home(true)
+    this.scene.add(globe.root)
+    this.camera.home(true)
     this.resize()
     this.rebuild()
   }
@@ -291,35 +290,28 @@ export class Globe {
       }
   }
 
-  home(instant = false) {
-    this.target = new T.Quaternion()
-    if (instant) this.holder.quaternion.identity()
-  }
-  focus(at: Direction) {
-    this.target = new T.Quaternion().setFromUnitVectors(new V(...at), forward)
-  }
-  rotate(dx: number, dy: number) {
-    this.target = undefined
-    const rotation = new T.Quaternion().setFromEuler(new T.Euler(dy / this.radius, dx / this.radius, 0))
-    this.holder.quaternion.premultiply(rotation).normalize()
+  advanceCamera(dt: number) {
+    const radius = this.radius
+    if (!this.camera.advance(dt)) return false
     this.stale = true
-    this.shadowDirty = true
+    if (radius !== this.radius)
+      document.documentElement.style.setProperty('--diameter', this.radius * 2 + 'px')
+    return true
   }
   screen(at: Direction, extra: number) {
-    const dir = new V(...at).applyQuaternion(this.holder.quaternion)
-    if (dir.z < 0.07) return null
+    const dir = new V(...at)
+    if (dir.dot(this.camera.position) < 0.07 * this.camera.position.length()) return null
     const ndc = dir.multiplyScalar(this.land.ground(at).radius + extra).project(this.camera)
-    const side = parseFloat(this.canvas.style.width)
+    const side = this.side
     return { x: this.center.x + (ndc.x * side) / 2, y: this.center.y - (ndc.y * side) / 2 }
   }
   pick(x: number, y: number) {
-    const side = parseFloat(this.canvas.style.width)
+    const side = this.side
     const ray = new T.Raycaster()
     ray.setFromCamera(
       new T.Vector2(((x - this.center.x) * 2) / side, ((this.center.y - y) * 2) / side),
       this.camera,
     )
-    ray.ray.applyMatrix4(this.holder.matrixWorld.clone().invert())
     const point = ray.ray.intersectSphere(new T.Sphere(new V(), 1.012), new V())
     const mouse = new T.Vector2(x, y)
     let building: Building | undefined
@@ -339,7 +331,7 @@ export class Globe {
     this.ring.visible = !!at
     this.hovering = !!kind
     if (this.ghost && this.ghost.name !== kind) {
-      this.holder.remove(this.ghost)
+      this.scene.remove(this.ghost)
       this.ghost = undefined
     }
     if (!at) return
@@ -352,25 +344,16 @@ export class Globe {
         this.ghost = miniature(kind)
         this.ghost.name = kind
         this.ghost.scale.setScalar(sizeOf(kind))
-        this.holder.add(this.ghost)
+        this.scene.add(this.ghost)
       }
       face(this.ghost, at, r)
     } else if (this.ghost) {
-      this.holder.remove(this.ghost)
+      this.scene.remove(this.ghost)
       this.ghost = undefined
     }
   }
 
   draw(t: number, dt: number, partial = 0) {
-    if (this.target) {
-      this.stale = true
-      this.holder.quaternion.slerp(this.target, 1 - Math.exp(-dt * 9))
-      if (this.holder.quaternion.angleTo(this.target) < 0.002) {
-        this.holder.quaternion.copy(this.target)
-        this.target = undefined
-      }
-      this.shadowDirty = true
-    }
     if (
       this.soft &&
       !this.stale &&

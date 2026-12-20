@@ -119,7 +119,11 @@ float sunShadowMap(vec3 p, vec3 n) {
 // Light from the sky dome: strongest on surfaces facing up, fading out through twilight.
 vec3 skyLight(vec3 N, vec3 up, float sunDot) {
   float day = smoothstep(-0.18, 0.3, sunDot);
-  return uSkyLight * day * (0.55 + 0.45 * dot(N, up));
+  // Pocket Industries also needs readable building sites on the night side.
+  // Cool light from the opposite sky gives the clouds and forests relief.
+  float moon = max(0.0, dot(N, -uSunDir));
+  vec3 night = vec3(0.16, 0.27, 0.53) * (0.68 + 0.84 * moon);
+  return mix(night, uSkyLight, day) * (0.55 + 0.45 * dot(N, up));
 }
 
 // Soft shadow from a sphere (c, r) for a point p lit along uSunDir.

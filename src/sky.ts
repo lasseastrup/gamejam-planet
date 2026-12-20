@@ -1,3 +1,4 @@
+import * as T from 'three'
 import { Simplex3 } from './tinyplanet/core/noise'
 import { Rng } from './tinyplanet/core/rng'
 
@@ -26,93 +27,116 @@ export function glint(ctx: Context, x: number, y: number, size: number, color: s
   ctx.fill()
 }
 
-// Draw the dust only on resize. Use a much smaller buffer than the stars
-// so that soft clouds cost very little on high-density screens.
-function nebula(ctx: Context, width: number, height: number) {
-  const dust = document.createElement('canvas')
-  const w = (dust.width = 530)
-  const h = (dust.height = 360)
-  const c = dust.getContext('2d')!
-  const pixels = c.createImageData(w, h)
+// Bake the dust once on the celestial sphere. Sampling 3D noise by direction
+// keeps the nebula continuous at the longitude seam and over both poles.
+function nebula() {
+  const width = 1024,
+    height = width / 2
+  const pixels = new Uint8ClampedArray(width * height * 4)
   const noise = new Simplex3(new Rng(119).next)
   const gaussian = (v: number) => Math.exp(-v * v)
-  for (let y = 0, k = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const u = x / w,
-        v = y / h
-      const n = noise.fbm(u * 3, v * 2.8, 1, 6, 2.08, 0.61)
-      const mist = noise.fbm(u * 6 + n, v * 5 + n, 5, 5)
-      const band = v + 0.72 * u - 0.88 + n * 0.26
+  for (let row = 0, k = 0; row < height; row++) {
+    const lat = ((row + 0.5) / height - 0.5) * Math.PI
+    const y = Math.sin(lat),
+      radius = Math.cos(lat)
+    for (let col = 0; col < width; col++) {
+      const lon = ((col + 0.5) / width) * Math.PI * 2
+      const x = -radius * Math.cos(lon),
+        z = radius * Math.sin(lon)
+      const n = noise.fbm(x * 2.8, y * 2.8, z * 2.8, 6, 2.08, 0.61)
+      const mist = noise.fbm(x * 5 + n, y * 5 + n, z * 5 + n, 5)
+      const band = y - 0.54 * x + 0.08 * z + n * 0.37
       const cloud = Math.max(0, 0.56 + n * 0.68 + mist * 1.05)
-      const light = gaussian(band * 4.7) * cloud + gaussian(band * 2.6) * 0.28
-      const blue = gaussian((u - 0.38) * 2.7) * light
-      const purple =
-        gaussian((u - 0.89) * 3) * light + 0.37 * gaussian((u - 0.13) * 4) * gaussian((v - 0.89) * 5) * cloud
-      const sky = gaussian((v - 0.5) * 2.6) * gaussian((u - 0.5) * 1.6)
-      pixels.data[k++] = 7 + 7 * sky + blue * 9 + purple * 59 + 5 * n
-      pixels.data[k++] = 11 + 12 * sky + blue * 35 + purple * 16 + 6 * n
-      pixels.data[k++] = 35 + 22 * sky + blue * 68 + purple * 80 + 14 * n
-      pixels.data[k++] = 255
+      const light = gaussian(band * 3.4) * cloud + gaussian(band * 1.85) * 0.28
+      const blue = gaussian((x + 0.16) * 1.8) * light
+      const purple = (gaussian((x - 0.62) * 2.2) + 0.54 * gaussian((x + 0.71) * 3)) * light
+      pixels[k++] = 8 + blue * 10 + purple * 59 + 5 * n
+      pixels[k++] = 13 + blue * 39 + purple * 16 + 6 * n
+      pixels[k++] = 37 + blue * 78 + purple * 80 + 14 * n
+      pixels[k++] = 255
     }
   }
-  c.putImageData(pixels, 0, 0)
-  ctx.drawImage(dust, 0, 0, width, height)
+  const map = new T.DataTexture(new Uint8Array(pixels.buffer), width, height)
+  map.wrapS = T.RepeatWrapping
+  map.magFilter = map.minFilter = T.LinearFilter
+  map.colorSpace = T.SRGBColorSpace
+  map.needsUpdate = true
+  return new T.Mesh(new T.SphereGeometry(20, 80, 40), new T.MeshBasicMaterial({ map, side: T.BackSide }))
 }
 
-export function sky(ctx: Context, w: number, h: number) {
-  nebula(ctx, w, h)
+function stars() {
   const rng = new Rng(125)
-  const k = Math.min(1.5, Math.max(0.77, Math.sqrt(w * h) / 1050))
-  const colors = ['#b2d8ff', '#fffce9', '#c4beff', '#86beff', '#ffe2b7']
-  for (let i = 0; i < (w * h) / 420; i++) {
-    const x = rng.next() * w,
-      y = rng.next() * h
-    const radius = (0.28 + Math.pow(rng.next(), 6) * 1.15) * k
-    ctx.globalAlpha = rng.range(0.18, 0.86)
-    ctx.fillStyle = rng.pick(colors)
-    ctx.beginPath()
-    ctx.arc(x, y, radius, 0, Math.PI * 2)
-    ctx.fill()
-    if (radius > 1.1 * k) halo(ctx, x, y, 6 * k, '#81aaff6b')
+  const count = 21000
+  const positions = new Float32Array(count * 3)
+  const brightness = new Float32Array(count)
+  for (let i = 0; i < count; i++) {
+    positions.set(rng.unitVector(), 3 * i)
+    brightness[i] = rng.next()
   }
-  ctx.globalAlpha = 1
-  for (const [u, v, size] of [
-    [0.06, 0.36, 7],
-    [0.25, 0.236, 5],
-    [0.37, 0.535, 8],
-    [0.545, 0.14, 6],
-    [0.895, 0.224, 7],
-    [0.71, 0.69, 6],
-    [0.94, 0.76, 9],
-    [0.285, 0.885, 5],
-    [0.12, 0.84, 4],
-    [0.492, 0.816, 5],
-    [0.78, 0.51, 5],
-    [0.61, 0.62, 4],
-  ]) {
-    halo(ctx, u * w, v * h, size * k * 3, '#849bff7d')
-    glint(ctx, u * w, v * h, size * k, '#ebf3ff')
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.BufferAttribute(positions, 3))
+  geometry.setAttribute('magnitude', new T.BufferAttribute(brightness, 1))
+  const material = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    uniforms: { scale: { value: 1 } },
+    vertexShader: `
+      attribute float magnitude;
+      uniform float scale;
+      varying float light;
+      void main() {
+        light = magnitude;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+        gl_PointSize = scale * (light > .994 ? 18. : 2.5 + 6. * pow(light,6.));
+      }`,
+    fragmentShader: `
+      varying float light;
+      void main() {
+        vec2 v = abs(gl_PointCoord - .5);
+        float d = dot(v,v);
+        float glow = exp(-d * 68.) + .12 * exp(-d * 14.);
+        if (light > .994) {
+          glow += max(0.,1. - sqrt(v.x * 2.9) - sqrt(v.y * 1.9)) * 3.;
+        }
+        vec3 color = mix(vec3(.48,.71,1.),vec3(1.,.94,.83),fract(light*37.));
+        gl_FragColor = vec4(color, glow * (.25 + light * .69));
+      }`,
+  })
+  return new T.Points(geometry, material)
+}
+
+// The sky spans the whole window, beyond the square planet canvas. Like a
+// distant skybox it follows camera orientation only, never the dolly distance.
+export class OrbitSky {
+  private renderer: T.WebGLRenderer
+  private scene = new T.Scene()
+  private camera = new T.PerspectiveCamera(60, 1, 0.1, 25)
+  private stars = stars()
+  private dirty = true
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new T.WebGLRenderer({ canvas })
+    this.scene.add(nebula(), this.stars)
+    this.resize()
   }
-  for (const [u, v, length] of [
-    [0.16, 0.27, 130],
-    [0.9, 0.68, 94],
-    [0.62, 0.8, 53],
-    [0.33, 0.16, 39],
-  ]) {
-    ctx.save()
-    ctx.translate(u * w, v * h)
-    ctx.rotate(-0.43)
-    const streak = ctx.createLinearGradient(0, 0, length * k, 0)
-    streak.addColorStop(0, '#9fd4ffe6')
-    streak.addColorStop(0.14, '#80c6ff6e')
-    streak.addColorStop(1, '#79a7ff00')
-    ctx.fillStyle = streak
-    ctx.beginPath()
-    ctx.moveTo(0, -k)
-    ctx.lineTo(length * k, 0)
-    ctx.lineTo(0, k)
-    ctx.fill()
-    halo(ctx, 0, 0, 7 * k, '#a7dfff8c')
-    ctx.restore()
+
+  resize() {
+    const w = innerWidth,
+      h = innerHeight
+    const density = Math.min(1.75, devicePixelRatio, 2560 / Math.max(w, h))
+    this.renderer.setSize(w * density, h * density, false)
+    this.stars.material.uniforms.scale.value = density * Math.min(1.4, Math.max(0.8, Math.sqrt(w * h) / 1000))
+    this.camera.aspect = w / h
+    this.camera.fov = T.MathUtils.radToDeg(2 * Math.atan(0.57 * Math.sqrt(h / w)))
+    this.camera.updateProjectionMatrix()
+    this.dirty = true
+  }
+
+  draw(orientation: T.Quaternion) {
+    if (!this.dirty && this.camera.quaternion.equals(orientation)) return
+    this.camera.quaternion.copy(orientation)
+    this.renderer.render(this.scene, this.camera)
+    this.dirty = false
   }
 }
