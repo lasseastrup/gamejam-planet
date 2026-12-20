@@ -18,7 +18,7 @@ Every planet starts without industrial buildings or belts. Cottages are part of 
 6. Redirect silk and the new pump’s dew to the Hatchery. Draw its output belt to the Starport. Send four wisps to Lagoon from the star map. Hold over spores to concentrate fire. Pulse hits every spore and takes nine seconds to recharge.
 7. Once Lagoon is yours, pick a site for its first Starport. Your factories on Bramblewick keep running while you explore.
 
-Drag to orbit the planet. Scroll or pinch to zoom while keeping the whole world in view. Select a building to inspect it, enable vault imports, change its route or upgrade it. The production list locates buildings on the far side.
+Drag to orbit the planet. Scroll or pinch to zoom from 0.7× to 1.3×. Press **R** to return to the starting view. Select a building to inspect it, enable vault imports, change its route or upgrade it. The production list locates buildings on the far side.
 
 ## Drawing belts
 

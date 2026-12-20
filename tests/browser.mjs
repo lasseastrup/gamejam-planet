@@ -379,6 +379,12 @@ try {
   await phone.waitForFunction(
     () => parseFloat(document.documentElement.style.getPropertyValue('--diameter')) < 250,
   )
+  await pinch('touchStart', 45)
+  await pinch('touchMove', 130)
+  await pinch('touchEnd', 0)
+  await phone.waitForFunction(
+    () => parseFloat(document.documentElement.style.getPropertyValue('--diameter')) > 400,
+  )
   assert.equal((await state(phone)).planets[0].sites.length, 2)
   console.log('Pinch zoom without an accidental build passed')
   const saved = await state(phone)

@@ -73,7 +73,7 @@ test('focus, zoom and resize keep world-space hits aligned, and reset restores t
   cam.dolly(8)
   settle(cam)
   assert.ok(cam.position.length() < home.length())
-  assert.equal(cam.radius, 160 * 1.09)
+  assert.equal(cam.radius, 160 * 1.3)
   const ray = new Raycaster()
   ray.setFromCamera(new Vector2(), cam)
   close(ray.ray.direction, site.clone().negate())

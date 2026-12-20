@@ -69,7 +69,7 @@ export class OrbitCamera extends PerspectiveCamera {
   }
 
   dolly(factor: number) {
-    this.desiredZoom = MathUtils.clamp(this.desiredZoom * factor, 0.7, 1.09)
+    this.desiredZoom = MathUtils.clamp(this.desiredZoom * factor, 0.7, 1.3)
   }
 
   advance(dt: number) {
