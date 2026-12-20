@@ -1,0 +1,85 @@
+# Pocket Industries
+
+Grow a garden of factory worlds. Turn nectar and dew into silk, raise a fleet of wisps and send it into orbit to reclaim four neighboring planets. The twelve field orders lead from one small factory on Bramblewick to the first world you grow yourself.
+
+![A working production line on Bramblewick](docs/pocket-industries.jpg)
+
+## Your first delivery
+
+1. Select **Silk mill** and tap a free patch of grass. The mill connects to an available Apiary and Dew pump. The gold belts carry real shipments.
+2. Select **Field orders** to collect the reward. Watch the pink spools move from the mill to the Starport. Three delivered spools unlock the Hatchery.
+3. Build a Hatchery on land and a second Dew pump on water. A yellow exclamation point indicates a missing supplier. Tap the machine to see what it needs.
+4. Send four wisps to Lagoon from the star map. Hold over spores to concentrate fire. Pulse hits every spore and takes nine seconds to recharge.
+
+Drag the globe to turn it. The wheel adjusts the camera within the whole-planet view. Select a building to inspect it, enable vault imports, change its route or upgrade it. The production list locates buildings on the far side.
+
+## Factory rules
+
+- An Apiary near trees and a pump in shallow water gain 30% more production speed. Each grid is local. Demand above capacity slows every machine on that planet.
+- A Silk mill uses two nectar and one dew. A Hatchery uses one silk and one dew. A Seed spire uses two wisps and three nectar.
+- A supplier has one preferred destination. Choose **Belt**, tap the supplier and then a compatible consumer or the Starport. Overflow travels to the Starport. Shipments already on a belt finish their original journey.
+- **Long route** wraps a mint-colored belt around the far side of the planet. Starlight doubles every shipment in exchange for four extra power and a longer transit time.
+- Starports award crowns on delivery and share a vault. Imports let a machine draw missing inputs from the vault. Each frontier planet has a specialty. Production keeps running across all settled worlds during play.
+- Victory stations your deployed wisps on the new world. A retreat or defeat returns the fleet intact. Home worlds are safe while you are away.
+- Research improves all settlements. After Rosewood, five Worldseeds grow another procedurally seeded planet in a climate of your choice. Each new world adds 15% to production speed across the system.
+
+## Controls
+
+| Action                         | Shortcut            |
+| ------------------------------ | ------------------- |
+| Select a tool                  | 1–8                 |
+| Place several of one building  | Shift + click       |
+| Turn the planet                | Drag or arrow keys  |
+| Center the starting view       | R                   |
+| Hide or restore controls       | H                   |
+| Toggle sound                   | M                   |
+| Pause or resume                | Space               |
+| Orbital pulse                  | Space during battle |
+| Cancel a tool or close a panel | Esc                 |
+
+The speed control cycles between 1×, 2× and 4×. Battles run at normal speed.
+
+## Saves
+
+The game saves to this browser and origin every five seconds and after major changes. Use **Settings → Download save** to move your game to another browser or origin. **Restore from file** validates the version, inventory and belt connections before asking to replace local progress.
+
+The first three minutes away use the live simulation. Longer absences use sampled throughput with a limit for depleted imports. The initial cap is two hours, increasing to twelve with Deep roots research. Offline earnings use normal speed.
+
+## Development
+
+Use Node.js 24 and a browser with WebGL 2.
+
+```sh
+npm ci
+npm run dev
+npm test
+npm run build
+```
+
+Open the URL Vite prints. The build in `dist/` uses relative paths and can be served from a subdirectory. The main dependencies are TypeScript, Three.js and Vite. Fonts and icons are bundled locally.
+
+For the desktop and touch browser tests, install Chromium once with `npx playwright install chromium`, then run `npm run test:browser`. To use an existing installation, set the `CHROMIUM` environment variable to its executable path. The test starts its own local server against a production build. Set `GAME_SCREENSHOT` to a JPEG path to capture the first production line.
+
+Machine portraits are rendered from the game models. With the Vite development server running on its default port, run `npm run icons` to regenerate the WebP files. For a different port, supply the URL of `icons.html` as the first argument.
+
+## Where to work
+
+| Module                            | Responsibility                                                   |
+| --------------------------------- | ---------------------------------------------------------------- |
+| `src/catalog.ts`                  | Recipes, economies, world bonuses and field orders               |
+| `src/sim.ts`                      | Fixed-step factory model, freight, upgrades and offline progress |
+| `src/terrain.ts`                  | Terrain, site requirements and opening layout                    |
+| `src/planet.ts`, `src/models.ts`  | Three.js camera, curved routes, models and rendering             |
+| `src/battle.ts`, `src/effects.ts` | Orbital encounters and effects                                   |
+| `src/storage.ts`                  | Save format and backup validation                                |
+| `src/main.ts`, `src/screens.ts`   | Controls, screen flow and HUD                                    |
+
+**High** uses live terrain, oceans, moving clouds and sun shadows. **Low** bakes biome colors at load time. **Auto** also caches the stationary terrain on software WebGL. The factories and cargo remain separate 3D objects in that mode.
+
+## Credits
+
+The generator and rendering modules in `src/tinyplanet/` come from [Lasse Astrup's Tinyplanet](https://github.com/lasseastrup/Tinyplanet/tree/9da3516384503f3bbdc1fa6717b07caea76dfe97). The game uses its Pocket, Isle and Snowglobe presets. Tinyplanet credits the GLSL simplex noise to [webgl-noise](https://github.com/ashima/webgl-noise) and the CPU simplex noise to Stefan Gustavson's public-domain reference.
+
+Interface icons use Lucide. Lilita One, Fredoka and Nunito are bundled through Fontsource.
+
+Third-party license notices are in [THIRD_PARTY_NOTICES.txt](public/THIRD_PARTY_NOTICES.txt).

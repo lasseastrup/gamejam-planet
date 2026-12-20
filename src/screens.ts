@@ -1,0 +1,448 @@
+import { icon, art, model } from './art'
+import {
+  goods,
+  kinds,
+  labels,
+  machines,
+  orders,
+  realms,
+  studies,
+  type Item,
+  type Kind,
+  type Cost,
+} from './catalog'
+import {
+  current,
+  entries,
+  grid,
+  missing,
+  rate,
+  objective,
+  unlocked,
+  upgradeCost,
+  studyCost,
+  find,
+  afford,
+  type Game,
+  type Building,
+} from './sim'
+
+export const $ = (id: string) => document.getElementById(id)!
+export type Tool = Kind | 'belt' | 'bulldoze'
+export const tools: Tool[] = [...kinds.slice(1), 'belt', 'bulldoze']
+export function name(k: Tool) {
+  return k === 'belt' ? 'Belt' : k === 'bulldoze' ? 'Recycle' : machines[k].name
+}
+export function num(n: number) {
+  return n >= 1e6
+    ? (n / 1e6).toFixed(1) + 'm'
+    : n >= 10000
+      ? (n / 1000).toFixed(1) + 'k'
+      : Math.floor(n).toLocaleString('en-US')
+}
+export const clock = (s: number) => Math.floor(s / 60) + 'm ' + Math.floor(s % 60) + 's'
+export const planetName = (id: number) => realms[id]?.name || 'Sprout ' + String(id - 4).padStart(2, '0')
+export const btn = (action: string, content: string, css = '') =>
+  '<button class="' + css + '" data-do="' + action + '">' + content + '</button>'
+export const item = (k: Item, n: number, red = false) =>
+  '<span class="cost ' + (red ? 'bad' : '') + '">' + art(k) + num(n) + '</span>'
+const total = (k: Item, g: Game) =>
+  '<span class="cost">' + art(k) + '<span data-total="' + k + '">' + num(g.bag[k]) + '</span></span>'
+export const costs = (c: Cost, g?: Game) =>
+  entries(c)
+    .map(
+      ([k, n]) =>
+        '<span class="cost" data-item="' +
+        k +
+        '" data-price="' +
+        n +
+        '">' +
+        item(k, n, !!g && g.bag[k] < n) +
+        '</span>',
+    )
+    .join('')
+export const progress = (a: number, b: number) =>
+  '<div class="progress"><div><span style="width:' +
+  Math.min(100, (a / b) * 100) +
+  '%"></span></div><b>' +
+  Math.min(a, b) +
+  ' / ' +
+  b +
+  '</b></div>'
+const tutorial = [
+  'Select Silk mill in the building tray, then tap an open patch of grass. Drag anywhere to turn the planet. The mill will find nearby suppliers on its own.',
+  'A mill needs two nectar and one dew per spool. Watch the belts bring both ingredients. Tap a machine to check its connections or import from the vault.',
+  'Place a Hatchery, then build a second Dew pump on water. If the first pump is busy supplying silk, the new one will connect to the Hatchery.',
+  'Feed the Hatchery with silk and dew. Add a Windmill if power is low. Wisps reaching the Starport join your defense fleet.',
+  'Open the star map and choose Lagoon. Hold over attacking spores to focus your wisps. Use Pulse if a group gets too close.',
+  'Each planet has its own power grid. Build a local supply chain and use the shared vault to bring materials from other planets.',
+  'Open Research. All studies benefit every planet, including future settlements.',
+  'Assemble 10 wisps at your Starports. Upgrade Prism lenses if you need more firepower.',
+  'Build a Seed spire, then connect it to an Apiary and a Hatchery. Enable imports to use your stockpile from every planet.',
+  'Raise 18 wisps to clear the ice world. A Seed spire can consume them first. Redirect the Hatchery belt if you need to.',
+  'Bring 32 wisps. Keep your beam on the largest spores and plan your Pulse for the final wave.',
+  'Spend five Worldseeds on the star map to germinate your own planet. Each new world makes production 15% faster everywhere.',
+]
+export function orderContent(g: Game) {
+  const order = orders[g.order]
+  if (!order)
+    return (
+      '<div class="kicker">' +
+      icon('Trophy') +
+      'Campaign complete</div><h2>World gardener</h2><p>Grow your constellation.</p>'
+    )
+  const [title, desc, goal, reward] = order,
+    done = objective(g) >= goal
+  return (
+    '<div class="kicker">' +
+    art('task') +
+    'Field orders ' +
+    icon('ChevronRight') +
+    '</div><h2>' +
+    title +
+    '</h2>' +
+    (done
+      ? '<span class="claim">Claim ' + item('coin', reward) + '</span>'
+      : '<p>' + desc.replace('Silk mill', '<b>Silk mill</b>') + '</p>' + progress(objective(g), goal))
+  )
+}
+export function ordersPage(g: Game) {
+  const o = orders[g.order]
+  if (!o)
+    return (
+      '<p>The five wild worlds are free. Grow new planets and power a larger industry.</p>' +
+      btn('map', 'Grow worlds', 'primary')
+    )
+  return (
+    '<div class="feature">' +
+    art('task') +
+    '<section><div class="kicker">Order ' +
+    (g.order + 1) +
+    ' of ' +
+    orders.length +
+    '</div><h2>' +
+    o[0] +
+    '</h2></section></div>' +
+    '<p>' +
+    tutorial[g.order] +
+    '</p>' +
+    progress(objective(g), o[2]) +
+    (objective(g) >= o[2]
+      ? btn('claim', 'Claim ' + item('coin', o[3]), 'primary')
+      : btn('close', 'Back to work', 'primary')) +
+    (g.order < orders.length - 1 ? '<div class="kicker">Coming up</div>' : '') +
+    orders
+      .slice(g.order + 1, g.order + 4)
+      .map((o) => '<div class="row"><b>' + o[0] + '</b>' + item('coin', o[3]) + '</div>')
+      .join('')
+  )
+}
+export function tray(g: Game) {
+  return tools
+    .map((k, i) => {
+      const lock = k !== 'belt' && k !== 'bulldoze' && !unlocked(g, k)
+      return (
+        '<button data-do="tool-' +
+        k +
+        '" class="' +
+        (lock ? 'locked' : '') +
+        '" aria-label="' +
+        name(k) +
+        '"><kbd>' +
+        (i + 1) +
+        '</kbd>' +
+        model(k) +
+        '<span>' +
+        name(k) +
+        '</span>' +
+        (lock ? icon('LockKeyhole') : '') +
+        '</button>'
+      )
+    })
+    .join('')
+}
+export function tip(g: Game, k: Tool) {
+  if (k === 'belt')
+    return '<h3>Route cargo</h3><p>Choose a supplier, then its destination. Surplus always goes to the Starport.</p>'
+  if (k === 'bulldoze')
+    return '<h3>Recycle</h3><p>Recover the crowns you spent on a building and its upgrades.</p>'
+  const spec = machines[k]
+  return (
+    '<div class="row"><h3>' +
+    name(k) +
+    '</h3>' +
+    costs({ coin: spec.gold }, g) +
+    '</div><p>' +
+    spec.text +
+    '</p>' +
+    (unlocked(g, k)
+      ? '<div class="row">' +
+        (spec.output
+          ? '<span>' + costs(spec.needs) + icon('ArrowRight') + item(spec.output, 1) + '</span>'
+          : '') +
+        '<small>' +
+        art('power') +
+        (spec.draw > 0 ? '−' : '+') +
+        Math.abs(spec.draw) +
+        '</small></div>'
+      : '<b class="gold">' + lockText(k) + '</b>')
+  )
+}
+export const lockText = (k: Kind) =>
+  k === 'hatchery' ? 'Deliver 3 silk to unlock' : 'Reclaim Honeyvale to unlock'
+export function inspect(g: Game, s: Building) {
+  const c = current(g),
+    spec = machines[s.kind]
+  const needs = missing(c, s)
+  const speed = rate(g, c, s) * grid(c).efficiency
+  const destination = find(c, s.target)!
+  const count = entries(spec.needs)
+    .map(
+      ([item, n]) =>
+        '<span class="cost">' +
+        art(item) +
+        '<b id="buffer-' +
+        item +
+        '">' +
+        s.inputs[item] +
+        '</b> / ' +
+        n +
+        '</span>',
+    )
+    .join('')
+  return (
+    '<div class="row"><div class="feature">' +
+    model(s.kind) +
+    '<section><small>Level ' +
+    s.level +
+    '</small><h3>' +
+    spec.name +
+    '</h3></section></div>' +
+    btn('cancel', icon('X'), 'close') +
+    '</div>' +
+    (spec.output
+      ? '<div class="row ingredients">' +
+        count +
+        icon('ArrowRight') +
+        item(spec.output, 1) +
+        '<small>' +
+        (spec.period / speed).toFixed(1) +
+        's</small></div><div class="progress"><div><span id="processing"></span></div></div>'
+      : '<p>' + spec.text + '</p>') +
+    (s.bonus ? '<small class="good">+30% location bonus</small>' : '') +
+    (needs.length && !s.importStock
+      ? '<small class="gold">Missing supplier · ' + needs.map((k) => labels[k]).join(', ') + '</small>'
+      : '') +
+    (count
+      ? btn(
+          'import',
+          icon('ArrowLeftRight') + 'Vault imports ' + (s.importStock ? 'on' : 'off'),
+          s.importStock ? 'good' : '',
+        )
+      : '') +
+    (spec.output
+      ? btn('reroute', model('belt') + machines[destination.kind].name + icon('ChevronRight'), 'link')
+      : '') +
+    (spec.output
+      ? btn(
+          'arc',
+          icon('Orbit') + (s.longArc ? 'Long route on' : 'Long route') + ' · 2× cargo, +4 power',
+          s.longArc ? 'good arc' : 'arc',
+        )
+      : '') +
+    (s.kind === 'hub' ? btn('tap', 'Collect ' + item('coin', s.level), 'primary') : '') +
+    (s.level < 6
+      ? '<small>' +
+        (spec.output
+          ? 'Upgrade adds 50% of base speed and draws 1 more power.'
+          : s.kind === 'hub'
+            ? 'Upgrade adds 4 power and 1 crown per tap.'
+            : 'Upgrade adds 6 power.') +
+        '</small>'
+      : '') +
+    '<div class="row">' +
+    (s.level < 6
+      ? btn('upgrade', icon('ChevronsUp') + 'Upgrade ' + costs({ coin: upgradeCost(s) }, g), 'upgrade')
+      : '<small>Maximum level</small>') +
+    (s.id ? btn('remove', icon('Trash2'), 'danger') : '') +
+    '</div>'
+  )
+}
+
+export function production(g: Game) {
+  const c = current(g),
+    power = grid(c)
+  return (
+    '<p>All Starports share one vault. Production continues on every settled world.</p>' +
+    '<div class="row flow">' +
+    goods.map((k) => total(k, g)).join('') +
+    '</div>' +
+    '<div class="row"><b>' +
+    planetName(g.here) +
+    '</b><span>' +
+    art('power') +
+    power.load +
+    ' / ' +
+    power.power +
+    '</span></div>' +
+    (power.efficiency < 1
+      ? '<p class="bad">Grid at ' +
+        Math.floor(100 * power.efficiency) +
+        '%. Build a Windmill to restore full speed.</p>'
+      : '') +
+    c.sites
+      .map((s) => {
+        const spec = machines[s.kind],
+          needs = missing(c, s)
+        const status = !spec.output
+          ? '+' + -spec.draw * s.level + ' power'
+          : needs.length && !s.importStock
+            ? 'Needs ' + needs.map((k) => labels[k]).join(', ')
+            : ((60 * rate(g, c, s) * power.efficiency * (s.longArc ? 2 : 1)) / spec.period).toFixed(1) +
+              '/min → ' +
+              name(find(c, s.target)!.kind)
+        return btn(
+          'site-' + s.id,
+          model(s.kind) +
+            '<section>' +
+            spec.name +
+            ' · Lv ' +
+            s.level +
+            '<small>' +
+            status +
+            '</small></section>' +
+            icon('Crosshair'),
+          'tile',
+        )
+      })
+      .join('') +
+    '<small>Rates show capacity with full inputs. Select a building to locate it.</small>'
+  )
+}
+export function research(g: Game) {
+  return (
+    '<p>Permanent improvements for all worlds. Each study has five levels.</p><div class="row flow">' +
+    goods
+      .slice(0, 4)
+      .map((k) => total(k, g))
+      .join('') +
+    '</div>' +
+    studies
+      .map((s, i) => {
+        const level = g.research[i],
+          price = studyCost(g, i)
+        return btn(
+          'study-' + i,
+          art(s.icon) +
+            '<section>' +
+            s.name +
+            ' · ' +
+            level +
+            '/5<small>' +
+            s.text +
+            '</small><div class="flow">' +
+            (level === 5 ? 'Complete' : costs(price, g)) +
+            '</div></section>' +
+            (level === 5 ? icon('Check') : icon('Plus')),
+          'tile ' + (afford(g.bag, price) && level < 5 ? 'available' : ''),
+        )
+      })
+      .join('')
+  )
+}
+export function atlas(g: Game) {
+  return (
+    '<div class="row"><p>' +
+    g.planets.length +
+    ' settled · ' +
+    (g.planets.length > 5 ? '+' + (g.planets.length - 5) * 15 + '% industry' : 'Aurora system') +
+    '</p><div class="flow">' +
+    total('wisp', g) +
+    total('seed', g) +
+    '</div></div>' +
+    Array.from({ length: Math.max(realms.length, g.planets.length) }, (_, id) => {
+      const c = g.planets[id],
+        data = realms[c?.climate ?? id]
+      const locked = id > g.planets.length,
+        here = g.here === id
+      return btn(
+        'world-' + id,
+        '<img src="./worlds/' +
+          data.name +
+          '.webp" alt=""><section>' +
+          planetName(id) +
+          '<small>' +
+          data.bonus +
+          '</small></section>' +
+          (here
+            ? '<small class="good">Here</small>'
+            : c
+              ? icon('ArrowRight')
+              : locked
+                ? icon('LockKeyhole')
+                : item('wisp', data.cost)),
+        'tile planet ' + (here ? 'available' : ''),
+      )
+    }).join('') +
+    (g.planets.length >= 5
+      ? btn('garden', 'Grow a planet ' + item('seed', 5), 'primary')
+      : '<small>Raise wisps at a Hatchery to clear the blight on the next planet.</small>')
+  )
+}
+export function briefing(id: number, g: Game) {
+  const r = realms[id]
+  return (
+    '<div class="feature planet"><img src="./worlds/' +
+    r.name +
+    '.webp" alt=""><section><h2>' +
+    r.name +
+    '</h2><small>' +
+    r.bonus +
+    ' · ' +
+    r.waves +
+    ' waves</small></section></div><p>Protect the planet from incoming spores. Wisps fire on their own. <b>Hold over the closest threat</b> to focus fire, and use <b>Pulse</b> to hit every spore at once.</p><p>Five impacts break your shield. Retreat or defeat costs nothing. After victory, ' +
+    r.cost +
+    ' wisps stay to guard the new Starport.</p>' +
+    '<div class="row"><span>Fleet ready</span>' +
+    total('wisp', g) +
+    '</div>' +
+    btn('fight-' + id, icon('Shield') + 'Deploy ' + costs({ wisp: r.cost }, g), 'primary') +
+    btn('map', 'Back to map')
+  )
+}
+export function guide() {
+  return (
+    '<p>Turn wild planets into thriving gardens. Follow the field orders to reach your first new world.</p>' +
+    '<h3>Building from orbit</h3><p>Drag to turn the planet. Use the wheel for distance. Pick a tool, then tap a site. Hold Shift to build again. Select a building to upgrade it or change its output.</p>' +
+    kinds
+      .map(
+        (k) =>
+          '<div class="tile">' +
+          model(k) +
+          '<section>' +
+          name(k) +
+          '<small>' +
+          machines[k].text +
+          '</small></section></div>',
+      )
+      .join('') +
+    '<h3>Moving goods</h3><p>New machines connect to free suppliers. Use Belt to change the destination. Surplus goes to the Starport, where goods earn crowns and enter the shared vault. Switch on vault imports to fill gaps from any world.</p>' +
+    '<h3>The long way round</h3><p>Switch on Long route at a supplier to send its belt around the far side. Starlight doubles every shipment. Mint rails mark these routes. They draw four extra power each and take longer to reach the destination.</p>' +
+    '<h3>While away</h3><p>Production continues for up to two hours. Deep roots research extends that time. Longer absences use estimated output based on the first three minutes.</p>' +
+    '<h3>Shortcuts</h3><p>1–8 tools · Arrows turn · R center · H hide controls · M audio · Space pause or pulse · Esc cancel</p>'
+  )
+}
+export function settings(g: Game) {
+  return (
+    '<p>Progress saves in this browser. Download a copy before switching devices.</p><div class="row"><b>Rendering</b><div class="flow">' +
+    ['auto', 'high', 'low'].map((k) => btn('quality-' + k, k, g.quality === k ? 'chosen' : '')).join('') +
+    '</div></div>' +
+    '<small>High enables sun shadows. Low bakes terrain colors for lighter devices.</small>' +
+    btn('save', icon('Download') + 'Download save', 'secondary') +
+    btn('load', icon('Save') + 'Restore from file', 'secondary') +
+    btn('reset', icon('RotateCcw') + 'New game', 'danger') +
+    '<small>Pocket Industries · ' +
+    clock(g.clock) +
+    ' in production</small>'
+  )
+}

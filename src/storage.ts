@@ -1,0 +1,74 @@
+import { goods, machines, kinds, orders, realms, studies, type Stock } from './catalog.ts'
+import { canRoute, find, type Game } from './sim.ts'
+
+const key = 'pocket-industries.save.v1'
+const positive = (n: number) => Number.isFinite(n) && n >= 0
+const whole = (n: number) => Number.isSafeInteger(n) && n >= 0
+const stockOk = (s: Stock) => s && goods.every((k) => positive(s[k]))
+
+// An imported save is untrusted. Check all graph edges before simulating it.
+export function decode(text: string): Game {
+  const g: Game = JSON.parse(text)
+  const check = (ok: unknown) => {
+    if (!ok) throw new Error('Invalid save')
+  }
+  check(g.version === 1 && stockOk(g.bag) && stockOk(g.delivered))
+  check(whole(g.stamp) && positive(g.clock) && whole(g.order) && g.order <= orders.length)
+  check(typeof g.sound === 'boolean' && ['auto', 'high', 'low'].includes(g.quality))
+  check(
+    Array.isArray(g.research) &&
+      g.research.length === studies.length &&
+      g.research.every((n) => whole(n) && n <= 5),
+  )
+  check(Array.isArray(g.planets) && whole(g.here) && g.here < g.planets.length)
+  for (const [id, c] of g.planets.entries()) {
+    check(whole(c.climate) && c.climate < realms.length && c.id === id && whole(c.seed) && whole(c.nextId))
+    check(Array.isArray(c.sites) && c.sites[0]?.kind === 'hub' && c.sites[0]?.id === 0)
+    check(new Set(c.sites.map((s) => s.id)).size === c.sites.length)
+    for (const s of c.sites) {
+      check(
+        whole(s.id) &&
+          s.id < c.nextId &&
+          kinds.includes(s.kind) &&
+          whole(s.level) &&
+          s.level >= 1 &&
+          s.level <= 6,
+      )
+      check(
+        Array.isArray(s.at) &&
+          s.at.length === 3 &&
+          s.at.every(Number.isFinite) &&
+          Math.abs(Math.hypot(...s.at) - 1) < 0.001,
+      )
+      check(whole(s.paid) && stockOk(s.inputs) && positive(s.progress) && s.progress <= 1)
+      check(s.target === 0 || canRoute(s, find(c, s.target)!))
+      check(s.kind !== 'hub' || !s.id)
+      check(!s.longArc || machines[s.kind].output)
+      check([s.importStock, s.longArc, s.bonus].every((v) => v === undefined || typeof v === 'boolean'))
+    }
+    check(Array.isArray(c.cargo))
+    for (const p of c.cargo) {
+      const a = find(c, p.from)!,
+        b = find(c, p.to)!
+      check(a && b && canRoute(a, b) && machines[a.kind].output === p.item)
+      check(positive(p.t) && p.t <= 1 && positive(p.duration) && p.duration > 0)
+      check(p.longArc === undefined || typeof p.longArc === 'boolean')
+    }
+  }
+  return g
+}
+export function read() {
+  const raw = localStorage.getItem(key)
+  return raw ? decode(raw) : null
+}
+export function save(g: Game) {
+  g.stamp = Date.now()
+  localStorage.setItem(key, JSON.stringify(g))
+}
+export function backup(g: Game) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(g)], { type: 'application/json' }))
+  a.download = 'pocket-industries-' + new Date().toISOString().slice(0, 10) + '.json'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+}

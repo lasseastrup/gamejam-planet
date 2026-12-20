@@ -1,0 +1,971 @@
+import './style.css'
+import { Globe } from './planet'
+import { art, icon, type Glyph } from './art'
+import {
+  goods,
+  machines,
+  orders,
+  realms,
+  stock,
+  labels,
+  studies,
+  type Direction,
+  type Item,
+  type Kind,
+} from './catalog'
+import {
+  fresh,
+  colony,
+  current,
+  grid,
+  tick,
+  build,
+  recycle,
+  canRoute,
+  find,
+  collect,
+  objective,
+  unlocked,
+  spend,
+  studyCost,
+  upgradeCost,
+  catchUp,
+  afford,
+  type Building,
+  type Game,
+} from './sim'
+import { siege, pulse, fight, type Siege } from './battle'
+import { burst, floating, paintFX, resizeSky } from './effects'
+import { enable, wake, tone, flourish } from './audio'
+import { backup, decode, read, save } from './storage'
+import {
+  $,
+  name,
+  num,
+  btn,
+  item,
+  planetName,
+  orderContent,
+  ordersPage,
+  production,
+  guide,
+  settings,
+  atlas,
+  briefing,
+  tray,
+  tip,
+  tools,
+  lockText,
+  research,
+  inspect,
+  clock,
+  type Tool,
+} from './screens'
+
+const dialog = $('dialog') as HTMLDialogElement
+const stage = $('stage')
+let g = fresh()
+let storageError = false
+let uncommitted: Game | undefined
+let away = 0
+let earnings = 0
+let paused = false
+let speed = 1
+let building: Building | undefined
+let tool: Tool | undefined
+let supplier: Building | undefined
+let battle: Siege | undefined
+let aim: number | undefined
+let menu = ''
+let elapsed = 0,
+  bank = 0,
+  lastSaved = 0,
+  nextHud = 0
+let messageTimer = 0,
+  lastFloat = 0
+let rates = stock()
+let past: { time: number; bag: typeof rates }[] = []
+
+function notify(text: string) {
+  const box = $('message')
+  if (dialog.open) dialog.append(box)
+  box.textContent = text
+  box.hidden = false
+  clearTimeout(messageTimer)
+  messageTimer = window.setTimeout(() => (box.hidden = true), 2800)
+}
+function persist() {
+  if (storageError) return
+  try {
+    save(g)
+  } catch {
+    storageError = true
+    notify('Storage unavailable. Download a save from Settings.')
+  }
+}
+function returned() {
+  const before = g.bag.coin
+  away = catchUp(g, Date.now())
+  earnings = g.bag.coin - before
+  past = []
+}
+try {
+  const loaded = read()
+  if (loaded) {
+    g = loaded
+    returned()
+  } else g.planets.push(colony(0))
+} catch {
+  storageError = true
+  g = fresh()
+  g.planets.push(colony(0))
+}
+
+function setup() {
+  try {
+    const v = new Globe($('planet') as HTMLCanvasElement)
+    v.load(current(g), g.quality)
+    return v
+  } catch (error) {
+    $('boot').textContent = 'The planet could not load. Check WebGL 2 support and reload.'
+    throw error
+  }
+}
+resizeSky()
+const view = setup()
+enable(g.sound)
+function round(action: string, glyph: Glyph, title: string) {
+  return (
+    '<button class="round" data-do="' +
+    action +
+    '" aria-label="' +
+    title +
+    '" title="' +
+    title +
+    '">' +
+    icon(glyph) +
+    '</button>'
+  )
+}
+function header() {
+  $('controls').innerHTML =
+    round('pause', paused ? 'Play' : 'Pause', paused ? 'Resume' : 'Pause') +
+    round('sound', g.sound ? 'Volume2' : 'VolumeX', g.sound ? 'Mute' : 'Enable sound') +
+    round('settings', 'Settings', 'Settings')
+  $('side').innerHTML = (['map', 'research', 'stats', 'guide'] as const)
+    .map((k, i) => btn(k, '<i>' + art(k) + '</i>' + ['Star map', 'Research', 'Production', 'Guide'][i]))
+    .join('')
+  $('location').innerHTML =
+    '<img alt="" src="./worlds/' +
+    realms[current(g).climate].name +
+    '.webp"><span>' +
+    planetName(g.here) +
+    '<small>' +
+    realms[current(g).climate].type +
+    '</small></span>' +
+    icon('ChevronRight')
+  $('camera').innerHTML =
+    btn('speed', speed + '×', 'round') +
+    round('home', 'LocateFixed', 'Center world') +
+    round('hide', 'EyeOff', 'Hide controls')
+  $('camera').firstElementChild?.setAttribute('title', 'Change game speed')
+  $('tools').innerHTML = tray(g)
+  $('order').dataset.do = 'order'
+  $('power').dataset.do = 'stats'
+  $('location').dataset.do = 'map'
+  $('inventory').innerHTML = goods
+    .slice(0, 5)
+    .map((k) =>
+      btn(
+        'goods-' + k,
+        art(k) + '<span><b id="num-' + k + '"></b><small id="rate-' + k + '"></small></span>',
+      ),
+    )
+    .join('')
+  for (const k of goods.slice(0, 5))
+    document.querySelector('[data-do="goods-' + k + '"]')?.setAttribute('aria-label', labels[k])
+  hud()
+}
+
+function html(el: HTMLElement, value: string) {
+  if (el.dataset.content !== value) {
+    el.dataset.content = value
+    el.innerHTML = value
+  }
+}
+function hud() {
+  const time = g.clock
+  if (!past.length || time - past.at(-1)!.time >= 0.49) past.push({ time, bag: { ...g.delivered } })
+  while (past.length > 1 && time - past[0].time > 15) past.shift()
+  const first = past[0]
+  for (const k of goods.slice(0, 5)) {
+    rates[k] = (g.delivered[k] - first.bag[k]) / Math.max(3, time - first.time)
+    $('num-' + k).textContent = num(g.bag[k])
+    const r = $('rate-' + k)
+    r.textContent = '+' + Number(rates[k].toFixed(1)) + '/s'
+    r.classList.toggle('none', !rates[k])
+  }
+  html($('order'), orderContent(g))
+  const { load, power } = grid(current(g))
+  $('power').classList.toggle('bad', load > power)
+  html(
+    $('power'),
+    art('power') + '<b>' + load + ' / ' + power + '</b> ' + (load > power ? 'Low power' : 'Power'),
+  )
+  for (const k of ['hatchery', 'spire'] as const) {
+    const b = document.querySelector('[data-do="tool-' + k + '"]')!
+    if (b.classList.contains('locked') && unlocked(g, k)) {
+      b.classList.remove('locked')
+      b.querySelector('svg')?.remove()
+      notify(name(k) + ' unlocked')
+      flourish()
+    }
+  }
+  document.querySelector('#side [data-do="research"]')?.classList.toggle(
+    'ready',
+    studies.some((_, i) => g.research[i] < 5 && afford(g.bag, studyCost(g, i))),
+  )
+  document
+    .querySelector('#side [data-do="map"]')
+    ?.classList.toggle('ready', g.bag.wisp >= realms[g.planets.length]?.cost)
+  if (building && !$('inspect').hidden) {
+    const s = building
+    if ($('processing')) $('processing').style.width = s.progress * 100 + '%'
+    for (const k of goods) if ($('buffer-' + k)) $('buffer-' + k).textContent = String(s.inputs[k])
+  }
+  if (dialog.open) {
+    dialog
+      .querySelectorAll<HTMLElement>('[data-total]')
+      .forEach((x) => (x.textContent = num(g.bag[x.dataset.total as Item])))
+    if (menu === 'research')
+      dialog.querySelectorAll<HTMLElement>('[data-do^="study-"]').forEach((button) => {
+        const i = Number(button.dataset.do!.split('-')[1])
+        button.classList.toggle('available', g.research[i] < 5 && afford(g.bag, studyCost(g, i)))
+      })
+    if (
+      menu === 'order' &&
+      orders[g.order] &&
+      objective(g) >= orders[g.order][2] &&
+      !dialog.querySelector('[data-do="claim"]')
+    )
+      show('order', 'Field orders', ordersPage(g))
+  }
+  if (dialog.open || building)
+    document.querySelectorAll<HTMLElement>('[data-price]').forEach((x) => {
+      x.firstElementChild?.classList.toggle('bad', g.bag[x.dataset.item as Item] < Number(x.dataset.price))
+    })
+  if (battle) {
+    const b = battle
+    $('wave').textContent = 'Wave ' + Math.max(1, b.wave) + ' / ' + realms[b.world].waves
+    $('health').textContent = 'Shield ' + b.shield + ' / 5'
+    $('pulse').textContent = b.cooldown > 0 ? 'Pulse · ' + Math.ceil(b.cooldown) + 's' : 'Pulse'
+    ;($('pulse') as HTMLButtonElement).disabled = b.cooldown > 0
+  }
+}
+
+function cancel() {
+  tool = undefined
+  supplier = undefined
+  building = undefined
+  view.highlight()
+  stage.classList.remove('build')
+  $('tools').querySelector('.active')?.classList.remove('active')
+  $('mode').hidden = $('inspect').hidden = $('help').hidden = true
+  $('mode').replaceChildren()
+  $('inspect').replaceChildren()
+}
+function mode(text: string) {
+  $('mode').hidden = false
+  $('mode').innerHTML = text + btn('cancel', icon('X'), 'close')
+}
+function select(k: Tool) {
+  if (tool === k) {
+    cancel()
+    return
+  }
+  cancel()
+  if (k !== 'belt' && k !== 'bulldoze' && !unlocked(g, k)) {
+    notify(lockText(k))
+    return
+  }
+  tool = k
+  stage.classList.add('build')
+  document.querySelector('[data-do="tool-' + k + '"]')?.classList.add('active')
+  if (k === 'belt') mode('Choose a supplier')
+  else if (k === 'bulldoze') mode('Choose a building to recycle')
+  else
+    mode(
+      name(k) +
+        ' ' +
+        item('coin', machines[k].gold) +
+        ' · ' +
+        (k === 'pump' ? 'Water' : k === 'wind' ? 'Anywhere' : 'Land'),
+    )
+}
+function showInspector(b: Building) {
+  cancel()
+  building = b
+  view.highlight(b.at)
+  $('inspect').innerHTML = inspect(g, b)
+  $('inspect').hidden = false
+  hud()
+}
+function reroute(b: Building) {
+  if (!machines[b.kind].output) {
+    notify('Choose a building with an output')
+    return
+  }
+  if (tool !== 'belt') select('belt')
+  supplier = b
+  view.highlight(b.at)
+  mode(name(b.kind) + ' → Choose a destination')
+}
+
+function show(id: string, title: string, body: string) {
+  const scroll = menu === id ? dialog.scrollTop : 0
+  if (dialog.contains($('message'))) document.body.append($('message'))
+  menu = id
+  $('help').hidden = true
+  dialog.innerHTML =
+    '<header><h2>' +
+    title +
+    '</h2>' +
+    btn('close', icon('X'), 'close') +
+    '</header><article>' +
+    body +
+    '</article>'
+  dialog.setAttribute('aria-label', title)
+  if (!dialog.open) dialog.showModal()
+  dialog.scrollTop = scroll
+}
+function close() {
+  if (dialog.contains($('message'))) document.body.append($('message'))
+  menu = ''
+  dialog.close()
+  uncommitted = undefined
+  paused = false
+}
+function changeWorld(c = current(g)) {
+  cancel()
+  view.battle = !!battle
+  view.zoom = 1
+  view.load(c, g.quality)
+  if (!battle) header()
+}
+function chooseWorld(id: number) {
+  if (id > g.planets.length) {
+    notify('Reclaim ' + planetName(g.planets.length) + ' first')
+    return
+  }
+  if (id === g.planets.length) {
+    show('brief', 'Orbital defense', briefing(id, g))
+    return
+  }
+  close()
+  g.here = id
+  changeWorld()
+  persist()
+}
+function startFight(id: number) {
+  if (id !== g.planets.length || g.bag.wisp < realms[id].cost) {
+    notify('Raise more wisps at a Hatchery')
+    return
+  }
+  close()
+  battle = siege(id, g.research[4])
+  changeWorld(colony(id))
+  $('hud').hidden = true
+  $('battle').hidden = false
+  $('battle').innerHTML =
+    '<div class="fightTop pane">' +
+    btn('retreat', icon('ArrowLeft') + 'Retreat') +
+    '<b id="wave"></b><span id="health"></span></div><div class="fightBottom"><b>Hold to focus fire</b><button id="pulse" data-do="pulse" class="primary">Pulse</button></div>'
+  hud()
+  tone(280, 860)
+}
+function finishFight(result: 'won' | 'lost' | 'retreat') {
+  if (!battle) return
+  const { world, kills } = battle
+  const r = realms[world]
+  if (result === 'won') {
+    g.bag.wisp -= r.cost
+    g.planets.push(view.colony)
+    g.here = world
+    flourish()
+    burst(innerWidth / 2, innerHeight / 2, '#83ffce', 44)
+  } else tone(370, 140)
+  aim = battle = undefined
+  $('battle').hidden = true
+  $('hud').hidden = false
+  changeWorld()
+  persist()
+  if (result === 'won')
+    show(
+      'liberated',
+      r.name + ' reclaimed',
+      '<div class="feature planet"><img src="./worlds/' +
+        r.name +
+        '.webp" alt=""><h3>' +
+        r.bonus +
+        '</h3></div><p>Your wisps cleared ' +
+        kills +
+        ' spores. The new Starport is connected to your vault. Power is local to this world.</p>' +
+        btn('close', 'Start building', 'primary'),
+    )
+  if (result === 'lost')
+    show(
+      'lost',
+      'Shield broken',
+      '<p>Your fleet returned safely. Research Prism lenses for stronger attacks or focus the nearest spore before it reaches the shield.</p>' +
+        btn('fight-' + world, 'Try again', 'primary') +
+        btn('research', 'Research'),
+    )
+}
+function placement(k: Kind, at: Direction, x: number, y: number, repeat: boolean) {
+  const loc = view.land.preview(k, at)
+  if (loc.error) {
+    notify(loc.error)
+    return
+  }
+  if (!spend(g.bag, { coin: machines[k].gold })) {
+    notify('Need more crowns. Tap your Starport to collect.')
+    return
+  }
+  const b = build(current(g), k, at, loc.bonus)
+  view.rebuild()
+  burst(x, y)
+  tone(330, 615)
+  if (!repeat) cancel()
+  if (grid(current(g)).efficiency < 1) notify('Low power · Build a Windmill')
+  else if (k === 'hatchery' && !current(g).sites.some((s) => s.target === b.id && s.kind === 'pump'))
+    notify('Build another Dew pump to supply the Hatchery')
+  else notify(name(k) + ' built' + (b.bonus ? ' · +30% yield' : ''))
+  hud()
+  persist()
+}
+function tapHub(b: Building) {
+  g.bag.coin += b.level
+  g.minted += b.level
+  const p = view.screen(b.at, 0.1)
+  if (p) floating(p.x, p.y - 22, '+' + b.level, '#ffde6e')
+  tone(700, 915)
+  hud()
+}
+function tap(x: number, y: number, repeat: boolean) {
+  if ($('hud').hidden) {
+    $('hud').hidden = false
+    return
+  }
+  const { at, building: b } = view.pick(x, y)
+  if (tool === 'belt') {
+    if (!b) {
+      notify('Tap a building to connect')
+      return
+    }
+    if (!supplier) {
+      reroute(b)
+      return
+    }
+    if (!canRoute(supplier, b)) {
+      notify('Choose a building that uses ' + labels[machines[supplier.kind].output!] + ' or the Starport')
+      return
+    }
+    supplier.target = b.id
+    view.rebuild()
+    tone(520, 780)
+    notify('Belt linked to ' + name(b.kind))
+    cancel()
+    persist()
+  } else if (tool === 'bulldoze') {
+    if (!b?.id) {
+      notify('Choose a machine other than the Starport')
+      return
+    }
+    building = b
+    act('remove')
+  } else if (tool) {
+    if (at) placement(tool, view.land.snap(tool, at), x, y, repeat)
+    else notify('Choose a spot on the planet')
+  } else if (b) {
+    if (!b.id) {
+      tapHub(b)
+      burst(x, y)
+    }
+    showInspector(b)
+  } else cancel()
+}
+function claim() {
+  if (collect(g)) {
+    close()
+    flourish()
+    burst(innerWidth * 0.14, innerHeight * 0.24)
+    hud()
+    notify('Order complete · +' + orders[g.order - 1][3] + ' crowns')
+    persist()
+    if (g.order === orders.length) show('complete', 'A living constellation', ordersPage(g))
+  } else show('order', 'Field orders', ordersPage(g))
+}
+function startGame(next: Game) {
+  g = next
+  storageError = false
+  speed = 1
+  if (!g.planets.length) g.planets.push(colony(0))
+  returned()
+  close()
+  enable(g.sound)
+  changeWorld()
+  persist()
+}
+function openSave() {
+  const picker = document.createElement('input')
+  picker.type = 'file'
+  picker.accept = '.json'
+  picker.onchange = async () => {
+    const file = picker.files?.[0]
+    if (!file) return
+    try {
+      if (file.size > 5000000) throw Error()
+      uncommitted = decode(await file.text())
+      show(
+        'restore',
+        'Replace this game?',
+        '<p>The file contains ' +
+          uncommitted.planets.length +
+          ' planets. Restoring it will replace your local progress.</p>' +
+          btn('restore', 'Restore game', 'primary') +
+          btn('close', 'Cancel'),
+      )
+    } catch {
+      notify('Could not read that save file.')
+    }
+  }
+  picker.click()
+}
+function act(action: string) {
+  const [cmd, arg] = action.split('-'),
+    n = Number(arg)
+  const c = current(g)
+  const b = building
+  $('help').hidden = true
+  switch (cmd) {
+    case 'cancel':
+      cancel()
+      break
+    case 'close':
+      close()
+      break
+    case 'pause':
+      paused = true
+      show(
+        'pause',
+        'Paused',
+        '<p>Your factories are standing still.</p>' +
+          btn('close', icon('Play') + 'Resume', 'primary') +
+          btn('save', 'Download save'),
+      )
+      break
+    case 'speed':
+      speed = speed === 1 ? 2 : speed === 2 ? 4 : 1
+      $('camera').firstElementChild!.textContent = speed + '×'
+      break
+    case 'sound':
+      g.sound = !g.sound
+      enable(g.sound)
+      wake()
+      header()
+      persist()
+      break
+    case 'hide':
+      cancel()
+      $('hud').hidden = !$('hud').hidden
+      break
+    case 'settings':
+      show('settings', 'Settings', settings(g))
+      break
+    case 'quality':
+      g.quality = arg as Game['quality']
+      changeWorld()
+      persist()
+      act('settings')
+      break
+    case 'save':
+      backup(g)
+      break
+    case 'load':
+      openSave()
+      break
+    case 'restore':
+      if (uncommitted) startGame(uncommitted)
+      break
+    case 'reset':
+      show(
+        'reset',
+        'Start over?',
+        '<p>This replaces your progress on this device. Download a save first if you want to keep it.</p>' +
+          btn('save', 'Download save') +
+          btn('erase', 'Replace with new game', 'danger') +
+          btn('close', 'Cancel'),
+      )
+      break
+    case 'erase':
+      startGame(fresh())
+      break
+    case 'home':
+      cancel()
+      view.zoom = 1
+      view.resize()
+      view.home()
+      break
+    case 'research':
+      show('research', 'Research', research(g))
+      break
+    case 'study':
+      if (g.research[n] >= 5) {
+        notify('Study complete')
+        break
+      }
+      if (!spend(g.bag, studyCost(g, n))) {
+        notify('Not enough resources')
+        break
+      }
+      g.research[n]++
+      flourish()
+      act('research')
+      persist()
+      break
+    case 'guide':
+      show('guide', 'Field guide', guide())
+      break
+    case 'goods':
+    case 'stats':
+      show('stats', 'Production', production(g))
+      break
+    case 'site': {
+      close()
+      const s = find(c, n)!
+      view.focus(s.at)
+      showInspector(s)
+      break
+    }
+    case 'map':
+      show('map', 'Star map', atlas(g))
+      break
+    case 'world':
+      chooseWorld(n)
+      break
+    case 'fight':
+      startFight(n)
+      break
+    case 'pulse':
+      if (battle && pulse(battle)) tone(720, 100)
+      break
+    case 'retreat':
+      finishFight('retreat')
+      break
+    case 'garden':
+      show(
+        'garden',
+        'Grow a planet',
+        '<p>Plant five Worldseeds to grow a new landscape. Pick a climate for its local bonus. All worlds gain 15% production.</p>' +
+          realms
+            .slice(1)
+            .map((r, i) =>
+              btn(
+                'grow-' + (i + 1),
+                '<img src="./worlds/' +
+                  r.name +
+                  '.webp" alt=""><section>' +
+                  r.type +
+                  '<small>' +
+                  r.bonus +
+                  '</small></section>' +
+                  item('seed', 5),
+                'planet tile',
+              ),
+            )
+            .join(''),
+      )
+      break
+    case 'grow': {
+      if (g.planets.length < 5 || !spend(g.bag, { seed: 5 })) {
+        notify('Deliver five Worldseeds first')
+        break
+      }
+      const seed = crypto.getRandomValues(new Uint32Array(1))[0]
+      g.planets.push(colony(g.planets.length, seed, n))
+      chooseWorld(g.planets.length - 1)
+      flourish()
+      break
+    }
+    case 'order':
+    case 'claim':
+      claim()
+      break
+    case 'tool':
+      select(arg as Tool)
+      break
+    case 'reroute':
+      if (b) reroute(b)
+      break
+    case 'tap':
+      if (b) tapHub(b)
+      break
+    case 'arc':
+      if (b && machines[b.kind].output) {
+        b.longArc = !b.longArc
+        view.rebuild()
+        showInspector(b)
+        notify(b.longArc ? 'Starlight doubles deliveries on the far side' : 'Taking the short route')
+        persist()
+      }
+      break
+    case 'import':
+      if (b) {
+        b.importStock = !b.importStock
+        showInspector(b)
+        persist()
+      }
+      break
+    case 'upgrade':
+      if (!b || b.level >= 6) break
+      if (!spend(g.bag, { coin: upgradeCost(b) })) {
+        notify('Not enough crowns')
+        break
+      }
+      b.paid += upgradeCost(b)
+      b.level++
+      view.rebuild()
+      tone(590, 980)
+      showInspector(b)
+      persist()
+      break
+    case 'remove':
+      if (b?.id)
+        show(
+          'remove',
+          'Recycle ' + name(b.kind) + '?',
+          '<p>Returns ' +
+            b.paid +
+            ' crowns. Connected belts will fall back to the Starport.</p>' +
+            btn('recycle', 'Recycle', 'primary') +
+            btn('close', 'Cancel'),
+        )
+      break
+    case 'recycle':
+      if (b?.id) {
+        recycle(g, b)
+        close()
+        cancel()
+        view.rebuild()
+        hud()
+        persist()
+      }
+      break
+  }
+}
+let drag: { x: number; y: number; id: number; moved: boolean } | undefined
+function aimAt(e: PointerEvent) {
+  aim = Math.atan2(e.clientY - view.center.y, e.clientX - view.center.x)
+}
+document.addEventListener('pointerdown', wake)
+document.addEventListener('click', (e) => {
+  const button = (e.target as Element).closest<HTMLElement>('[data-do]')
+  if (button?.dataset.do) {
+    if ((e as MouseEvent).detail > 0) button.blur()
+    tone(414, 360, 0, 0.026)
+    act(button.dataset.do)
+  }
+  if (e.target === dialog) {
+    const r = dialog.getBoundingClientRect()
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close()
+  }
+})
+dialog.oncancel = (e) => {
+  e.preventDefault()
+  close()
+}
+stage.onpointerdown = (e) => {
+  if (e.button || drag || paused) return
+  stage.setPointerCapture(e.pointerId)
+  drag = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false }
+  if (battle) aimAt(e)
+}
+stage.onpointermove = (e) => {
+  const x = e.clientX,
+    y = e.clientY
+  if (battle) {
+    if (drag?.id === e.pointerId) aimAt(e)
+    return
+  }
+  if (drag) {
+    if (drag.id !== e.pointerId) return
+    if (Math.hypot(x - drag.x, y - drag.y) < 4 && !drag.moved) return
+    drag.moved = true
+    stage.classList.add('drag')
+    view.rotate(x - drag.x, y - drag.y)
+    drag.x = x
+    drag.y = y
+  } else if (tool && tool !== 'belt' && tool !== 'bulldoze') {
+    const { at } = view.pick(x, y)
+    if (!at) view.highlight()
+    else {
+      const snapped = view.land.snap(tool, at)
+      view.highlight(snapped, tool, !!view.land.preview(tool, snapped).error)
+    }
+  }
+}
+stage.onpointerup = (e) => {
+  if (drag?.id !== e.pointerId) return
+  if (!battle && !drag.moved) tap(e.clientX, e.clientY, e.shiftKey)
+  aim = drag = undefined
+  stage.classList.remove('drag')
+}
+stage.onlostpointercapture = () => {
+  aim = drag = undefined
+  stage.classList.remove('drag')
+}
+stage.oncontextmenu = (e) => {
+  e.preventDefault()
+  cancel()
+}
+stage.onwheel = (e) => {
+  if (battle) return
+  e.preventDefault()
+  view.zoom = Math.min(1.09, Math.max(0.7, view.zoom - e.deltaY * 0.00075))
+  view.resize()
+}
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || (e.repeat && !e.key.startsWith('Arrow'))) return
+  if (dialog.open) {
+    if (paused && e.code === 'Space') {
+      e.preventDefault()
+      close()
+    }
+    return
+  }
+  wake()
+  if (battle) {
+    if (e.code === 'Space') {
+      e.preventDefault()
+      act('pulse')
+    }
+    if (e.key === 'Escape') act('retreat')
+    return
+  }
+  if (e.key === 'Escape') {
+    $('hud').hidden = false
+    cancel()
+  }
+  if (e.key === 'h' || e.key === 'H') act('hide')
+  if (e.key === 'r' || e.key === 'R') act('home')
+  if (e.key === 'm' || e.key === 'M') act('sound')
+  if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible'))) {
+    e.preventDefault()
+    act('pause')
+  }
+  if (/^[1-8]$/.test(e.key) && !$('hud').hidden) select(tools[Number(e.key) - 1])
+  if (e.key === 'ArrowLeft') view.rotate(-24, 0)
+  if (e.key === 'ArrowRight') view.rotate(24, 0)
+  if (e.key === 'ArrowUp') view.rotate(0, -24)
+  if (e.key === 'ArrowDown') view.rotate(0, 24)
+})
+document.onmouseover = (e) => {
+  if (!matchMedia('(hover:hover)').matches) return
+  const b = (e.target as Element).closest<HTMLElement>('button[data-do]')
+  const box = $('help')
+  const [cmd, arg] = (b?.dataset.do || '').split('-')
+  if (!b || !['tool', 'goods'].includes(cmd)) {
+    box.hidden = true
+    return
+  }
+  box.innerHTML =
+    cmd === 'tool' ? tip(g, arg as Tool) : '<b>' + labels[arg as Item] + '</b> · Incoming per second'
+  const r = b.getBoundingClientRect()
+  box.hidden = false
+  box.style.left =
+    Math.max(9, Math.min(innerWidth - box.offsetWidth - 9, r.x + (r.width - box.offsetWidth) / 2)) + 'px'
+  box.style.top = (cmd === 'tool' ? r.y - box.offsetHeight - 23 : r.bottom + 19) + 'px'
+}
+window.onresize = () => {
+  resizeSky()
+  view.resize()
+}
+let last = performance.now()
+document.onvisibilitychange = () => {
+  if (document.hidden) {
+    persist()
+    return
+  }
+  last = performance.now()
+  if (!paused && !battle && !storageError) {
+    returned()
+    if (away > 60) notify('While away · +' + num(earnings) + ' crowns')
+  }
+}
+window.onpagehide = persist
+
+function frame(now: number) {
+  const dt = Math.max(0, Math.min(0.8, (now - last) / 1000))
+  last = now
+  if (!paused && !document.hidden) {
+    elapsed += dt
+    bank += dt * (battle ? 1 : speed)
+    // A Seed spire cannot import the fleet currently defending another world.
+    const oldCoins = g.delivered.coin
+    const reserved = battle ? realms[battle.world].cost : 0
+    g.bag.wisp -= reserved
+    while (bank >= 0.1) {
+      tick(g, 0.1)
+      bank -= 0.1
+    }
+    g.bag.wisp += reserved
+    if (
+      !battle &&
+      !dialog.open &&
+      !$('hud').hidden &&
+      g.delivered.coin > oldCoins &&
+      elapsed - lastFloat > 0.85
+    ) {
+      const hub = view.screen(current(g).sites[0].at, 0.18)
+      if (hub && g.planets.length === 1) {
+        floating(hub.x, hub.y - view.radius * 0.14, '+' + num(g.delivered.coin - oldCoins), '#ffe475')
+        lastFloat = elapsed
+      }
+    }
+    if (battle) {
+      const shield = battle.shield,
+        kills = battle.kills
+      const result = fight(battle, Math.min(dt, 0.1), aim)
+      if (battle.shield < shield) tone(180, 60)
+      if (battle.kills > kills) tone(600, 930)
+      if (result) finishFight(result)
+    }
+    if (elapsed > nextHud) {
+      hud()
+      nextHud = elapsed + 0.24
+    }
+    view.draw(elapsed, dt, bank)
+    paintFX(elapsed, dt, view, battle, aim)
+    if (elapsed - lastSaved > 5) {
+      persist()
+      lastSaved = elapsed
+    }
+  }
+  requestAnimationFrame(frame)
+}
+header()
+if (storageError) notify('Save unavailable. Use Settings to download your progress.')
+else if (away >= 90)
+  show(
+    'welcome',
+    'Welcome back',
+    '<p>Your factories ran for ' +
+      clock(away) +
+      '. The Starports earned ' +
+      num(earnings) +
+      ' crowns while you were away.</p>' +
+      btn('close', 'Continue', 'primary'),
+  )
+else persist()
+$('boot').hidden = true
+requestAnimationFrame(frame)
