@@ -1,6 +1,7 @@
 import { halo, glint } from './sky'
 import { canRoute, missing, type Building } from './sim'
-import { machines } from './catalog'
+import { machines, type Direction } from './catalog'
+import { smoothBends } from './belts'
 import { sizeOf } from './terrain'
 import type { Siege } from './battle'
 import type { Globe } from './planet'
@@ -122,25 +123,27 @@ function drawCombat(s: Siege, view: Globe, aim?: number) {
 }
 
 type Point = { x: number; y: number }
-type Routing = { supplier?: Building; cursor?: Point }
+type Routing = { supplier?: Building; cursor?: Point; stroke: Direction[]; drawing: boolean }
 const tags: (Point & { width: number; site: Building })[] = []
 
-// The labels double as touch targets. Drags still reach the orbit controls.
+// A stroke can begin and end on a label as well as a machine.
 export function beltPort(x: number, y: number) {
   return tags.find((tag) => Math.abs(x - tag.x) <= tag.width / 2 && Math.abs(y - tag.y) <= 10)?.site
 }
 
-function drawPorts(view: Globe, { supplier, cursor }: Routing, time: number) {
+function drawPorts(view: Globe, { supplier, cursor, stroke, drawing }: Routing, time: number) {
   const pointer = cursor && view.pick(cursor.x, cursor.y)
   const hover = cursor && (beltPort(cursor.x, cursor.y) ?? pointer?.building)
   tags.length = 0
   ctx.save()
-  if (supplier && pointer && hover !== supplier) {
-    const dest = hover?.at ?? pointer.at
+  if (supplier && (drawing || stroke.length)) {
+    const tip = stroke.at(-1)
+    const target = hover !== supplier ? hover : undefined
+    const dest = target?.at ?? ((drawing && pointer?.at) || tip)
     if (dest) {
       ctx.beginPath()
       let visible = false
-      for (const p of view.beltPreview(supplier, dest)) {
+      for (const p of view.beltPreview(supplier, dest, smoothBends(supplier.at, stroke, dest))) {
         if (p) {
           if (visible) ctx.lineTo(p.x, p.y)
           else ctx.moveTo(p.x, p.y)
@@ -153,10 +156,23 @@ function drawPorts(view: Globe, { supplier, cursor }: Routing, time: number) {
       ctx.stroke()
       ctx.setLineDash([6, 5])
       ctx.lineDashOffset = -time * 28
-      ctx.lineWidth = 2.5
-      ctx.strokeStyle = !hover ? '#fff1aa' : canRoute(supplier, hover) ? '#74ffcd' : '#ff7772'
+      ctx.lineWidth = 3
+      ctx.strokeStyle = !target ? '#fff1aa' : canRoute(supplier, target) ? '#74ffcd' : '#ff7772'
       ctx.stroke()
       ctx.restore()
+    }
+    if (tip && !drawing) {
+      const p = view.screen(tip, 0.013)
+      if (p) {
+        halo(ctx, p.x, p.y, 17, '#ffe074ab')
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, 5, 0, tau)
+        ctx.fillStyle = '#ffdc73'
+        ctx.fill()
+        ctx.strokeStyle = '#13233b'
+        ctx.lineWidth = 2
+        ctx.stroke()
+      }
     }
   }
   ctx.font = '800 12px "Nunito Variable", sans-serif'

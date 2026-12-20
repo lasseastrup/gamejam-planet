@@ -1,3 +1,4 @@
+import { beltLength, maxBends } from './belts.ts'
 import {
   machines,
   orders,
@@ -21,8 +22,10 @@ export interface Building {
   progress: number
   target: number | null // null is unconnected. The Starport has id 0.
   paid: number
+  starter: boolean
   importStock?: boolean
   longArc?: boolean
+  bends?: Direction[]
 }
 export interface Parcel {
   from: number
@@ -31,6 +34,7 @@ export interface Parcel {
   t: number
   duration: number
   longArc?: boolean
+  bends?: Direction[]
 }
 export interface Colony {
   id: number
@@ -95,6 +99,7 @@ export function build(c: Colony, kind: Kind, at: Direction, bonus = false, free 
     progress: 0,
     target: null,
     paid: free ? 0 : spec.gold,
+    starter: free,
   }
   c.sites.push(site)
   return site
@@ -102,11 +107,14 @@ export function build(c: Colony, kind: Kind, at: Direction, bonus = false, free 
 
 // Only the Belt tool changes an output. Cargo already on a belt owns its
 // route until delivery, even when the player removes or replaces the belt.
-export function route(c: Colony, source: Building, dest: Building | null) {
+export function route(c: Colony, source: Building, dest: Building | null, bends?: Direction[]) {
   if (!c.sites.includes(source) || !machines[source.kind].output) return false
   if (dest && (!c.sites.includes(dest) || !canRoute(source, dest))) return false
+  if (bends && (!dest || !bends.length || bends.length > maxBends)) return false
   source.target = dest?.id ?? null
-  if (!dest) source.longArc = false
+  if (bends) source.bends = bends.map((p) => [...p])
+  else delete source.bends
+  source.longArc = false
   return true
 }
 
@@ -131,8 +139,23 @@ export function spend(s: Stock, c: Cost) {
   for (const [k, n] of entries(c)) s[k] -= n
   return true
 }
-export const unlocked = (g: Game, k: Kind) =>
-  k === 'hatchery' ? g.delivered.silk >= 3 : g.planets.length >= machines[k].unlock
+export function unlockHint(g: Game, k: Kind) {
+  // A starter machine can always be replaced if dismantled. Also keep
+  // blueprints for machines players already built in a previous release.
+  const home = g.planets[0]
+  if (home?.sites.length && (k === 'apiary' || k === 'pump' || k === 'wind')) {
+    const existing = home.sites.filter((b) => b.kind === k)
+    const starters = k === 'apiary' ? 2 : 1
+    if (existing.length < starters || existing.some((b) => !b.starter)) return
+  }
+  if (k === 'spire' && g.planets.length < 3) return 'Reclaim Honeyvale'
+  if (g.planets.length >= 2) return
+  if (k === 'pump' && g.delivered.silk < 1) return 'Deliver your first silk'
+  if (k === 'hatchery' && g.delivered.silk < 3) return 'Deliver 3 silk'
+  if (k === 'wind' && g.delivered.wisp < 1) return 'Deliver your first wisp'
+  if (k === 'apiary') return 'Reclaim Lagoon'
+}
+export const unlocked = (g: Game, k: Kind) => !unlockHint(g, k)
 export const upgradeCost = (s: Building) =>
   Math.round((machines[s.kind].gold || 100) * Math.pow(1.7, s.level))
 export const studyCost = (g: Game, i: number): Cost =>
@@ -212,9 +235,16 @@ function tickColony(g: Game, c: Colony, dt: number) {
     }
     if (!spend(s.inputs, spec.needs)) continue
     s.progress = 0
-    const angle = Math.acos(Math.max(-1, Math.min(1, dot(s.at, dest.at))))
-    const length = s.longArc ? Math.PI * 2 - angle : angle
-    c.cargo.push({ from: s.id, to: dest.id, item, t: 0, duration: 1.6 + length * 2.7, longArc: !!s.longArc })
+    const length = beltLength(s.at, dest.at, s.bends, s.longArc)
+    c.cargo.push({
+      from: s.id,
+      to: dest.id,
+      item,
+      t: 0,
+      duration: 1.6 + length * 2.7,
+      longArc: !!s.longArc,
+      ...(s.bends && !s.longArc ? { bends: s.bends } : {}),
+    })
   }
 }
 export function tick(g: Game, seconds: number) {

@@ -19,6 +19,7 @@ import {
   rate,
   objective,
   unlocked,
+  unlockHint,
   upgradeCost,
   studyCost,
   find,
@@ -29,7 +30,11 @@ import {
 
 export const $ = (id: string) => document.getElementById(id)!
 export type Tool = Kind | 'belt' | 'bulldoze'
-export const tools: Tool[] = [...kinds.slice(1), 'belt', 'bulldoze']
+// Keep keys stable as the tray grows. Belt and Recycle stay on 7 and 8.
+export const tools: Tool[] = ['mill', 'pump', 'hatchery', 'wind', 'apiary', 'spire', 'belt', 'bulldoze']
+export function visibleTools(g: Game) {
+  return tools.filter((k) => k === 'belt' || k === 'bulldoze' || unlocked(g, k))
+}
 export function name(k: Tool) {
   return k === 'belt' ? 'Belt' : k === 'bulldoze' ? 'Recycle' : machines[k].name
 }
@@ -70,11 +75,11 @@ export const progress = (a: number, b: number) =>
   b +
   '</b></div>'
 const tutorial = [
-  'Select Silk mill, then tap an open patch of grass. Use Belt to connect the machines once you have placed the mill.',
-  'Choose Belt. Tap an Apiary, then the Silk mill. Repeat from the Dew pump to the mill. Finally connect the mill to the Starport. The spare Apiary can send nectar to the Starport for extra crowns.',
+  'Choose Silk mill and tap an open patch of grass. Your first suppliers are already on the planet. Deliver goods to learn how to build more machines.',
+  'Select Belt. Drag from an Apiary to the Silk mill, curving around the landscape. Draw another belt from the Dew pump to the mill. Finish with a belt from the mill to the Starport. The first spool unlocks Dew pumps. The third unlocks the Hatchery.',
   'Place a Hatchery on land and a second Dew pump on water. Leave the first pump supplying your mill.',
-  'Use Belt to redirect the Silk mill to the Hatchery. Connect the second Dew pump to the Hatchery, then the Hatchery to the Starport. Each delivered wisp joins your fleet.',
-  'Open the star map and choose Lagoon. Hold over attacking spores to focus your wisps. Use Pulse if a group gets too close.',
+  'Use Belt to redirect the Silk mill to the Hatchery. Connect the second Dew pump to the Hatchery, then the Hatchery to the Starport. Your first delivered wisp unlocks Windmills.',
+  'Reclaim Lagoon to unlock Apiaries. Open the star map and choose Lagoon. Hold over attacking spores to focus your wisps. Use Pulse if a group gets too close.',
   'Each planet has its own power grid. Build a local supply chain and use the shared vault to bring materials from other planets.',
   'Open Research. All studies benefit every planet, including future settlements.',
   'Assemble 10 wisps at your Starports. Upgrade Prism lenses if you need more firepower.',
@@ -101,10 +106,10 @@ function beltHint(g: Game) {
         product === 'hatchery'
       )
         return 'Build a second Dew pump on water.'
-      return 'Belt · ' + name(source) + ' → ' + name(product)
+      return 'Draw · ' + name(source) + ' → ' + name(product)
     }
   }
-  if (line.target !== 0) return 'Belt · ' + name(product) + ' → Starport'
+  if (line.target !== 0) return 'Draw · ' + name(product) + ' → Starport'
 }
 
 export function orderContent(g: Game) {
@@ -156,7 +161,7 @@ export function ordersPage(g: Game) {
     progress(objective(g), o[2]) +
     (objective(g) >= o[2]
       ? btn('claim', 'Claim ' + item('coin', o[3]), 'primary')
-      : beltHint(g)?.startsWith('Belt')
+      : beltHint(g)?.startsWith('Draw')
         ? btn('belts', 'Build belts', 'primary')
         : btn('close', 'Back to work', 'primary')) +
     (g.order < orders.length - 1 ? '<div class="kicker">Coming up</div>' : '') +
@@ -166,33 +171,27 @@ export function ordersPage(g: Game) {
       .join('')
   )
 }
-export function tray(g: Game) {
-  return tools
-    .map((k, i) => {
-      const lock = k !== 'belt' && k !== 'bulldoze' && !unlocked(g, k)
-      return (
+export function tray(available: Tool[]) {
+  return available
+    .map(
+      (k) =>
         '<button data-do="tool-' +
         k +
-        '" class="' +
-        (lock ? 'locked' : '') +
         '" aria-label="' +
         name(k) +
         '"><kbd>' +
-        (i + 1) +
+        (tools.indexOf(k) + 1) +
         '</kbd>' +
         model(k) +
         '<span>' +
         name(k) +
-        '</span>' +
-        (lock ? icon('LockKeyhole') : '') +
-        '</button>'
-      )
-    })
+        '</span></button>',
+    )
     .join('')
 }
 export function tip(g: Game, k: Tool) {
   if (k === 'belt')
-    return '<h3>Route cargo</h3><p>Tap a supplier, then a highlighted destination. Each machine has one output belt. Belts are free.</p>'
+    return '<h3>Route cargo</h3><p>Draw from a supplier to a highlighted destination. Lift on open terrain to continue later. Belts are free.</p>'
   if (k === 'bulldoze')
     return '<h3>Recycle</h3><p>Recover the crowns you spent on a building and its upgrades.</p>'
   const spec = machines[k]
@@ -214,11 +213,9 @@ export function tip(g: Game, k: Tool) {
         (spec.draw > 0 ? '−' : '+') +
         Math.abs(spec.draw) +
         '</small></div>'
-      : '<b class="gold">' + lockText(k) + '</b>')
+      : '<b class="gold">' + unlockHint(g, k) + '</b>')
   )
 }
-export const lockText = (k: Kind) =>
-  k === 'hatchery' ? 'Deliver 3 silk to unlock' : 'Reclaim Honeyvale to unlock'
 export function inspect(g: Game, s: Building) {
   const c = current(g),
     spec = machines[s.kind]
@@ -470,8 +467,9 @@ export function guide() {
           '</small></section></div>',
       )
       .join('') +
-    '<h3>Moving goods</h3><p>Select Belt, then tap a supplier and a highlighted destination. Repeat for each ingredient and the finished product. For silk, connect an Apiary and a Dew pump to the mill, then the mill to the Starport.</p><p>Each supplier has one belt. A full destination pauses the supplier. Connect spare machines directly to the Starport for crowns and shared stock. Vault imports can supply ingredients from any world.</p><p>Choose another destination to reroute, or tap the × beside a machine’s route to disconnect it. Cargo already on a belt finishes its journey.</p>' +
-    '<h3>The long way round</h3><p>Switch on Long route at a supplier to send its belt around the far side. Starlight doubles every shipment. Mint rails mark these routes. They draw four extra power each and take longer to reach the destination.</p>' +
+    '<h3>Moving goods</h3><p>Select Belt, then drag from a supplier or its label to a highlighted destination. Curve around villages and bays. Longer belts take more time to deliver. To cross the horizon, lift on open terrain, orbit by dragging elsewhere, then continue from the gold dot.</p><p>You can also tap the supplier, tap the ground to add one or more bends, then tap the destination. Press Esc to discard your drawing.</p><p>Each supplier has one belt. A full destination pauses the supplier. Connect spare machines directly to the Starport for crowns and shared stock. Vault imports can supply ingredients from any world.</p><p>Draw from the same supplier to reroute, or tap the × beside a machine’s route to disconnect it. Cargo already on a belt finishes its journey.</p>' +
+    '<h3>The long way round</h3><p>Switch on Long route at a supplier to send its belt around the far side. Starlight doubles every shipment. Mint rails mark these routes. They draw four extra power each and take longer to reach the destination. Switch Long route off to return to the path you drew.</p>' +
+    '<h3>New buildings</h3><p>Deliver one silk to unlock Dew pumps and three to unlock Hatcheries. Deliver a wisp to unlock Windmills. Reclaim Lagoon for Apiaries and Honeyvale for Seed spires. You can always replace a dismantled starter machine.</p>' +
     '<h3>While away</h3><p>Production continues for up to two hours. Deep roots research extends that time. Longer absences use estimated output based on the first three minutes.</p>' +
     '<h3>Shortcuts</h3><p>1–8 tools · Arrows turn · R center · H hide controls · M audio · Space pause or pulse · Esc cancel</p>'
   )

@@ -1,9 +1,14 @@
+import { maxBends } from './belts.ts'
 import { goods, machines, kinds, orders, realms, studies, type Stock } from './catalog.ts'
 import { canRoute, find, type Game } from './sim.ts'
 
 const key = 'pocket-industries.save.v1'
 const positive = (n: number) => Number.isFinite(n) && n >= 0
 const whole = (n: number) => Number.isSafeInteger(n) && n >= 0
+const validDirection = (v: unknown) =>
+  Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) && Math.abs(Math.hypot(...v) - 1) < 0.001
+const validBends = (v: unknown) =>
+  Array.isArray(v) && v.length > 0 && v.length <= maxBends && v.every(validDirection)
 const stockOk = (s: Stock) => s && goods.every((k) => positive(s[k]))
 
 // An imported save is untrusted. Check all graph edges before simulating it.
@@ -34,13 +39,13 @@ export function decode(text: string): Game {
           s.level >= 1 &&
           s.level <= 6,
       )
-      check(
-        Array.isArray(s.at) &&
-          s.at.length === 3 &&
-          s.at.every(Number.isFinite) &&
-          Math.abs(Math.hypot(...s.at) - 1) < 0.001,
-      )
+      check(validDirection(s.at))
+      check(s.bends === undefined || (s.target !== null && validBends(s.bends)))
       check(whole(s.paid) && stockOk(s.inputs) && positive(s.progress) && s.progress <= 1)
+      // Before staged unlocks, upgraded starters and purchased machines
+      // both recorded money spent. Keep those blueprints available.
+      if (s.starter === undefined) s.starter = s.paid === 0
+      check(typeof s.starter === 'boolean')
       // Older saves used 0 even for windmills and the Starport itself.
       if (s.target === 0 && !machines[s.kind].output) s.target = null
       if (s.target !== null) {
@@ -57,6 +62,7 @@ export function decode(text: string): Game {
         b = find(c, p.to)!
       check(a && b && canRoute(a, b) && machines[a.kind].output === p.item)
       check(positive(p.t) && p.t <= 1 && positive(p.duration) && p.duration > 0)
+      check(p.bends === undefined || validBends(p.bends))
       check(p.longArc === undefined || typeof p.longArc === 'boolean')
     }
   }

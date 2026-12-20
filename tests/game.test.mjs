@@ -18,6 +18,7 @@ import {
   rate,
 } from '../src/sim.ts'
 import { siege, pulse, fight } from '../src/battle.ts'
+import { beltPath, beltLength, smoothBends, sampleStroke, maxStroke, maxBends } from '../src/belts.ts'
 import { decode } from '../src/storage.ts'
 
 function start(linked = true) {
@@ -298,4 +299,110 @@ test('all twelve campaign orders, research and procedurally seeded expansion', (
   claim()
   assert.equal(g.order, 12)
   assert.deepEqual(decode(JSON.stringify(g)), g)
+})
+
+test('blueprints appear in delivery order and starter production is recoverable', () => {
+  const g = fresh(),
+    c = colony(0)
+  g.planets.push(c)
+  build(c, 'hub', [0, 0, 1], false, true)
+  const bee = build(c, 'apiary', [0.6, 0, 0.8], false, true)
+  const pump = build(c, 'pump', [-0.6, 0, 0.8], false, true)
+  build(c, 'apiary', [0, -0.6, 0.8], false, true)
+  const wind = build(c, 'wind', [0, 0.6, 0.8], false, true)
+  const order = ['mill', 'pump', 'hatchery', 'wind', 'apiary', 'spire']
+  const check = (n) =>
+    assert.deepEqual(
+      order.filter((k) => unlocked(g, k)),
+      order.slice(0, n),
+    )
+  check(1)
+  const legacy = structuredClone(g)
+  for (const s of legacy.planets[0].sites) delete s.starter
+  assert.deepEqual(decode(JSON.stringify(legacy)), g)
+  bee.paid = 60
+  bee.level++
+  check(1)
+  assert.equal(unlocked(decode(JSON.stringify(g)), 'apiary'), false)
+  for (const starter of [bee, pump, wind]) {
+    const copy = structuredClone(g)
+    recycle(copy, copy.planets[0].sites[starter.id])
+    assert.equal(unlocked(copy, starter.kind), true)
+    const replacement = build(copy.planets[0], starter.kind, starter.at)
+    assert.ok(replacement.paid > 0)
+    assert.equal(unlocked(decode(JSON.stringify(copy)), starter.kind), true)
+  }
+  g.delivered.silk = 1
+  check(2)
+  g.delivered.silk = 3
+  check(3)
+  g.delivered.wisp = 1
+  check(4)
+  g.planets.push(colony(1))
+  check(5)
+  g.planets.push(colony(2))
+  check(6)
+})
+
+test('drawn belts follow smooth bends on the sphere and longer detours cost time', () => {
+  const a = [0, 0, 1],
+    b = [1, 0, 0],
+    bend = [0, 1, 0]
+  const stroke = []
+  for (let i = 0; i < 20; i++) sampleStroke(stroke, bend)
+  assert.equal(stroke.length, 1)
+  const bends = smoothBends(a, stroke, b)
+  const path = beltPath(a, b, bends)
+  assert.ok(path[0].distanceTo({ x: 0, y: 0, z: 1 }) < 1e-8)
+  assert.ok(path.at(-1).distanceTo({ x: 1, y: 0, z: 0 }) < 1e-8)
+  assert.ok(path.every((v) => Math.abs(v.length() - 1) < 1e-8))
+  assert.ok(path.some((v) => v.y > 0.95))
+  assert.ok(beltLength(a, b, bends) > beltLength(a, b) + 1)
+  assert.equal(beltLength(a, b, bends, true), Math.PI * 1.5)
+  for (let i = 0; i < maxStroke * 3; i++) sampleStroke(stroke, [Math.cos(i / 25), Math.sin(i / 25), 0])
+  assert.ok(stroke.length <= maxStroke)
+  assert.ok(smoothBends(a, stroke, b).length <= maxBends)
+})
+
+test('redrawing between the same endpoints preserves the old path for cargo already in transit', () => {
+  const { g, c, bee, mill } = start(false)
+  const original = smoothBends(bee.at, [[0, 1, 0]], mill.at)
+  const replacement = smoothBends(bee.at, [[0, 0, 1]], mill.at)
+  assert.ok(route(c, bee, mill, original))
+  advance(g, 3.2)
+  assert.equal(c.cargo.length, 1)
+  assert.ok(route(c, bee, mill, replacement))
+  advance(g, 3)
+  const loaded = decode(JSON.stringify(g))
+  const colony = loaded.planets[0]
+  assert.deepEqual(colony.sites[bee.id].bends, replacement)
+  assert.deepEqual(
+    colony.cargo.map((p) => p.bends),
+    [original, replacement],
+  )
+  assert.ok(colony.cargo[0].duration > colony.cargo[1].duration)
+  route(colony, colony.sites[bee.id], null)
+  assert.equal(colony.sites[bee.id].bends, undefined)
+  advance(loaded, 20)
+  assert.equal(colony.sites[mill.id].inputs.nectar, 2)
+  assert.equal(colony.cargo.length, 0)
+})
+
+test('invalid saved stroke geometry is rejected on both machines and moving parcels', () => {
+  const { g, c, bee, mill } = start(false)
+  const tooMany = Array(maxBends + 1).fill([0, 1, 0])
+  assert.equal(route(c, bee, mill, tooMany), false)
+  assert.equal(bee.target, null)
+  route(c, bee, mill, [[0, 0, 1]])
+  advance(g, 3.2)
+  for (const owner of [bee, c.cargo[0]]) {
+    const bends = owner.bends
+    for (const invalid of [[], [[1, 2, 3]], [[0, 1]], tooMany]) {
+      owner.bends = invalid
+      assert.throws(() => decode(JSON.stringify(g)))
+    }
+    owner.bends = bends
+  }
+  bee.target = null
+  assert.throws(() => decode(JSON.stringify(g)))
 })

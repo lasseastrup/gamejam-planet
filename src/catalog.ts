@@ -32,7 +32,6 @@ export interface Spec {
   output?: Item
   needs: Cost
   text: string
-  unlock: number
 }
 export const machines: Record<Kind, Spec> = {
   hub: {
@@ -41,7 +40,6 @@ export const machines: Record<Kind, Spec> = {
     draw: -4,
     period: 0,
     needs: {},
-    unlock: 0,
     text: 'All deliveries here earn crowns and enter the shared vault. Tap the port for a bonus.',
   },
   apiary: {
@@ -51,7 +49,6 @@ export const machines: Record<Kind, Spec> = {
     period: 3,
     output: 'nectar',
     needs: {},
-    unlock: 0,
     text: 'Gathers nectar on land. Build near trees for a 30% bonus.',
   },
   pump: {
@@ -61,7 +58,6 @@ export const machines: Record<Kind, Spec> = {
     period: 3,
     output: 'dew',
     needs: {},
-    unlock: 0,
     text: 'Place on water to condense dew. Shallow coasts give 30% more.',
   },
   wind: {
@@ -70,7 +66,6 @@ export const machines: Record<Kind, Spec> = {
     draw: -6,
     period: 0,
     needs: {},
-    unlock: 0,
     text: 'Adds 6 power. Works on land and at sea. Low power slows the entire planet.',
   },
   mill: {
@@ -80,7 +75,6 @@ export const machines: Record<Kind, Spec> = {
     period: 5,
     output: 'silk',
     needs: { nectar: 2, dew: 1 },
-    unlock: 0,
     text: 'Spins luminous silk. Connect an apiary and a dew pump to feed it.',
   },
   hatchery: {
@@ -90,7 +84,6 @@ export const machines: Record<Kind, Spec> = {
     period: 8,
     output: 'wisp',
     needs: { silk: 1, dew: 1 },
-    unlock: 1,
     text: 'Hatches wisps from silk and dew. Bring wisps into orbit to reclaim planets.',
   },
   spire: {
@@ -100,7 +93,6 @@ export const machines: Record<Kind, Spec> = {
     period: 24,
     output: 'seed',
     needs: { wisp: 2, nectar: 3 },
-    unlock: 3,
     text: 'Grows worldseeds. Send them into the void to grow new worlds.',
   },
 }

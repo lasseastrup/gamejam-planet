@@ -9,12 +9,31 @@ Grow a garden of factory worlds. Turn nectar and dew into silk, raise a fleet of
 ## Your first delivery
 
 1. Select **Silk mill**, tap a free patch of grass and claim your first field order.
-2. Select **Belt** or press **7**. Tap an **Apiary**, then the **Silk mill**. Connect the **Dew pump** to the mill the same way. You can tap the names above the machines.
+2. Select **Belt** or press **7**. Drag from an **Apiary** to the **Silk mill**, tracing a path around the bay. Release over the mill or its label. Draw another belt from the **Dew pump** to the mill.
 3. Connect the **Silk mill** to the **Starport**. You can also send the spare Apiary’s nectar to the Starport for extra crowns. Select **Done** to leave Belt mode.
 4. Three delivered spools unlock the **Hatchery**. Build one on land and add a second Dew pump on water. Redirect the mill to the Hatchery, connect the new pump to it and send the Hatchery’s output to the Starport.
 5. Send four wisps to Lagoon from the star map. Hold over spores to concentrate fire. Pulse hits every spore and takes nine seconds to recharge.
 
 Drag to orbit the planet. Scroll or pinch to zoom while keeping the whole world in view. Select a building to inspect it, enable vault imports, change its route or upgrade it. The production list locates buildings on the far side.
+
+## Drawing belts
+
+Drag from a supplier or its name with the **Belt** tool. The dashed line follows your stroke and turns mint over a valid destination. A winding route takes longer to travel.
+
+To cross the horizon, lift on open ground, drag elsewhere to orbit and resume drawing from the gold dot. You can also tap the supplier, tap the ground to add one or more bends, then tap a destination. **Redraw** clears a partial drawing. Your previous belt stays in service until you finish its replacement.
+
+## Building unlocks
+
+Bramblewick starts with two Apiaries, a Dew pump, a Windmill and a Starport. Only the Silk mill, Belt and Recycle appear in the tray at first. Replacing a dismantled starter machine is always possible.
+
+| Building   | Unlock                 | Key |
+| ---------- | ---------------------- | --- |
+| Silk mill  | Available at the start | 1   |
+| Dew pump   | Deliver 1 silk         | 2   |
+| Hatchery   | Deliver 3 silk         | 3   |
+| Windmill   | Deliver 1 wisp         | 4   |
+| Apiary     | Reclaim Lagoon         | 5   |
+| Seed spire | Reclaim Honeyvale      | 6   |
 
 ## Factory rules
 
@@ -22,7 +41,7 @@ Drag to orbit the planet. Scroll or pinch to zoom while keeping the whole world 
 - A Silk mill uses two nectar and one dew. A Hatchery uses one silk and one dew. A Seed spire uses two wisps and three nectar.
 - Each supplier needs one player-built output belt. A gold dot marks an unconnected output. An exclamation mark indicates a missing input. If the destination fills up, the supplier waits for space.
 - Belts are free. Use **Belt** again to replace a route or tap **×** beside the output in the machine inspector to disconnect it. Cargo already on a belt finishes its journey. Recycling a machine removes its belts and returns stranded goods to the vault without a delivery reward.
-- **Long route** wraps a mint-colored belt around the far side of the planet. Starlight doubles every shipment in exchange for four extra power and a longer transit time.
+- **Long route** wraps a mint-colored belt around the far side of the planet. Starlight doubles every shipment in exchange for four extra power and a longer transit time. Switch it off to restore your drawn path.
 - Starports award crowns on delivery and share a vault. Imports let a machine draw missing inputs from the vault. Each frontier planet has a specialty. Production keeps running across all settled worlds during play.
 - Victory stations your deployed wisps on the new world. A retreat or defeat returns the fleet intact. Home worlds are safe while you are away.
 - Research improves all settlements. After Rosewood, five Worldseeds grow another procedurally seeded planet in a climate of your choice. Each new world adds 15% to production speed across the system.
@@ -31,7 +50,9 @@ Drag to orbit the planet. Scroll or pinch to zoom while keeping the whole world 
 
 | Action                         | Shortcut            |
 | ------------------------------ | ------------------- |
-| Select a tool                  | 1–8                 |
+| Select an unlocked building    | 1–6                 |
+| Draw belts                     | 7                   |
+| Recycle                        | 8                   |
 | Place several of one building  | Shift + click       |
 | Orbit the planet               | Drag or arrow keys  |
 | Reset the camera               | R                   |
@@ -45,7 +66,7 @@ The speed control cycles between 1×, 2× and 4×. Battles run at normal speed.
 
 ## Saves
 
-Existing saves keep their connected belts. For extra income from surplus resources, dedicate a supplier to the Starport.
+Existing saves keep their connected belts. Redraw any of them to give them a custom shape. For extra income from surplus resources, dedicate a supplier to the Starport.
 
 The game saves to this browser and origin every five seconds and after major changes. Use **Settings → Download save** to move your game to another browser or origin. **Restore from file** validates the version, inventory and belt connections before asking to replace local progress.
 
@@ -78,6 +99,7 @@ Every push to `main` runs the tests and production build. [The Pages workflow](h
 | ------------------------------------------------ | ---------------------------------------------------------------- |
 | `src/catalog.ts`                                 | Recipes, economies, world bonuses and field orders               |
 | `src/sim.ts`                                     | Fixed-step factory model, freight, upgrades and offline progress |
+| `src/belts.ts`                                   | Surface stroke smoothing, belt geometry and travel distance      |
 | `src/terrain.ts`                                 | Terrain, site requirements and opening layout                    |
 | `src/orbit.ts`, `src/planet.ts`, `src/models.ts` | Three.js camera, curved routes, models and rendering             |
 | `src/battle.ts`, `src/effects.ts`                | Orbital encounters and effects                                   |

@@ -456,10 +456,10 @@ footer {
   justify-content: end;
   padding-bottom: 7px;
 }
-#tools button:nth-child(7) {
+#tools [data-do='tool-belt'] {
   margin-left: 10px;
 }
-#tools button:nth-child(7)::after {
+#tools [data-do='tool-belt']::after {
   content: '';
   position: absolute;
   left: -10px;
@@ -488,15 +488,28 @@ footer {
     0 0 0 2px #713d21,
     0 0 19px #ffbd4252;
 }
-#tools .locked img {
-  filter: saturate(0.5) brightness(0.77);
+@media (prefers-reduced-motion: no-preference) {
+  #tools button.unlocked {
+    animation: reveal-tool 2.4s ease-out;
+  }
 }
-#tools .locked svg {
-  position: absolute;
-  right: 6px;
-  top: 7px;
-  width: 15px;
-  height: 15px;
+@keyframes reveal-tool {
+  from {
+    transform: translateY(8px) scale(0.85);
+    opacity: 0.5;
+  }
+  18%,
+  60% {
+    border-color: var(--mint);
+    box-shadow: 0 0 15px #70ffd678;
+  }
+  25% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+  40% {
+    transform: none;
+  }
 }
 @keyframes breathe {
   to {
@@ -517,6 +530,7 @@ footer {
   gap: 8px;
   position: absolute;
   bottom: calc(100% + 15px);
+  width: max-content;
   max-width: 95vw;
   text-align: center;
   pointer-events: auto;
@@ -849,10 +863,10 @@ dialog .feature > .art {
     padding: 8px;
     gap: 4px;
   }
-  #tools button:nth-child(7) {
+  #tools [data-do='tool-belt'] {
     margin-left: 7px;
   }
-  #tools button:nth-child(7)::after {
+  #tools [data-do='tool-belt']::after {
     left: -7px;
   }
   #inventory button {
@@ -1053,11 +1067,6 @@ dialog .feature > .art {
   #tools kbd {
     display: none;
   }
-  #tools .locked svg {
-    height: 11px;
-    top: 5px;
-    right: 4px;
-  }
   #mode {
     bottom: calc(100% + 80px);
     font-size: 13px;
@@ -1208,18 +1217,18 @@ dialog .feature > .art {
   }
   #tools button {
     min-width: 0;
-    width: calc((99vw - 33px) / 8);
-    font-size: 9px;
+    width: min(74px, calc((99vw - 33px) / var(--count, 8)));
+    font-size: clamp(9px, calc(15px - var(--count, 8) * 0.75px), 11px);
     white-space: normal;
     line-height: 1;
     height: 65px;
     justify-content: start;
     padding: 5px 0;
   }
-  #tools button:nth-child(7) {
+  #tools [data-do='tool-belt'] {
     margin-left: 3px;
   }
-  #tools button:nth-child(7)::after {
+  #tools [data-do='tool-belt']::after {
     display: none;
   }
   #tools img {
@@ -1229,10 +1238,6 @@ dialog .feature > .art {
     width: 100%;
     margin: auto 0;
     letter-spacing: -0.02em;
-  }
-  #tools .locked svg {
-    top: 2px;
-    right: 2px;
   }
   #mode {
     bottom: calc(100% + 64px);

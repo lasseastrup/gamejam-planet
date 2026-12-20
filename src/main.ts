@@ -1,4 +1,5 @@
 import './style.css'
+import { sampleStroke, smoothBends } from './belts'
 import { Globe } from './planet'
 import { art, icon, type Glyph } from './art'
 import {
@@ -25,7 +26,7 @@ import {
   find,
   collect,
   objective,
-  unlocked,
+  unlockHint,
   spend,
   studyCost,
   upgradeCost,
@@ -56,7 +57,7 @@ import {
   tray,
   tip,
   tools,
-  lockText,
+  visibleTools,
   research,
   inspect,
   clock,
@@ -75,6 +76,8 @@ let speed = 1
 let building: Building | undefined
 let tool: Tool | undefined
 let supplier: Building | undefined
+let stroke: Direction[] = []
+let drawing: number | undefined
 let battle: Siege | undefined
 let aim: number | undefined
 let menu = ''
@@ -171,7 +174,6 @@ function header() {
     round('home', 'LocateFixed', 'Reset camera') +
     round('hide', 'EyeOff', 'Hide controls')
   $('camera').firstElementChild?.setAttribute('title', 'Change game speed')
-  $('tools').innerHTML = tray(g)
   $('order').dataset.do = 'order'
   $('power').dataset.do = 'stats'
   $('location').dataset.do = 'map'
@@ -195,6 +197,22 @@ function html(el: HTMLElement, value: string) {
     el.innerHTML = value
   }
 }
+let shownTools: Tool[] = []
+function updateTray() {
+  const available = visibleTools(g)
+  if (available.length === shownTools.length && available.every((k, i) => k === shownTools[i])) return
+  const fresh = shownTools.length ? available.filter((k) => !shownTools.includes(k)) : []
+  shownTools = available
+  const bar = $('tools')
+  bar.innerHTML = tray(available)
+  bar.style.setProperty('--count', String(available.length))
+  if (tool) bar.querySelector('[data-do="tool-' + tool + '"]')?.classList.add('active')
+  for (const k of fresh) bar.querySelector('[data-do="tool-' + k + '"]')?.classList.add('unlocked')
+  if (fresh.length) {
+    notify(fresh.map(name).join(' & ') + ' unlocked')
+    flourish()
+  }
+}
 function hud() {
   const time = g.clock
   if (!past.length || time - past.at(-1)!.time >= 0.49) past.push({ time, bag: { ...g.delivered } })
@@ -214,15 +232,7 @@ function hud() {
     $('power'),
     art('power') + '<b>' + load + ' / ' + power + '</b> ' + (load > power ? 'Low power' : 'Power'),
   )
-  for (const k of ['hatchery', 'spire'] as const) {
-    const b = document.querySelector('[data-do="tool-' + k + '"]')!
-    if (b.classList.contains('locked') && unlocked(g, k)) {
-      b.classList.remove('locked')
-      b.querySelector('svg')?.remove()
-      notify(name(k) + ' unlocked')
-      flourish()
-    }
-  }
+  updateTray()
   document.querySelector('#side [data-do="research"]')?.classList.toggle(
     'ready',
     studies.some((_, i) => g.research[i] < 5 && afford(g.bag, studyCost(g, i))),
@@ -268,6 +278,8 @@ function hud() {
 function cancel() {
   tool = undefined
   supplier = undefined
+  stroke = []
+  drawing = undefined
   building = undefined
   view.highlight()
   stage.classList.remove('build')
@@ -282,21 +294,26 @@ function mode(text: string) {
 }
 function chooseSupplier() {
   supplier = undefined
+  stroke = []
+  drawing = undefined
   view.highlight()
   $('message').hidden = true
   $('mode').hidden = false
-  $('mode').innerHTML = 'Belt · Choose a supplier' + btn('cancel', 'Done', 'belt-done')
+  $('mode').innerHTML = 'Drag from a supplier' + btn('cancel', 'Done', 'belt-done')
 }
 function select(k: Tool) {
   if (tool === k) {
     cancel()
     return
   }
-  cancel()
-  if (k !== 'belt' && k !== 'bulldoze' && !unlocked(g, k)) {
-    notify(lockText(k))
-    return
+  if (k !== 'belt' && k !== 'bulldoze') {
+    const hint = unlockHint(g, k)
+    if (hint) {
+      notify(hint + ' to unlock ' + name(k))
+      return
+    }
   }
+  cancel()
   tool = k
   stage.classList.add('build')
   document.querySelector('[data-do="tool-' + k + '"]')?.classList.add('active')
@@ -326,9 +343,51 @@ function reroute(b: Building) {
   }
   if (tool !== 'belt') select('belt')
   supplier = b
+  stroke = []
   $('message').hidden = true
   view.highlight(b.at)
-  mode(name(b.kind) + ' ' + art(machines[b.kind].output!) + ' → Choose a destination')
+  mode(name(b.kind) + ' ' + art(machines[b.kind].output!) + ' · Draw to a target')
+}
+
+function beltAt(x: number, y: number) {
+  return beltPort(x, y) ?? view.pick(x, y).building
+}
+
+function endStroke(x: number, y: number, dragged: boolean) {
+  const b = beltAt(x, y)
+  const at = view.surfaceAt(x, y)
+  if (!supplier) {
+    if (b) reroute(b)
+    else notify('Start on a supplier or its name')
+    return
+  }
+  if (b === supplier || (!at && !b)) {
+    chooseSupplier()
+    return
+  }
+  if (!b && at) {
+    sampleStroke(stroke, at)
+    mode('Continue from the dot' + btn('restart', 'Redraw', 'belt-done'))
+    return
+  }
+  if (!b) return
+  if (!dragged && stroke.length === 0) {
+    notify('Drag a path or tap the ground to add a bend')
+    return
+  }
+  const bends = smoothBends(supplier.at, stroke, b.at)
+  if (!route(current(g), supplier, b, bends)) {
+    const item = labels[machines[supplier.kind].output!]
+    if (dragged) chooseSupplier()
+    notify('Draw to a machine that uses ' + item + ' or the Starport')
+    return
+  }
+  view.refreshBelts()
+  tone(520, 780)
+  burst(x, y, '#8cffd7', 6)
+  chooseSupplier()
+  hud()
+  persist()
 }
 
 function show(id: string, title: string, body: string) {
@@ -445,7 +504,8 @@ function placement(k: Kind, at: Direction, x: number, y: number, repeat: boolean
   burst(x, y)
   tone(330, 615)
   if (!repeat) cancel()
-  if (grid(current(g)).efficiency < 1) notify('Low power · Build a Windmill')
+  if (grid(current(g)).efficiency < 1)
+    notify(unlockHint(g, 'wind') ? 'Low power · Upgrade your Starport' : 'Low power · Build a Windmill')
   else
     notify(
       name(k) +
@@ -469,32 +529,9 @@ function tap(x: number, y: number, repeat: boolean) {
     $('hud').hidden = false
     return
   }
-  const { at, building: picked } = view.pick(x, y)
-  const b = tool === 'belt' ? (beltPort(x, y) ?? picked) : picked
-  if (tool === 'belt') {
-    if (!b) {
-      notify('Tap a building to connect')
-      return
-    }
-    if (!supplier) {
-      reroute(b)
-      return
-    }
-    if (b === supplier) {
-      chooseSupplier()
-      return
-    }
-    if (!route(current(g), supplier, b)) {
-      notify('Choose a building that uses ' + labels[machines[supplier.kind].output!] + ' or the Starport')
-      return
-    }
-    view.refreshBelts()
-    tone(520, 780)
-    burst(x, y, '#8cffd7', 6)
-    chooseSupplier()
-    hud()
-    persist()
-  } else if (tool === 'bulldoze') {
+  if (tool === 'belt') return endStroke(x, y, false)
+  const { at, building: b } = view.pick(x, y)
+  if (tool === 'bulldoze') {
     if (!b?.id) {
       notify('Choose a machine other than the Starport')
       return
@@ -524,6 +561,7 @@ function claim() {
   } else show('order', 'Field orders', ordersPage(g))
 }
 function startGame(next: Game) {
+  shownTools = []
   g = next
   storageError = false
   speed = 1
@@ -725,6 +763,9 @@ function act(action: string) {
       cancel()
       select('belt')
       break
+    case 'restart':
+      if (supplier) reroute(supplier)
+      break
     case 'unlink':
       if (b && route(c, b, null)) {
         view.refreshBelts()
@@ -744,7 +785,13 @@ function act(action: string) {
         b.longArc = !b.longArc
         view.refreshBelts()
         showInspector(b)
-        notify(b.longArc ? 'Starlight doubles deliveries on the far side' : 'Taking the short route')
+        notify(
+          b.longArc
+            ? 'Starlight doubles deliveries on the far side'
+            : b.bends
+              ? 'Drawn route restored'
+              : 'Taking the short route',
+        )
         persist()
       }
       break
@@ -812,7 +859,7 @@ dialog.oncancel = (e) => {
   e.preventDefault()
   close()
 }
-type Contact = { x: number; y: number; moved: boolean }
+type Contact = { x: number; y: number; moved: boolean; port?: Building }
 const contacts = new Map<number, Contact>()
 let cursor: { x: number; y: number } | undefined
 
@@ -829,13 +876,28 @@ function previewPlacement() {
   view.highlight(snapped, tool, !!view.land.preview(tool, snapped).error)
 }
 
+// The globe uses pointer events for every gesture. Suppress the browser's
+// synthetic touch clicks here so a swipe can't swallow the next HUD tap
+// or activate an inspector which just opened under the finger.
+stage.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false })
 stage.onpointerdown = (e) => {
   if (e.button || paused || contacts.size >= (battle ? 1 : 2)) return
   stage.setPointerCapture(e.pointerId)
   if (!contacts.size) view.camera.stop()
-  contacts.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: false })
+  const x = e.clientX,
+    y = e.clientY
+  const touch: Contact = { x, y, moved: false }
+  if (!battle && tool === 'belt' && contacts.size === 0) {
+    const port = beltAt(x, y)
+    const tip = stroke.at(-1)
+    const dot = tip && view.screen(tip, 0.013)
+    if (supplier && dot && Math.hypot(dot.x - x, dot.y - y) < 23) touch.port = supplier
+    else if (port && machines[port.kind].output && (!supplier || port === supplier)) touch.port = port
+  }
+  contacts.set(e.pointerId, touch)
   if (battle) aimAt(e)
   if (contacts.size === 2) {
+    if (drawing !== undefined) chooseSupplier()
     // Lifting either finger after a pinch must never place a building.
     for (const point of contacts.values()) point.moved = true
     cursor = undefined
@@ -860,6 +922,24 @@ stage.onpointermove = (e) => {
   const dx = x - point.x,
     dy = y - point.y
   if (!point.moved && Math.hypot(dx, dy) < 4) return
+  if (!point.moved && point.port && tool === 'belt') {
+    point.moved = true
+    if (!supplier) reroute(point.port)
+    drawing = e.pointerId
+    $('message').hidden = true
+    mode('Release on a highlighted target')
+  }
+  if (drawing === e.pointerId) {
+    point.x = x
+    point.y = y
+    cursor = { x, y }
+    const samples = e.getCoalescedEvents?.() ?? []
+    for (const sample of samples.length ? samples : [e]) {
+      const at = view.surfaceAt(sample.clientX, sample.clientY)
+      if (at) sampleStroke(stroke, at)
+    }
+    return
+  }
   if (!point.moved) {
     point.moved = true
     cursor = undefined
@@ -877,6 +957,7 @@ stage.onpointermove = (e) => {
 }
 function release(e: PointerEvent) {
   if (!contacts.delete(e.pointerId)) return
+  if (drawing === e.pointerId) chooseSupplier()
   if (!contacts.size) {
     aim = undefined
     stage.classList.remove('drag')
@@ -884,6 +965,12 @@ function release(e: PointerEvent) {
 }
 stage.onpointerup = (e) => {
   const point = contacts.get(e.pointerId)
+  if (drawing === e.pointerId) {
+    drawing = undefined
+    cursor = undefined
+    if (!paused && !battle && !dialog.open) endStroke(e.clientX, e.clientY, true)
+    else chooseSupplier()
+  }
   release(e)
   if (point && !point.moved && !battle && !paused) tap(e.clientX, e.clientY, e.shiftKey)
 }
@@ -900,6 +987,7 @@ stage.onwheel = (e) => {
   if (battle || paused) return
   e.preventDefault()
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stage.clientHeight : 1
+  if (drawing !== undefined) return
   view.camera.dolly(0.95 ** (e.deltaY * unit * 0.009))
 }
 document.addEventListener('keydown', (e) => {
@@ -932,6 +1020,7 @@ document.addEventListener('keydown', (e) => {
     act('pause')
   }
   if (/^[1-8]$/.test(e.key) && !$('hud').hidden) select(tools[Number(e.key) - 1])
+  if (drawing !== undefined) return
   if (e.key === 'ArrowLeft') view.camera.orbit(-24, 0, stage.clientHeight)
   if (e.key === 'ArrowRight') view.camera.orbit(24, 0, stage.clientHeight)
   if (e.key === 'ArrowUp') view.camera.orbit(0, -24, stage.clientHeight)
@@ -1021,7 +1110,14 @@ function frame(now: number) {
     }
     sky.draw(view.camera.quaternion)
     view.draw(elapsed, dt, bank)
-    paintFX(elapsed, dt, view, battle, aim, tool === 'belt' ? { supplier, cursor } : undefined)
+    paintFX(
+      elapsed,
+      dt,
+      view,
+      battle,
+      aim,
+      tool === 'belt' ? { supplier, cursor, stroke, drawing: drawing !== undefined } : undefined,
+    )
     if (elapsed - lastSaved > 5) {
       persist()
       lastSaved = elapsed

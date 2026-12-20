@@ -38,6 +38,10 @@ async function waitForStock(page, k, n) {
 try {
   const p = await open(1280, 800)
   const click = (id) => run(p, id)
+  const tray = () => p.locator('#tools button').evaluateAll((nodes) => nodes.map((b) => b.ariaLabel))
+  assert.deepEqual(await tray(), ['Silk mill', 'Belt', 'Recycle'])
+  await p.keyboard.press('2')
+  assert.equal(await p.locator('#tools .active').count(), 0)
   await click('speed')
   await click('speed')
   await click('tool-mill')
@@ -45,9 +49,12 @@ try {
   assert.equal((await state(p)).planets[0].sites[5].kind, 'mill')
   assert.ok((await state(p)).planets[0].sites.every((site) => site.target === null))
   await click('order')
-  const link = async (from, to) => {
-    await p.mouse.click(...from)
-    await p.mouse.click(...to)
+  const link = async (from, to, via = []) => {
+    await p.mouse.move(...from)
+    await p.mouse.down()
+    for (const point of via) await p.mouse.move(...point)
+    await p.mouse.move(...to)
+    await p.mouse.up()
   }
   const mill = [694, 481],
     hub = [658, 321],
@@ -56,16 +63,50 @@ try {
   await click('tool-belt')
   await link(bee, pump)
   assert.equal((await state(p)).planets[0].sites[1].target, null)
-  await p.mouse.click(...mill)
-  await link(pump, mill)
-  await link(mill, hub)
-  await link([777, 421], hub)
+  // Lift partway across the inlet, then pick the trail back up.
+  await link(
+    bee,
+    [569, 443],
+    [
+      [523, 444],
+      [547, 450],
+    ],
+  )
+  assert.match(await p.locator('#mode').innerText(), /Continue from the dot/)
+  await link([569, 443], mill, [
+    [602, 416],
+    [622, 413],
+    [656, 431],
+    [670, 464],
+  ])
+  assert.ok((await state(p)).planets[0].sites[1].bends.length >= 8)
+  await link(pump, mill, [
+    [643, 505],
+    [664, 508],
+    [680, 500],
+  ])
+  await link(mill, hub, [
+    [714, 450],
+    [719, 412],
+    [701, 389],
+    [663, 374],
+    [649, 350],
+  ])
+  await link([777, 421], hub, [
+    [769, 396],
+    [764, 367],
+    [732, 340],
+    [706, 323],
+  ])
   assert.deepEqual(
     (await state(p)).planets[0].sites.map((b) => b.target),
     [null, 5, 5, 0, null, 0],
   )
   await p.keyboard.press('Escape')
+  await waitForStock(p, 'silk', 1)
+  assert.deepEqual(await tray(), ['Silk mill', 'Dew pump', 'Belt', 'Recycle'])
   await waitForStock(p, 'silk', 3)
+  assert.deepEqual(await tray(), ['Silk mill', 'Dew pump', 'Hatchery', 'Belt', 'Recycle'])
   await click('order')
   await click('tool-hatchery')
   await p.mouse.click(700, 240)
@@ -77,15 +118,31 @@ try {
   assert.equal((await state(p)).planets[0].sites[5].target, 0)
   const hatchery = [700, 240]
   await click('tool-belt')
-  await link(mill, hatchery)
-  await link([480, 295], hatchery)
-  await link(hatchery, hub)
+  await link(mill, hatchery, [
+    [704, 454],
+    [743, 410],
+    [754, 366],
+    [730, 338],
+    [695, 312],
+    [689, 272],
+  ])
+  await link([480, 295], hatchery, [
+    [520, 278],
+    [570, 259],
+    [621, 267],
+    [665, 251],
+  ])
+  await link(hatchery, hub, [
+    [708, 262],
+    [684, 287],
+    [657, 298],
+  ])
   assert.deepEqual(
     (await state(p)).planets[0].sites.map((b) => b.target),
     [null, 5, 5, 0, null, 6, 0, 6],
   )
   await p.keyboard.press('Escape')
-  console.log('Manual belt construction, invalid links and rerouting passed')
+  console.log('Freehand belts, interrupted strokes, progressive unlocks, invalid links and rerouting passed')
   if (process.env.GAME_SCREENSHOT) {
     await p.mouse.move(160, 420)
     await waitForStock(p, 'wisp', 2)
@@ -166,18 +223,40 @@ try {
   assert.equal((await state(phone)).planets[0].sites[5].kind, 'mill')
   await phone.locator('#order').tap()
   await phone.locator('[data-do="tool-belt"]').tap()
-  // Tap the label above each machine, outside the model's hit radius.
+  // Draw from the label above the machine, outside its model's hit radius.
   await phone.waitForTimeout(450)
-  await phone.touchscreen.tap(99, 426)
-  await phone.waitForTimeout(450)
-  await phone.touchscreen.tap(232, 468)
+  const touch = await phone.context().newCDPSession(phone)
+  const finger = (type, x, y) =>
+    touch.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }],
+    })
+  await finger('touchStart', 99, 426)
+  for (const [x, y] of [
+    [121, 441],
+    [148, 438],
+    [168, 423],
+    [194, 433],
+    [212, 457],
+    [232, 492],
+  ])
+    await finger('touchMove', x, y)
+  await finger('touchEnd')
+  // An immediate tap on Done after drawing must still reach the HUD.
+  assert.ok((await state(phone)).planets[0].sites[1].bends.length >= 6)
   assert.equal((await state(phone)).planets[0].sites[1].target, 5)
   await phone.locator('#mode [data-do="cancel"]').tap()
+  await phone.locator('#mode').waitFor({ state: 'hidden' })
   await phone.touchscreen.tap(99, 450)
   await phone.locator('[data-do="unlink"]').tap()
   assert.equal((await state(phone)).planets[0].sites[1].target, null)
   await phone.locator('[data-do="reroute"]').tap()
   await phone.touchscreen.tap(232, 492)
+  assert.equal((await state(phone)).planets[0].sites[1].target, null)
+  await phone.touchscreen.tap(150, 400)
+  await phone.touchscreen.tap(232, 492)
+  const bends = (await state(phone)).planets[0].sites[1].bends
+  assert.ok(bends.length > 0)
   assert.equal((await state(phone)).planets[0].sites[1].target, 5)
   await phone.locator('#mode [data-do="cancel"]').tap()
   console.log('Touch labels, belt removal and reconnection passed')
@@ -198,7 +277,7 @@ try {
   await phone.locator('[data-do="restore"]').tap()
   assert.equal((await state(phone)).planets[0].sites[5].kind, 'mill')
   assert.equal((await state(phone)).planets[0].sites[1].target, 5)
-  const touch = await phone.context().newCDPSession(phone)
+  assert.deepEqual((await state(phone)).planets[0].sites[1].bends, bends)
   const pinch = (type, spread) =>
     touch.send('Input.dispatchTouchEvent', {
       type,
@@ -209,7 +288,7 @@ try {
           ]
         : [],
     })
-  await phone.locator('[data-do="tool-wind"]').tap()
+  await phone.locator('[data-do="tool-mill"]').tap()
   await pinch('touchStart', 70)
   await pinch('touchMove', 45)
   await pinch('touchEnd', 0)

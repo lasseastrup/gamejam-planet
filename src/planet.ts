@@ -1,3 +1,4 @@
+import { beltPath } from './belts'
 import { OrbitCamera } from './orbit'
 import { bakeSurface } from './lightweight'
 import * as T from 'three'
@@ -11,37 +12,51 @@ import { tint, type Direction, type Kind } from './catalog'
 const V = T.Vector3,
   up = new V(0, 1, 0),
   forward = new V(0, 0, 1)
-// Preview, rails and moving parcels all follow the same terrain profile.
-function path(from: T.Vector3, to: T.Vector3, land: Landscape, longArc: boolean) {
-  const arc = Math.max(0.001, from.angleTo(to))
-  const axis = from.clone().cross(to)
-  if (axis.lengthSq() < 1e-12) axis.copy(Math.abs(from.y) < 0.9 ? up : forward).cross(from)
-  axis.normalize()
-  const radians = longArc ? arc - 2 * Math.PI : arc
-  const n = Math.max(2, Math.ceil(Math.abs(radians) * 40))
-  const points: T.Vector3[] = []
-  for (let i = 0; i <= n; i++) {
-    const dir = from.clone().applyAxisAngle(axis, (i * radians) / n)
-    const floor = land.ground(dir.toArray()).radius
-    points.push(dir.multiplyScalar(floor + 0.013))
+const strokeKeys = new WeakMap<Direction[], string>()
+function routeKey(from: number, to: number, long = false, bends?: Direction[]) {
+  const pair = from + ':' + to
+  if (long) return pair + ':long'
+  if (!bends?.length) return pair
+  // Equal traces may be separate arrays after restoring a save.
+  let id = strokeKeys.get(bends)
+  if (!id) {
+    id = JSON.stringify(bends)
+    strokeKeys.set(bends, id)
   }
-  return { axis, points }
+  return pair + ':' + id
 }
 
-function track(a: Building, b: Building, land: Landscape, longArc: boolean) {
-  const { axis, points } = path(new V(...a.at), new V(...b.at), land, longArc)
+function path(from: Direction, to: Direction, land: Landscape, bends?: Direction[], long = false) {
+  return beltPath(from, to, bends, long).map((dir) => {
+    const floor = land.ground(dir.toArray()).radius
+    return dir.multiplyScalar(floor + 0.013)
+  })
+}
+
+function track(a: Building, b: Building, land: Landscape, bends?: Direction[], longArc = false) {
+  const points = path(a.at, b.at, land, bends, longArc)
+  // Recompute the lateral direction along the stroke, sharing each rail joint
+  // across neighboring segments so tight bends don't leave gaps.
+  const sides = points.map((point, i) => {
+    const prev = points[i - 1] ?? point,
+      next = points[i + 1] ?? point
+    return point.clone().cross(next.clone().sub(prev)).normalize()
+  })
   const parts = new Parts()
   const rail = longArc ? 0x4effcb : 0xffc333
   for (let i = 1; i < points.length; i++) {
     const prev = points[i - 1],
-      pos = points[i]
+      pos = points[i],
+      axis = sides[i]
     parts.rod(0x243450, prev, pos, 0.0068, 6)
     for (const edge of [-0.006, 0.006]) {
-      const offset = axis.clone().multiplyScalar(edge)
       parts.rod(
         rail,
-        prev.clone().multiplyScalar(1.005).add(offset),
-        pos.clone().multiplyScalar(1.005).add(offset),
+        prev
+          .clone()
+          .multiplyScalar(1.005)
+          .addScaledVector(sides[i - 1], edge),
+        pos.clone().multiplyScalar(1.005).addScaledVector(axis, edge),
         0.0024,
         5,
       )
@@ -56,7 +71,7 @@ function track(a: Building, b: Building, land: Landscape, longArc: boolean) {
     )
     if (i % 3 === 0) parts.rod(0x425475, pos, pos.clone().multiplyScalar(0.98), 0.004, 5)
   }
-  return { mesh: parts.mesh(), curve: new T.CatmullRomCurve3(points), axis }
+  return { mesh: parts.mesh(), curve: new T.CatmullRomCurve3(points) }
 }
 
 const freight = new Map<string, T.Mesh>()
@@ -273,13 +288,13 @@ export class Globe {
   refreshBelts(force = false) {
     let changed = force
     const { sites, cargo } = this.colony
-    const needed = new Set<string>()
-    function pair(a: number, b: number, longArc = false) {
-      needed.add(a + ':' + b + ':' + Number(longArc))
+    const needed = new Map<string, { from: number; to: number; long?: boolean; bends?: Direction[] }>()
+    function pair(from: number, to: number, long?: boolean, bends?: Direction[]) {
+      needed.set(routeKey(from, to, long, bends), { from, to, long, bends })
     }
-    for (const b of sites) if (b.target !== null) pair(b.id, b.target, b.longArc)
+    for (const b of sites) if (b.target !== null) pair(b.id, b.target, b.longArc, b.bends)
     const active = needed.size
-    for (const p of cargo) pair(p.from, p.to, p.longArc)
+    for (const p of cargo) pair(p.from, p.to, p.longArc, p.bends)
     this.draining = needed.size > active
     for (const [key, t] of this.routes)
       if (!needed.has(key)) {
@@ -288,10 +303,9 @@ export class Globe {
         this.routes.delete(key)
         changed = true
       }
-    for (const key of needed)
+    for (const [key, { from, to, bends, long }] of needed)
       if (!this.routes.has(key)) {
-        const [a, b, long] = key.split(':').map(Number)
-        const link = track(find(this.colony, a)!, find(this.colony, b)!, this.land, !!long)
+        const link = track(find(this.colony, from)!, find(this.colony, to)!, this.land, bends, long)
         this.factories.add(link.mesh)
         this.routes.set(key, link)
         changed = true
@@ -299,10 +313,9 @@ export class Globe {
     if (!changed) return
     this.stale = this.shadowDirty = true
     const lots = sites.map((b) => ({ center: new V(...b.at), limit: Math.cos(sizeOf(b.kind) + 0.021) }))
-    const lanes = Array.from(this.routes.values(), ({ axis, curve }) => ({
-      axis,
-      samples: curve.points.map((p) => p.clone().normalize()),
-    }))
+    const samples = Array.from(this.routes.values()).flatMap(({ curve }) =>
+      curve.points.map((p) => p.clone().normalize()),
+    )
     // Clear just the narrow strip underneath a belt. Leave the village
     // intact, and restore the local vegetation when the route changes.
     for (const set of this.land.props.sets) {
@@ -313,11 +326,7 @@ export class Globe {
           .normalize()
         const hide =
           lots.some((lot) => p.dot(lot.center) > lot.limit) ||
-          (set.kind !== 'house' &&
-            set.kind !== 'tower' &&
-            lanes.some(
-              (lane) => Math.abs(p.dot(lane.axis)) < 0.021 && lane.samples.some((q) => p.dot(q) > 0.9997),
-            ))
+          (set.kind !== 'house' && set.kind !== 'tower' && samples.some((q) => p.dot(q) > 0.9997))
         this.globe.setPropScale(set.kind, i, hide ? 0 : 1)
       }
     }
@@ -335,9 +344,8 @@ export class Globe {
     const dir = new V(...at)
     return this.project(dir.multiplyScalar(this.land.ground(at).radius + extra))
   }
-  beltPreview(source: Building, dest: Direction) {
-    const { points } = path(new V(...source.at), new V(...dest), this.land, !!source.longArc)
-    return points.map((p) => this.project(p))
+  beltPreview(source: Building, dest: Direction, bends: Direction[]) {
+    return path(source.at, dest, this.land, bends).map((p) => this.project(p))
   }
   private project(point: T.Vector3) {
     if (point.dot(this.camera.position) < 0.07 * this.camera.position.length()) return null
@@ -345,7 +353,7 @@ export class Globe {
     const side = this.side
     return { x: this.center.x + (ndc.x * side) / 2, y: this.center.y - (ndc.y * side) / 2 }
   }
-  pick(x: number, y: number) {
+  surfaceAt(x: number, y: number) {
     const side = this.side
     const ray = new T.Raycaster()
     ray.setFromCamera(
@@ -353,6 +361,9 @@ export class Globe {
       this.camera,
     )
     const point = ray.ray.intersectSphere(new T.Sphere(new V(), 1.012), new V())
+    return point?.normalize().toArray()
+  }
+  pick(x: number, y: number) {
     const mouse = new T.Vector2(x, y)
     let building: Building | undefined
     let best = Infinity
@@ -365,7 +376,7 @@ export class Globe {
         best = d
       }
     }
-    return { at: point?.normalize().toArray(), building }
+    return { at: this.surfaceAt(x, y), building }
   }
   highlight(at?: Direction, kind?: Kind, error = false) {
     this.ring.visible = !!at
@@ -406,13 +417,13 @@ export class Globe {
     if (this.draining) this.refreshBelts()
     this.parcels.clear()
     for (const p of this.colony.cargo) {
-      const curve = this.routes.get(p.from + ':' + p.to + ':' + Number(!!p.longArc))!.curve
+      const curve = this.routes.get(routeKey(p.from, p.to, p.longArc, p.bends))!.curve
       const m = freight.get(p.item)!.clone()
       const along = Math.min(1, p.t + partial / p.duration)
-      m.position.copy(curve.getPoint(along)).multiplyScalar(1.013)
+      m.position.copy(curve.getPointAt(along)).multiplyScalar(1.013)
       if (p.longArc) {
         const second = m.clone()
-        second.position.copy(curve.getPoint(Math.max(0, along - 0.0035))).multiplyScalar(1.013)
+        second.position.copy(curve.getPointAt(Math.max(0, along - 0.0035))).multiplyScalar(1.013)
         this.parcels.add(second)
       }
       this.parcels.add(m)
