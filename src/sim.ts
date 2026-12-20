@@ -19,7 +19,7 @@ export interface Building {
   level: number
   inputs: Stock
   progress: number
-  target: number // 0 is the Starport, which always takes overflow
+  target: number | null // null is unconnected. The Starport has id 0.
   paid: number
   importStock?: boolean
   longArc?: boolean
@@ -93,41 +93,32 @@ export function build(c: Colony, kind: Kind, at: Direction, bonus = false, free 
     level: 1,
     inputs: stock(),
     progress: 0,
-    target: 0,
+    target: null,
     paid: free ? 0 : spec.gold,
   }
   c.sites.push(site)
-  // Connect the closest unassigned source of each ingredient. Never disturb
-  // an existing factory connection when extending a chain.
-  for (const ingredient of Object.keys(spec.needs)) {
-    const source = c.sites
-      .filter((b) => !b.target && machines[b.kind].output === ingredient)
-      .sort((a, b) => dot(b.at, at) - dot(a.at, at))[0]
-    if (source) source.target = site.id
-  }
-  if (spec.output) {
-    const dest = c.sites
-      .filter(
-        (b) =>
-          canRoute(site, b) &&
-          b.id &&
-          !c.sites.some((s) => s.target === b.id && machines[s.kind].output === spec.output),
-      )
-      .sort((a, b) => dot(b.at, at) - dot(a.at, at))[0]
-    if (dest) site.target = dest.id
-  }
   return site
+}
+
+// Only the Belt tool changes an output. Cargo already on a belt owns its
+// route until delivery, even when the player removes or replaces the belt.
+export function route(c: Colony, source: Building, dest: Building | null) {
+  if (!c.sites.includes(source) || !machines[source.kind].output) return false
+  if (dest && (!c.sites.includes(dest) || !canRoute(source, dest))) return false
+  source.target = dest?.id ?? null
+  if (!dest) source.longArc = false
+  return true
 }
 
 export function recycle(g: Game, b: Building) {
   const c = current(g)
   if (b.id === 0 || !c.sites.includes(b)) return
   c.sites = c.sites.filter((s) => s !== b)
-  for (const s of c.sites) if (s.target === b.id) s.target = 0
+  for (const s of c.sites) if (s.target === b.id) route(c, s, null)
   // Dismantling a line sends its remaining freight to storage.
   c.cargo = c.cargo.filter((p) => {
     if (p.from !== b.id && p.to !== b.id) return true
-    deposit(g, p.item, p.longArc ? 2 : 1)
+    g.bag[p.item] += p.longArc ? 2 : 1
     return false
   })
   for (const [k, v] of entries(b.inputs)) if (v) g.bag[k] += v
@@ -195,9 +186,22 @@ function tickColony(g: Game, c: Colony, dt: number) {
   }
   for (const s of c.sites) {
     const spec = machines[s.kind]
-    if (!spec.output) continue
+    if (!spec.output || s.target === null) continue
     s.progress = Math.min(1, s.progress + (dt * rate(g, c, s) * efficiency) / spec.period)
-    if (s.importStock && s.progress >= 1) {
+    if (s.progress < 1) continue
+    const dest = find(c, s.target)!
+    const item = spec.output
+    if (dest.id !== 0) {
+      // Reserve space for parcels on the way. A full input stops the line
+      // before it consumes ingredients or draws from the shared vault.
+      const capacity = machines[dest.kind].needs[item]! * 2
+      const reserved = c.cargo.reduce(
+        (sum, p) => sum + (p.to === dest.id && p.item === item ? (p.longArc ? 2 : 1) : 0),
+        0,
+      )
+      if (dest.inputs[item] + reserved >= capacity) continue
+    }
+    if (s.importStock) {
       for (const [item, need] of entries(spec.needs)) {
         const amount = Math.max(0, need - s.inputs[item])
         if (amount && g.bag[item] >= amount) {
@@ -206,15 +210,8 @@ function tickColony(g: Game, c: Colony, dt: number) {
         }
       }
     }
-    if (s.progress < 1 || !spend(s.inputs, spec.needs)) continue
+    if (!spend(s.inputs, spec.needs)) continue
     s.progress = 0
-    const to = find(c, s.target)!
-    const item = spec.output
-    const need = machines[to.kind].needs[item] || 0
-    const buffer =
-      to.inputs[item] +
-      c.cargo.reduce((sum, p) => sum + (p.to === to.id && p.item === item ? (p.longArc ? 2 : 1) : 0), 0)
-    const dest = buffer < need * 2 ? to : c.sites[0]
     const angle = Math.acos(Math.max(-1, Math.min(1, dot(s.at, dest.at))))
     const length = s.longArc ? Math.PI * 2 - angle : angle
     c.cargo.push({ from: s.id, to: dest.id, item, t: 0, duration: 1.6 + length * 2.7, longArc: !!s.longArc })

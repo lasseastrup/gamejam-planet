@@ -11,46 +11,59 @@ import { tint, type Direction, type Kind } from './catalog'
 const V = T.Vector3,
   up = new V(0, 1, 0),
   forward = new V(0, 0, 1)
-function track(a: Building, b: Building, land: Landscape, longArc: boolean) {
-  const from = new V(...a.at),
-    to = new V(...b.at)
-  const arc = Math.max(0.01, from.angleTo(to))
-  const axis = from.clone().cross(to).normalize()
-  if (axis.length() < 0.5) axis.set(1, 0, 0).cross(from).normalize()
-  const parts = new Parts(),
-    pts: T.Vector3[] = []
+// Preview, rails and moving parcels all follow the same terrain profile.
+function path(from: T.Vector3, to: T.Vector3, land: Landscape, longArc: boolean) {
+  const arc = Math.max(0.001, from.angleTo(to))
+  const axis = from.clone().cross(to)
+  if (axis.lengthSq() < 1e-12) axis.copy(Math.abs(from.y) < 0.9 ? up : forward).cross(from)
+  axis.normalize()
   const radians = longArc ? arc - 2 * Math.PI : arc
-  const n = Math.ceil(Math.abs(radians) * 23)
+  const n = Math.max(2, Math.ceil(Math.abs(radians) * 40))
+  const points: T.Vector3[] = []
   for (let i = 0; i <= n; i++) {
     const dir = from.clone().applyAxisAngle(axis, (i * radians) / n)
     const floor = land.ground(dir.toArray()).radius
-    const pos = dir.clone().multiplyScalar(floor + 0.044)
-    pts.push(pos)
-    if (i > 0) {
-      const prev = pts[i - 1]
-      parts.rod(0x263855, prev, pos, 0.031, 8)
-      for (const side of [-0.028, 0.028]) {
-        const offset = axis.clone().multiplyScalar(side).addScaledVector(dir, 0.019)
-        parts.rod(longArc ? 0x4effcb : 0xffb320, prev.clone().add(offset), pos.clone().add(offset), 0.0075)
-      }
-      const top = dir.clone().multiplyScalar(0.03)
-      parts.rod(
-        0x748591,
-        pos.clone().add(top).addScaledVector(axis, -0.022),
-        pos.clone().add(top).addScaledVector(axis, 0.022),
-        0.005,
-      )
-      if (i % 3 === 0) parts.rod(0x445470, pos, pos.clone().multiplyScalar(0.92), 0.017)
-    }
+    points.push(dir.multiplyScalar(floor + 0.013))
   }
-  return { mesh: parts.mesh(), curve: new T.CatmullRomCurve3(pts) }
+  return { axis, points }
+}
+
+function track(a: Building, b: Building, land: Landscape, longArc: boolean) {
+  const { axis, points } = path(new V(...a.at), new V(...b.at), land, longArc)
+  const parts = new Parts()
+  const rail = longArc ? 0x4effcb : 0xffc333
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1],
+      pos = points[i]
+    parts.rod(0x243450, prev, pos, 0.0068, 6)
+    for (const edge of [-0.006, 0.006]) {
+      const offset = axis.clone().multiplyScalar(edge)
+      parts.rod(
+        rail,
+        prev.clone().multiplyScalar(1.005).add(offset),
+        pos.clone().multiplyScalar(1.005).add(offset),
+        0.0024,
+        5,
+      )
+    }
+    const top = pos.clone().multiplyScalar(1.006)
+    parts.rod(
+      0x90a7b3,
+      top.clone().addScaledVector(axis, -0.005),
+      top.addScaledVector(axis, 0.005),
+      0.0017,
+      4,
+    )
+    if (i % 3 === 0) parts.rod(0x425475, pos, pos.clone().multiplyScalar(0.98), 0.004, 5)
+  }
+  return { mesh: parts.mesh(), curve: new T.CatmullRomCurve3(points), axis }
 }
 
 const freight = new Map<string, T.Mesh>()
 for (const [k, v] of Object.entries(tint)) {
   const m = new T.Mesh(
-    new T.IcosahedronGeometry(0.026, 1),
-    new T.MeshStandardMaterial({ color: v, emissive: v, emissiveIntensity: 0.42, flatShading: true }),
+    new T.IcosahedronGeometry(0.0077, 1),
+    new T.MeshStandardMaterial({ color: v, emissive: v, emissiveIntensity: 0.64, flatShading: true }),
   )
   freight.set(k, m)
 }
@@ -221,16 +234,7 @@ export class Globe {
     this.rotors = []
     this.highlight()
     const sites = this.colony.sites
-    for (const set of this.land.props.sets) {
-      for (let i = 0; i < set.count; i++) {
-        const p = new V()
-          .fromArray(set.positions, i * 3)
-          .applyQuaternion(this.land.rotation)
-          .normalize()
-        const hide = sites.some((b) => p.dot(new V(...b.at)) > Math.cos(sizeOf(b.kind) + 0.019))
-        this.globe.setPropScale(set.kind, i, hide ? 0 : 1)
-      }
-    }
+    this.refreshBelts(true)
     for (const site of sites) {
       const group = miniature(site.kind)
       const at = site.at
@@ -261,24 +265,28 @@ export class Globe {
       if (blade) this.rotors.push(blade)
       this.factories.add(group)
     }
-    this.updateTracks()
     this.stale = true
     this.shadowDirty = true
   }
   // Keep old routes until the last in-flight parcel reaches its destination.
-  private updateTracks() {
+  private draining = false
+  refreshBelts(force = false) {
+    let changed = force
     const { sites, cargo } = this.colony
     const needed = new Set<string>()
     function pair(a: number, b: number, longArc = false) {
       needed.add(a + ':' + b + ':' + Number(longArc))
     }
-    for (const b of sites) if (!['wind', 'hub'].includes(b.kind)) pair(b.id, b.target, b.longArc)
+    for (const b of sites) if (b.target !== null) pair(b.id, b.target, b.longArc)
+    const active = needed.size
     for (const p of cargo) pair(p.from, p.to, p.longArc)
+    this.draining = needed.size > active
     for (const [key, t] of this.routes)
       if (!needed.has(key)) {
         this.factories.remove(t.mesh)
         t.mesh.geometry.dispose()
         this.routes.delete(key)
+        changed = true
       }
     for (const key of needed)
       if (!this.routes.has(key)) {
@@ -286,8 +294,33 @@ export class Globe {
         const link = track(find(this.colony, a)!, find(this.colony, b)!, this.land, !!long)
         this.factories.add(link.mesh)
         this.routes.set(key, link)
-        this.shadowDirty = true
+        changed = true
       }
+    if (!changed) return
+    this.stale = this.shadowDirty = true
+    const lots = sites.map((b) => ({ center: new V(...b.at), limit: Math.cos(sizeOf(b.kind) + 0.021) }))
+    const lanes = Array.from(this.routes.values(), ({ axis, curve }) => ({
+      axis,
+      samples: curve.points.map((p) => p.clone().normalize()),
+    }))
+    // Clear just the narrow strip underneath a belt. Leave the village
+    // intact, and restore the local vegetation when the route changes.
+    for (const set of this.land.props.sets) {
+      for (let i = 0; i < set.count; i++) {
+        const p = new V()
+          .fromArray(set.positions, i * 3)
+          .applyQuaternion(this.land.rotation)
+          .normalize()
+        const hide =
+          lots.some((lot) => p.dot(lot.center) > lot.limit) ||
+          (set.kind !== 'house' &&
+            set.kind !== 'tower' &&
+            lanes.some(
+              (lane) => Math.abs(p.dot(lane.axis)) < 0.021 && lane.samples.some((q) => p.dot(q) > 0.9997),
+            ))
+        this.globe.setPropScale(set.kind, i, hide ? 0 : 1)
+      }
+    }
   }
 
   advanceCamera(dt: number) {
@@ -300,8 +333,15 @@ export class Globe {
   }
   screen(at: Direction, extra: number) {
     const dir = new V(...at)
-    if (dir.dot(this.camera.position) < 0.07 * this.camera.position.length()) return null
-    const ndc = dir.multiplyScalar(this.land.ground(at).radius + extra).project(this.camera)
+    return this.project(dir.multiplyScalar(this.land.ground(at).radius + extra))
+  }
+  beltPreview(source: Building, dest: Direction) {
+    const { points } = path(new V(...source.at), new V(...dest), this.land, !!source.longArc)
+    return points.map((p) => this.project(p))
+  }
+  private project(point: T.Vector3) {
+    if (point.dot(this.camera.position) < 0.07 * this.camera.position.length()) return null
+    const ndc = point.project(this.camera)
     const side = this.side
     return { x: this.center.x + (ndc.x * side) / 2, y: this.center.y - (ndc.y * side) / 2 }
   }
@@ -320,7 +360,7 @@ export class Globe {
       const projected = this.screen(site.at, sizeOf(site.kind))
       if (!projected) continue
       const d = new T.Vector2(projected.x, projected.y).distanceTo(mouse)
-      if (d < best && d < Math.max(18, sizeOf(site.kind) * this.radius * 1.52)) {
+      if (d < best && d < Math.max(21, sizeOf(site.kind) * this.radius * 1.6)) {
         building = site
         best = d
       }
@@ -336,9 +376,9 @@ export class Globe {
     }
     if (!at) return
     const r = this.land.ground(at).radius
-    face(this.ring, at, r + 0.039)
+    face(this.ring, at, r + 0.014)
     this.ring.material.color.setHex(error ? 0xff594e : kind ? 0x5effbb : 0xffdb60)
-    this.ring.scale.setScalar(0.137)
+    this.ring.scale.setScalar(Math.max(0.048, 10 / this.radius))
     if (kind && !error) {
       if (!this.ghost) {
         this.ghost = miniature(kind)
@@ -363,16 +403,16 @@ export class Globe {
     )
       return
     this.lastDraw = t
-    this.updateTracks()
+    if (this.draining) this.refreshBelts()
     this.parcels.clear()
     for (const p of this.colony.cargo) {
       const curve = this.routes.get(p.from + ':' + p.to + ':' + Number(!!p.longArc))!.curve
       const m = freight.get(p.item)!.clone()
       const along = Math.min(1, p.t + partial / p.duration)
-      m.position.copy(curve.getPoint(along)).multiplyScalar(1.052)
+      m.position.copy(curve.getPoint(along)).multiplyScalar(1.013)
       if (p.longArc) {
         const second = m.clone()
-        second.position.copy(curve.getPoint(Math.max(0, along - 0.012))).multiplyScalar(1.052)
+        second.position.copy(curve.getPoint(Math.max(0, along - 0.0035))).multiplyScalar(1.013)
         this.parcels.add(second)
       }
       this.parcels.add(m)

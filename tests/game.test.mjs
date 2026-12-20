@@ -10,6 +10,7 @@ import {
   recycle,
   studyCost,
   canRoute,
+  route,
   spend,
   objective,
   collect,
@@ -19,7 +20,7 @@ import {
 import { siege, pulse, fight } from '../src/battle.ts'
 import { decode } from '../src/storage.ts'
 
-function start() {
+function start(linked = true) {
   const g = fresh()
   const c = colony(0)
   g.planets.push(c)
@@ -28,11 +29,65 @@ function start() {
   const pump = build(c, 'pump', [-0.6, 0, 0.8])
   const wind = build(c, 'wind', [0, 0.6, 0.8])
   const mill = build(c, 'mill', [0, -0.6, 0.8])
+  if (linked) {
+    route(c, bee, mill)
+    route(c, pump, mill)
+    route(c, mill, c.sites[0])
+  }
   return { g, c, bee, pump, wind, mill }
 }
 function advance(g, seconds) {
   for (let i = 0; i < seconds * 10; i++) tick(g, 0.1)
 }
+
+test('fresh factories and processors stay disconnected even after time away', () => {
+  const { g, c, bee, pump, mill, wind } = start(false)
+  assert.ok(c.sites.every((b) => b.target === null))
+  mill.importStock = true
+  g.bag.nectar = 6
+  g.bag.dew = 3
+  const stock = { ...g.bag }
+  catchUp(g, g.stamp + 3600000)
+  assert.deepEqual(g.bag, stock)
+  assert.deepEqual(c.cargo, [])
+  assert.equal(route(c, bee, pump), false)
+  assert.equal(route(c, wind, mill), false)
+  assert.equal(route(c, bee, build(colony(1), 'mill', [1, 0, 0])), false)
+  assert.equal(route(c, bee, c.sites[0]), true)
+  build(c, 'mill', [1, 0, 0])
+  assert.equal(bee.target, 0)
+  assert.equal(pump.target, null)
+  advance(g, 10)
+  assert.ok(g.bag.nectar > stock.nectar)
+  assert.equal(g.bag.silk, 0)
+})
+
+test('old saves keep Starport links while disconnected lines survive a round trip', () => {
+  const { g, c, bee, pump, mill, wind } = start()
+  wind.target = c.sites[0].target = 0
+  const copy = decode(JSON.stringify(g)).planets[0]
+  assert.equal(copy.sites[bee.id].target, mill.id)
+  assert.equal(copy.sites[mill.id].target, 0)
+  assert.equal(copy.sites[wind.id].target, null)
+  route(c, pump, null)
+  assert.equal(decode(JSON.stringify(g)).planets[0].sites[pump.id].target, null)
+  pump.target = 490
+  assert.throws(() => decode(JSON.stringify(g)))
+})
+
+test('removing a belt stops future shipments, releases power and lets existing cargo arrive', () => {
+  const { g, c, bee, mill } = start()
+  bee.longArc = true
+  advance(g, 4)
+  assert.equal(c.cargo.filter((p) => p.from === bee.id).length, 1)
+  route(c, bee, null)
+  assert.equal(grid(c).load, 4)
+  advance(g, 40)
+  assert.equal(mill.inputs.nectar, 0)
+  assert.equal(g.delivered.silk, 1)
+  assert.equal(g.delivered.nectar, 0)
+  assert.ok(c.cargo.every((p) => p.from !== bee.id))
+})
 
 test('first mill gathers both inputs, supplies silk and unlocks the hatchery', () => {
   const { g, c, bee, pump, mill } = start()
@@ -48,33 +103,38 @@ test('first mill gathers both inputs, supplies silk and unlocks the hatchery', (
   assert.ok(objective(g) >= 3)
   assert.equal(collect(g), true)
   const h = build(c, 'hatchery', [1, 0, 0])
-  assert.equal(mill.target, h.id)
+  assert.equal(mill.target, 0)
+  route(c, mill, h)
+  route(c, h, c.sites[0])
   const pump2 = build(c, 'pump', [0, 0, -1])
-  assert.equal(pump2.target, h.id)
+  assert.equal(pump2.target, null)
+  route(c, pump2, h)
   assert.equal(collect(g), true)
   advance(g, 50)
   assert.ok(g.bag.wisp >= 4)
   assert.equal(collect(g), true)
   assert.equal(g.order, 4)
 })
-test('links reject unsupported cargo and overflow reaches the Starport', () => {
+test('full inputs stop suppliers without creating automatic overflow belts', () => {
   const { g, c, bee, pump, mill } = start()
   assert.equal(canRoute(bee, pump), false)
   assert.equal(canRoute(bee, mill), true)
   assert.equal(canRoute(bee, c.sites[0]), true)
-  pump.target = 0
+  route(c, pump, c.sites[0])
   advance(g, 40)
   assert.equal(mill.inputs.nectar, 4)
-  assert.ok(g.bag.nectar > 0)
+  assert.equal(g.bag.nectar, 0)
+  assert.ok(g.bag.dew > 0)
   assert.equal(g.bag.silk, 0)
 })
-test('recycling refunds cost, clears connected cargo and routes surviving suppliers home', () => {
+test('recycling refunds cost, clears connected cargo and disconnects surviving suppliers', () => {
   const { g, c, bee, mill } = start()
   advance(g, 4)
   const money = g.bag.coin
   recycle(g, mill)
-  assert.equal(bee.target, 0)
-  assert.ok(g.bag.coin >= money + mill.paid)
+  assert.equal(bee.target, null)
+  assert.equal(g.bag.coin, money + mill.paid)
+  assert.equal(g.delivered.nectar, 0)
   assert.equal(c.cargo.length, 0)
   const balance = g.bag.coin
   recycle(g, mill)
@@ -96,14 +156,19 @@ test('remote imports turn another colony’s deliveries into wisps and worldseed
   g.planets.push(colony(1), colony(2))
   for (const c of g.planets.slice(1)) build(c, 'hub', [0, 0, 1])
   const c = g.planets[1]
-  build(c, 'pump', [1, 0, 0])
-  build(c, 'hatchery', [-1, 0, 0]).importStock = true
+  const pump = build(c, 'pump', [1, 0, 0])
+  const hatchery = build(c, 'hatchery', [-1, 0, 0])
+  hatchery.importStock = true
+  route(c, pump, hatchery)
+  route(c, hatchery, c.sites[0])
   const destination = g.planets[2]
   build(destination, 'wind', [0, 1, 0])
   const supply = build(destination, 'apiary', [-1, 0, 0])
   assert.equal(rate(g, destination, supply), 2)
   const spire = build(destination, 'spire', [1, 0, 0])
   spire.importStock = true
+  route(destination, supply, spire)
+  route(destination, spire, destination.sites[0])
   advance(g, 180)
   assert.ok(g.bag.seed > 0)
 })
@@ -167,7 +232,9 @@ test('a long belt spends extra power, takes the far arc, and doubles delivery', 
 
 test('an idle importer exhausting its supply does not halt other factories offline', () => {
   const { g, c } = start()
-  build(c, 'hatchery', [0, 0, -1]).importStock = true
+  const hatchery = build(c, 'hatchery', [0, 0, -1])
+  hatchery.importStock = true
+  route(c, hatchery, c.sites[0])
   c.sites.find((s) => s.kind === 'mill').target = 0
   c.sites.find((s) => s.kind === 'pump').target = 0
   g.bag.silk = 25
@@ -183,8 +250,15 @@ test('all twelve campaign orders, research and procedurally seeded expansion', (
   claim()
   advance(g, 40)
   claim()
-  build(c, 'hatchery', [1, 0, 0])
-  build(c, 'pump', [-1, 0, 0])
+  const hatchery = build(c, 'hatchery', [1, 0, 0])
+  const pump = build(c, 'pump', [-1, 0, 0])
+  route(
+    c,
+    c.sites.find((s) => s.kind === 'mill'),
+    hatchery,
+  )
+  route(c, pump, hatchery)
+  route(c, hatchery, c.sites[0])
   claim()
   advance(g, 60)
   claim()
@@ -197,8 +271,8 @@ test('all twelve campaign orders, research and procedurally seeded expansion', (
     return target
   }
   const water = settle(1, 4)
-  build(water, 'pump', [-1, 0, 0])
-  build(water, 'apiary', [1, 0, 0])
+  route(water, build(water, 'pump', [-1, 0, 0]), water.sites[0])
+  route(water, build(water, 'apiary', [1, 0, 0]), water.sites[0])
   build(water, 'wind', [0, 1, 0])
   claim()
   advance(g, 160)
@@ -210,7 +284,9 @@ test('all twelve campaign orders, research and procedurally seeded expansion', (
   const amber = settle(2, 10)
   assert.ok(unlocked(g, 'spire'))
   build(amber, 'wind', [1, 0, 0])
-  build(amber, 'spire', [-1, 0, 0]).importStock = true
+  const spire = build(amber, 'spire', [-1, 0, 0])
+  spire.importStock = true
+  route(amber, spire, amber.sites[0])
   claim()
   advance(g, 1500)
   settle(3, 18)

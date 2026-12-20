@@ -517,8 +517,16 @@ footer {
   gap: 8px;
   position: absolute;
   bottom: calc(100% + 15px);
-  white-space: nowrap;
+  max-width: 95vw;
+  text-align: center;
   pointer-events: auto;
+}
+.belt-done {
+  padding: 5px 12px;
+  border-radius: 12px;
+  color: #10233d;
+  background: var(--mint);
+  font-size: 14px;
 }
 #message {
   position: fixed;

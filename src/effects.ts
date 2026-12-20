@@ -1,5 +1,7 @@
 import { halo, glint } from './sky'
-import { missing } from './sim'
+import { canRoute, missing, type Building } from './sim'
+import { machines } from './catalog'
+import { sizeOf } from './terrain'
 import type { Siege } from './battle'
 import type { Globe } from './planet'
 
@@ -119,29 +121,130 @@ function drawCombat(s: Siege, view: Globe, aim?: number) {
   ctx.restore()
 }
 
-export function paintFX(t: number, dt: number, v: Globe, b?: Siege, aim?: number) {
-  ctx.clearRect(0, 0, innerWidth, innerHeight)
-  if (b) drawCombat(b, v, aim)
-  else if (!document.getElementById('hud')!.hidden) {
-    for (const site of v.colony.sites) {
-      if (site.importStock || !missing(v.colony, site).length) continue
-      const p = v.screen(site.at, 0.18)
-      if (!p) continue
-      ctx.save()
-      ctx.translate(p.x, p.y - Math.max(20, v.radius * 0.16) + 2 * Math.sin(t * 4))
-      ctx.fillStyle = '#ffcb55'
-      ctx.strokeStyle = '#372746'
-      ctx.lineWidth = 2
+type Point = { x: number; y: number }
+type Routing = { supplier?: Building; cursor?: Point }
+const tags: (Point & { width: number; site: Building })[] = []
+
+// The labels double as touch targets. Drags still reach the orbit controls.
+export function beltPort(x: number, y: number) {
+  return tags.find((tag) => Math.abs(x - tag.x) <= tag.width / 2 && Math.abs(y - tag.y) <= 10)?.site
+}
+
+function drawPorts(view: Globe, { supplier, cursor }: Routing, time: number) {
+  const pointer = cursor && view.pick(cursor.x, cursor.y)
+  const hover = cursor && (beltPort(cursor.x, cursor.y) ?? pointer?.building)
+  tags.length = 0
+  ctx.save()
+  if (supplier && pointer && hover !== supplier) {
+    const dest = hover?.at ?? pointer.at
+    if (dest) {
       ctx.beginPath()
-      ctx.arc(0, 0, 10, 0, tau)
-      ctx.fill()
+      let visible = false
+      for (const p of view.beltPreview(supplier, dest)) {
+        if (p) {
+          if (visible) ctx.lineTo(p.x, p.y)
+          else ctx.moveTo(p.x, p.y)
+        }
+        visible = !!p
+      }
+      ctx.save()
+      ctx.lineWidth = 4
+      ctx.strokeStyle = '#091936ae'
       ctx.stroke()
-      ctx.fillStyle = '#2d1834'
-      ctx.font = '1000 17px "Nunito Variable"'
-      ctx.textAlign = 'center'
-      ctx.fillText('!', 0, 6)
+      ctx.setLineDash([6, 5])
+      ctx.lineDashOffset = -time * 28
+      ctx.lineWidth = 2.5
+      ctx.strokeStyle = !hover ? '#fff1aa' : canRoute(supplier, hover) ? '#74ffcd' : '#ff7772'
+      ctx.stroke()
       ctx.restore()
     }
+  }
+  ctx.font = '800 12px "Nunito Variable", sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const ports = view.colony.sites.flatMap((site) => {
+    const active = site === supplier
+    if (!active && !(supplier ? canRoute(supplier, site) : machines[site.kind].output)) return []
+    const p = view.screen(site.at, sizeOf(site.kind))
+    if (!p) return []
+    return [{ site, active, ...p, radius: Math.max(10, view.radius * sizeOf(site.kind) * 1.5) }]
+  })
+  // Prioritize the selected port and the one under the cursor in dense layouts.
+  const rank = (site: Building) => (site === hover ? 2 : site === supplier ? 1 : 0)
+  ports.sort((a, b) => rank(b.site) - rank(a.site))
+  for (const { site, x, y, radius, active } of ports) {
+    const color = active ? '#ffca52' : supplier ? '#70ffcb' : site.target === null ? '#ffe18a' : '#a9dbff'
+    ctx.beginPath()
+    ctx.arc(x, y, radius, 0, tau)
+    ctx.lineWidth = 3.5
+    ctx.strokeStyle = '#0a1a39da'
+    ctx.stroke()
+    ctx.lineWidth = site === hover ? 2.8 : 1.6
+    ctx.strokeStyle = color
+    ctx.stroke()
+
+    const text = machines[site.kind].name
+    const width = Math.ceil(ctx.measureText(text).width) + 15
+    for (const side of [-1, 1]) {
+      const cy = y + side * (radius + 14)
+      if (tags.some((t) => Math.abs(t.x - x) < (width + t.width) / 2 + 4 && Math.abs(cy - t.y) < 23)) continue
+      if (
+        ports.some(
+          (p) =>
+            p.site !== site && Math.abs(p.x - x) < width / 2 + p.radius && Math.abs(p.y - cy) < 11 + p.radius,
+        )
+      )
+        continue
+      tags.push({ site, x, y: cy, width })
+      ctx.beginPath()
+      ctx.roundRect(x - width / 2, cy - 10, width, 20, 8)
+      ctx.fillStyle = site === hover ? color : '#0a1937ef'
+      ctx.fill()
+      ctx.lineWidth = 1
+      ctx.strokeStyle = color
+      ctx.stroke()
+      ctx.fillStyle = site === hover ? '#142442' : '#fffbed'
+      ctx.fillText(text, x, cy + 0.5)
+      break
+    }
+  }
+  ctx.restore()
+}
+
+function drawWarnings(view: Globe) {
+  for (const site of view.colony.sites) {
+    if (!machines[site.kind].output) continue
+    const idle = site.target === null
+    if (!idle && (site.importStock || !missing(view.colony, site).length)) continue
+    const p = view.screen(site.at, sizeOf(site.kind))
+    if (!p) continue
+    const r = Math.max(8, view.radius * sizeOf(site.kind) * 1.3)
+    ctx.save()
+    ctx.translate(p.x + r * 0.82, p.y - r * 0.82)
+    ctx.fillStyle = idle ? '#ffda74' : '#ff9468'
+    ctx.strokeStyle = '#322e48'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.arc(0, 0, idle ? 4 : 6, 0, tau)
+    ctx.fill()
+    ctx.stroke()
+    if (!idle) {
+      ctx.fillStyle = '#191d35'
+      ctx.font = '1000 11px "Nunito Variable"'
+      ctx.textAlign = 'center'
+      ctx.fillText('!', 0, 4)
+    }
+    ctx.restore()
+  }
+}
+
+export function paintFX(t: number, dt: number, v: Globe, b?: Siege, aim?: number, routing?: Routing) {
+  ctx.clearRect(0, 0, innerWidth, innerHeight)
+  if (!routing) tags.length = 0
+  if (b) drawCombat(b, v, aim)
+  else if (!document.getElementById('hud')!.hidden) {
+    if (routing) drawPorts(v, routing, t)
+    else drawWarnings(v)
     for (let i = sparks.length - 1; i >= 0; i--) {
       const spark = sparks[i]
       spark.life -= dt

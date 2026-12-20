@@ -21,7 +21,7 @@ import {
   tick,
   build,
   recycle,
-  canRoute,
+  route,
   find,
   collect,
   objective,
@@ -36,7 +36,7 @@ import {
 } from './sim'
 import { siege, pulse, fight, type Siege } from './battle'
 import { OrbitSky } from './sky'
-import { burst, floating, paintFX, resizeEffects } from './effects'
+import { beltPort, burst, floating, paintFX, resizeEffects } from './effects'
 import { enable, wake, tone, flourish } from './audio'
 import { backup, decode, read, save } from './storage'
 import {
@@ -280,6 +280,13 @@ function mode(text: string) {
   $('mode').hidden = false
   $('mode').innerHTML = text + btn('cancel', icon('X'), 'close')
 }
+function chooseSupplier() {
+  supplier = undefined
+  view.highlight()
+  $('message').hidden = true
+  $('mode').hidden = false
+  $('mode').innerHTML = 'Belt · Choose a supplier' + btn('cancel', 'Done', 'belt-done')
+}
 function select(k: Tool) {
   if (tool === k) {
     cancel()
@@ -293,7 +300,7 @@ function select(k: Tool) {
   tool = k
   stage.classList.add('build')
   document.querySelector('[data-do="tool-' + k + '"]')?.classList.add('active')
-  if (k === 'belt') mode('Choose a supplier')
+  if (k === 'belt') chooseSupplier()
   else if (k === 'bulldoze') mode('Choose a building to recycle')
   else
     mode(
@@ -319,8 +326,9 @@ function reroute(b: Building) {
   }
   if (tool !== 'belt') select('belt')
   supplier = b
+  $('message').hidden = true
   view.highlight(b.at)
-  mode(name(b.kind) + ' → Choose a destination')
+  mode(name(b.kind) + ' ' + art(machines[b.kind].output!) + ' → Choose a destination')
 }
 
 function show(id: string, title: string, body: string) {
@@ -438,16 +446,20 @@ function placement(k: Kind, at: Direction, x: number, y: number, repeat: boolean
   tone(330, 615)
   if (!repeat) cancel()
   if (grid(current(g)).efficiency < 1) notify('Low power · Build a Windmill')
-  else if (k === 'hatchery' && !current(g).sites.some((s) => s.target === b.id && s.kind === 'pump'))
-    notify('Build another Dew pump to supply the Hatchery')
-  else notify(name(k) + ' built' + (b.bonus ? ' · +30% yield' : ''))
+  else
+    notify(
+      name(k) +
+        ' built' +
+        (b.bonus ? ' · +30% yield' : '') +
+        (machines[k].output ? ' · Connect with Belt' : ''),
+    )
   hud()
   persist()
 }
 function tapHub(b: Building) {
   g.bag.coin += b.level
   g.minted += b.level
-  const p = view.screen(b.at, 0.1)
+  const p = view.screen(b.at, 0.04)
   if (p) floating(p.x, p.y - 22, '+' + b.level, '#ffde6e')
   tone(700, 915)
   hud()
@@ -457,7 +469,8 @@ function tap(x: number, y: number, repeat: boolean) {
     $('hud').hidden = false
     return
   }
-  const { at, building: b } = view.pick(x, y)
+  const { at, building: picked } = view.pick(x, y)
+  const b = tool === 'belt' ? (beltPort(x, y) ?? picked) : picked
   if (tool === 'belt') {
     if (!b) {
       notify('Tap a building to connect')
@@ -467,15 +480,19 @@ function tap(x: number, y: number, repeat: boolean) {
       reroute(b)
       return
     }
-    if (!canRoute(supplier, b)) {
+    if (b === supplier) {
+      chooseSupplier()
+      return
+    }
+    if (!route(current(g), supplier, b)) {
       notify('Choose a building that uses ' + labels[machines[supplier.kind].output!] + ' or the Starport')
       return
     }
-    supplier.target = b.id
-    view.rebuild()
+    view.refreshBelts()
     tone(520, 780)
-    notify('Belt linked to ' + name(b.kind))
-    cancel()
+    burst(x, y, '#8cffd7', 6)
+    chooseSupplier()
+    hud()
     persist()
   } else if (tool === 'bulldoze') {
     if (!b?.id) {
@@ -703,6 +720,19 @@ function act(action: string) {
     case 'tool':
       select(arg as Tool)
       break
+    case 'belts':
+      close()
+      cancel()
+      select('belt')
+      break
+    case 'unlink':
+      if (b && route(c, b, null)) {
+        view.refreshBelts()
+        showInspector(b)
+        notify('Belt removed')
+        persist()
+      }
+      break
     case 'reroute':
       if (b) reroute(b)
       break
@@ -710,9 +740,9 @@ function act(action: string) {
       if (b) tapHub(b)
       break
     case 'arc':
-      if (b && machines[b.kind].output) {
+      if (b && b.target !== null && machines[b.kind].output) {
         b.longArc = !b.longArc
-        view.rebuild()
+        view.refreshBelts()
         showInspector(b)
         notify(b.longArc ? 'Starlight doubles deliveries on the far side' : 'Taking the short route')
         persist()
@@ -745,7 +775,7 @@ function act(action: string) {
           'Recycle ' + name(b.kind) + '?',
           '<p>Returns ' +
             b.paid +
-            ' crowns. Connected belts will fall back to the Starport.</p>' +
+            ' crowns. Attached belts will be removed. Remaining goods return to the vault.</p>' +
             btn('recycle', 'Recycle', 'primary') +
             btn('close', 'Cancel'),
         )
@@ -966,9 +996,14 @@ function frame(now: number) {
       g.delivered.coin > oldCoins &&
       elapsed - lastFloat > 0.85
     ) {
-      const hub = view.screen(current(g).sites[0].at, 0.18)
+      const hub = view.screen(current(g).sites[0].at, 0.06)
       if (hub && g.planets.length === 1) {
-        floating(hub.x, hub.y - view.radius * 0.14, '+' + num(g.delivered.coin - oldCoins), '#ffe475')
+        floating(
+          hub.x,
+          hub.y - Math.max(12, view.radius * 0.055),
+          '+' + num(g.delivered.coin - oldCoins),
+          '#ffe475',
+        )
         lastFloat = elapsed
       }
     }
@@ -986,7 +1021,7 @@ function frame(now: number) {
     }
     sky.draw(view.camera.quaternion)
     view.draw(elapsed, dt, bank)
-    paintFX(elapsed, dt, view, battle, aim)
+    paintFX(elapsed, dt, view, battle, aim, tool === 'belt' ? { supplier, cursor } : undefined)
     if (elapsed - lastSaved > 5) {
       persist()
       lastSaved = elapsed

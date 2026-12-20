@@ -8,10 +8,11 @@ Grow a garden of factory worlds. Turn nectar and dew into silk, raise a fleet of
 
 ## Your first delivery
 
-1. Select **Silk mill** and tap a free patch of grass. The mill connects to an available Apiary and Dew pump. The gold belts carry real shipments.
-2. Select **Field orders** to collect the reward. Watch the pink spools move from the mill to the Starport. Three delivered spools unlock the Hatchery.
-3. Build a Hatchery on land and a second Dew pump on water. A yellow exclamation point indicates a missing supplier. Tap the machine to see what it needs.
-4. Send four wisps to Lagoon from the star map. Hold over spores to concentrate fire. Pulse hits every spore and takes nine seconds to recharge.
+1. Select **Silk mill**, tap a free patch of grass and claim your first field order.
+2. Select **Belt** or press **7**. Tap an **Apiary**, then the **Silk mill**. Connect the **Dew pump** to the mill the same way. You can tap the names above the machines.
+3. Connect the **Silk mill** to the **Starport**. You can also send the spare Apiary’s nectar to the Starport for extra crowns. Select **Done** to leave Belt mode.
+4. Three delivered spools unlock the **Hatchery**. Build one on land and add a second Dew pump on water. Redirect the mill to the Hatchery, connect the new pump to it and send the Hatchery’s output to the Starport.
+5. Send four wisps to Lagoon from the star map. Hold over spores to concentrate fire. Pulse hits every spore and takes nine seconds to recharge.
 
 Drag to orbit the planet. Scroll or pinch to zoom while keeping the whole world in view. Select a building to inspect it, enable vault imports, change its route or upgrade it. The production list locates buildings on the far side.
 
@@ -19,7 +20,8 @@ Drag to orbit the planet. Scroll or pinch to zoom while keeping the whole world 
 
 - An Apiary near trees and a pump in shallow water gain 30% more production speed. Each grid is local. Demand above capacity slows every machine on that planet.
 - A Silk mill uses two nectar and one dew. A Hatchery uses one silk and one dew. A Seed spire uses two wisps and three nectar.
-- A supplier has one preferred destination. Choose **Belt**, tap the supplier and then a compatible consumer or the Starport. Overflow travels to the Starport. Shipments already on a belt finish their original journey.
+- Each supplier needs one player-built output belt. A gold dot marks an unconnected output. An exclamation mark indicates a missing input. If the destination fills up, the supplier waits for space.
+- Belts are free. Use **Belt** again to replace a route or tap **×** beside the output in the machine inspector to disconnect it. Cargo already on a belt finishes its journey. Recycling a machine removes its belts and returns stranded goods to the vault without a delivery reward.
 - **Long route** wraps a mint-colored belt around the far side of the planet. Starlight doubles every shipment in exchange for four extra power and a longer transit time.
 - Starports award crowns on delivery and share a vault. Imports let a machine draw missing inputs from the vault. Each frontier planet has a specialty. Production keeps running across all settled worlds during play.
 - Victory stations your deployed wisps on the new world. A retreat or defeat returns the fleet intact. Home worlds are safe while you are away.
@@ -42,6 +44,8 @@ Drag to orbit the planet. Scroll or pinch to zoom while keeping the whole world 
 The speed control cycles between 1×, 2× and 4×. Battles run at normal speed.
 
 ## Saves
+
+Existing saves keep their connected belts. For extra income from surplus resources, dedicate a supplier to the Starport.
 
 The game saves to this browser and origin every five seconds and after major changes. Use **Settings → Download save** to move your game to another browser or origin. **Restore from file** validates the version, inventory and belt connections before asking to replace local progress.
 

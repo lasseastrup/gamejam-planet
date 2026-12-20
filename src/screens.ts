@@ -70,19 +70,43 @@ export const progress = (a: number, b: number) =>
   b +
   '</b></div>'
 const tutorial = [
-  'Select Silk mill in the building tray, then tap an open patch of grass. Drag to orbit the planet. The mill will find nearby suppliers on its own.',
-  'A mill needs two nectar and one dew per spool. Watch the belts bring both ingredients. Tap a machine to check its connections or import from the vault.',
-  'Place a Hatchery, then build a second Dew pump on water. If the first pump is busy supplying silk, the new one will connect to the Hatchery.',
-  'Feed the Hatchery with silk and dew. Add a Windmill if power is low. Wisps reaching the Starport join your defense fleet.',
+  'Select Silk mill, then tap an open patch of grass. Use Belt to connect the machines once you have placed the mill.',
+  'Choose Belt. Tap an Apiary, then the Silk mill. Repeat from the Dew pump to the mill. Finally connect the mill to the Starport. The spare Apiary can send nectar to the Starport for extra crowns.',
+  'Place a Hatchery on land and a second Dew pump on water. Leave the first pump supplying your mill.',
+  'Use Belt to redirect the Silk mill to the Hatchery. Connect the second Dew pump to the Hatchery, then the Hatchery to the Starport. Each delivered wisp joins your fleet.',
   'Open the star map and choose Lagoon. Hold over attacking spores to focus your wisps. Use Pulse if a group gets too close.',
   'Each planet has its own power grid. Build a local supply chain and use the shared vault to bring materials from other planets.',
   'Open Research. All studies benefit every planet, including future settlements.',
   'Assemble 10 wisps at your Starports. Upgrade Prism lenses if you need more firepower.',
-  'Build a Seed spire, then connect it to an Apiary and a Hatchery. Enable imports to use your stockpile from every planet.',
+  'Connect an Apiary and a Hatchery to your Seed spire, or enable imports to use your stockpile. Run a belt from the spire to the Starport.',
   'Raise 18 wisps to clear the ice world. A Seed spire can consume them first. Redirect the Hatchery belt if you need to.',
   'Bring 32 wisps. Keep your beam on the largest spores and plan your Pulse for the final wave.',
   'Spend five Worldseeds on the star map to germinate your own planet. Each new world makes production 15% faster everywhere.',
 ]
+// Surface the next missing connection without adding orders to old saves.
+function beltHint(g: Game) {
+  const product = g.order === 1 ? 'mill' : g.order === 3 ? 'hatchery' : null
+  if (!product) return
+  const c = current(g)
+  const sites = c.sites.filter((b) => b.kind === product)
+  if (!sites.length) return
+  const line = sites.find((b) => b.target === 0) ?? sites[0]
+  if (!line.importStock) {
+    const input = missing(c, line)[0]
+    if (input) {
+      const source = kinds.find((k) => machines[k].output === input)!
+      if (
+        !c.sites.some((b) => b.kind === source && b.target === null) &&
+        input === 'dew' &&
+        product === 'hatchery'
+      )
+        return 'Build a second Dew pump on water.'
+      return 'Belt · ' + name(source) + ' → ' + name(product)
+    }
+  }
+  if (line.target !== 0) return 'Belt · ' + name(product) + ' → Starport'
+}
+
 export function orderContent(g: Game) {
   const order = orders[g.order]
   if (!order)
@@ -103,7 +127,10 @@ export function orderContent(g: Game) {
     '</h2>' +
     (done
       ? '<span class="claim">Claim ' + item('coin', reward) + '</span>'
-      : '<p>' + desc.replace('Silk mill', '<b>Silk mill</b>') + '</p>' + progress(objective(g), goal))
+      : '<p>' +
+        (beltHint(g) ?? desc).replace('Silk mill', '<b>Silk mill</b>') +
+        '</p>' +
+        progress(objective(g), goal))
   )
 }
 export function ordersPage(g: Game) {
@@ -129,7 +156,9 @@ export function ordersPage(g: Game) {
     progress(objective(g), o[2]) +
     (objective(g) >= o[2]
       ? btn('claim', 'Claim ' + item('coin', o[3]), 'primary')
-      : btn('close', 'Back to work', 'primary')) +
+      : beltHint(g)?.startsWith('Belt')
+        ? btn('belts', 'Build belts', 'primary')
+        : btn('close', 'Back to work', 'primary')) +
     (g.order < orders.length - 1 ? '<div class="kicker">Coming up</div>' : '') +
     orders
       .slice(g.order + 1, g.order + 4)
@@ -163,7 +192,7 @@ export function tray(g: Game) {
 }
 export function tip(g: Game, k: Tool) {
   if (k === 'belt')
-    return '<h3>Route cargo</h3><p>Choose a supplier, then its destination. Surplus always goes to the Starport.</p>'
+    return '<h3>Route cargo</h3><p>Tap a supplier, then a highlighted destination. Each machine has one output belt. Belts are free.</p>'
   if (k === 'bulldoze')
     return '<h3>Recycle</h3><p>Recover the crowns you spent on a building and its upgrades.</p>'
   const spec = machines[k]
@@ -195,7 +224,7 @@ export function inspect(g: Game, s: Building) {
     spec = machines[s.kind]
   const needs = missing(c, s)
   const speed = rate(g, c, s) * grid(c).efficiency
-  const destination = find(c, s.target)!
+  const destination = s.target === null ? undefined : find(c, s.target)
   const count = entries(spec.needs)
     .map(
       ([item, n]) =>
@@ -241,9 +270,22 @@ export function inspect(g: Game, s: Building) {
         )
       : '') +
     (spec.output
-      ? btn('reroute', model('belt') + machines[destination.kind].name + icon('ChevronRight'), 'link')
+      ? '<div class="row">' +
+        btn(
+          'reroute',
+          model('belt') +
+            (destination ? 'To ' + name(destination.kind) : 'Build belt') +
+            icon('ChevronRight'),
+          'link',
+        ) +
+        (destination
+          ? '<button data-do="unlink" class="danger" title="Remove belt" aria-label="Remove belt">' +
+            icon('X') +
+            '</button>'
+          : '') +
+        '</div>'
       : '') +
-    (spec.output
+    (destination
       ? btn(
           'arc',
           icon('Orbit') + (s.longArc ? 'Long route on' : 'Long route') + ' · 2× cargo, +4 power',
@@ -296,11 +338,13 @@ export function production(g: Game) {
           needs = missing(c, s)
         const status = !spec.output
           ? '+' + -spec.draw * s.level + ' power'
-          : needs.length && !s.importStock
-            ? 'Needs ' + needs.map((k) => labels[k]).join(', ')
-            : ((60 * rate(g, c, s) * power.efficiency * (s.longArc ? 2 : 1)) / spec.period).toFixed(1) +
-              '/min → ' +
-              name(find(c, s.target)!.kind)
+          : s.target === null
+            ? 'Idle · Build an output belt'
+            : needs.length && !s.importStock
+              ? 'Needs ' + needs.map((k) => labels[k]).join(', ')
+              : ((60 * rate(g, c, s) * power.efficiency * (s.longArc ? 2 : 1)) / spec.period).toFixed(1) +
+                '/min → ' +
+                name(find(c, s.target)!.kind)
         return btn(
           'site-' + s.id,
           model(s.kind) +
@@ -426,7 +470,7 @@ export function guide() {
           '</small></section></div>',
       )
       .join('') +
-    '<h3>Moving goods</h3><p>New machines connect to free suppliers. Use Belt to change the destination. Surplus goes to the Starport, where goods earn crowns and enter the shared vault. Switch on vault imports to fill gaps from any world.</p>' +
+    '<h3>Moving goods</h3><p>Select Belt, then tap a supplier and a highlighted destination. Repeat for each ingredient and the finished product. For silk, connect an Apiary and a Dew pump to the mill, then the mill to the Starport.</p><p>Each supplier has one belt. A full destination pauses the supplier. Connect spare machines directly to the Starport for crowns and shared stock. Vault imports can supply ingredients from any world.</p><p>Choose another destination to reroute, or tap the × beside a machine’s route to disconnect it. Cargo already on a belt finishes its journey.</p>' +
     '<h3>The long way round</h3><p>Switch on Long route at a supplier to send its belt around the far side. Starlight doubles every shipment. Mint rails mark these routes. They draw four extra power each and take longer to reach the destination.</p>' +
     '<h3>While away</h3><p>Production continues for up to two hours. Deep roots research extends that time. Longer absences use estimated output based on the first three minutes.</p>' +
     '<h3>Shortcuts</h3><p>1–8 tools · Arrows turn · R center · H hide controls · M audio · Space pause or pulse · Esc cancel</p>'

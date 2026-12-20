@@ -41,9 +41,14 @@ export function decode(text: string): Game {
           Math.abs(Math.hypot(...s.at) - 1) < 0.001,
       )
       check(whole(s.paid) && stockOk(s.inputs) && positive(s.progress) && s.progress <= 1)
-      check(s.target === 0 || canRoute(s, find(c, s.target)!))
+      // Older saves used 0 even for windmills and the Starport itself.
+      if (s.target === 0 && !machines[s.kind].output) s.target = null
+      if (s.target !== null) {
+        const dest = find(c, s.target)
+        check(dest && canRoute(s, dest))
+      }
       check(s.kind !== 'hub' || !s.id)
-      check(!s.longArc || machines[s.kind].output)
+      check(!s.longArc || (s.target !== null && machines[s.kind].output))
       check([s.importStock, s.longArc, s.bonus].every((v) => v === undefined || typeof v === 'boolean'))
     }
     check(Array.isArray(c.cargo))

@@ -35,7 +35,9 @@ const palettes: Partial<PlanetParams>[] = [
     cDeep: '#4f4aa0',
   },
 ]
-export const sizeOf = (kind: Kind) => (kind === 'hub' ? 0.116 : kind === 'wind' ? 0.09 : 0.098)
+// Pocket cottages span about 0.04–0.06 planet radii. The platform model
+// is two units across, so a mill occupies roughly one village lot.
+export const sizeOf = (kind: Kind) => (kind === 'hub' ? 0.034 : kind === 'wind' ? 0.022 : 0.025)
 
 function makeLandscape(c: Colony) {
   const palette = palettes[c.climate]
@@ -91,7 +93,7 @@ function makeLandscape(c: Colony) {
     const bonus = kind === 'pump' ? depth < 0.23 : kind === 'apiary' && trees.some((t) => dot(at, t) > 0.974)
     if (kind === 'pump' && !water) return { error: 'Place the pump on water', bonus: false }
     if (water && kind !== 'pump' && kind !== 'wind') return { error: 'Choose a patch of land', bonus: false }
-    if (c.sites.some((b) => dot(b.at, at) > Math.cos(sizeOf(b.kind) + sizeOf(kind) + 0.044)))
+    if (c.sites.some((b) => dot(b.at, at) > Math.cos(sizeOf(b.kind) + sizeOf(kind) + 0.023)))
       return { error: 'Too close to another building', bonus: false }
     return { error: '', bonus }
   }
@@ -101,7 +103,7 @@ function makeLandscape(c: Colony) {
     const basis = new T.Vector3(1, 0, 0).projectOnPlane(axis).normalize()
     const tangent = axis.clone().cross(basis)
     for (let i = 1; i <= 38; i++) {
-      const r = 0.014 * Math.sqrt(i)
+      const r = 0.009 * Math.sqrt(i)
       const site = axis
         .clone()
         .addScaledVector(basis, r * Math.cos(i * 2.4))
