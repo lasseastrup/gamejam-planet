@@ -40,6 +40,69 @@ async function waitForStock(page, k, n) {
     { timeout: 60000 },
   )
 }
+async function make(page, ...recipes) {
+  await run(page, 'workshop')
+  for (const kind of recipes) await run(page, 'make-' + kind)
+  await page.locator('dialog .close').click()
+}
+async function junctions(p) {
+  const click = (id) => run(p, id)
+  const draw = async (...path) => {
+    await p.mouse.move(...path.shift())
+    await p.mouse.down()
+    for (const point of path) await p.mouse.move(...point)
+    const quote = Number(await p.locator('#mode .cost').textContent({ timeout: 4000 }))
+    await p.mouse.up()
+    return quote
+  }
+  const a = [502, 421],
+    b = [777, 421],
+    mill = [694, 481]
+  await click('tool-hub')
+  await p.mouse.click(658, 321)
+  await make(p, 'apiary', 'apiary', 'pump', 'mill')
+  for (const [kind, x, y] of [
+    ['apiary', ...a],
+    ['apiary', ...b],
+    ['mill', ...mill],
+  ]) {
+    await click('tool-' + kind)
+    await p.mouse.click(x, y)
+  }
+  let balance = (await state(p)).bag.coin
+  assert.equal(balance, 90)
+  await click('tool-belt')
+  const price = await draw(a, [523, 391], [568, 359], [618, 363], [647, 341], [658, 321])
+  assert.ok(price > 0)
+  assert.equal((await state(p)).bag.coin, balance - price)
+  await draw(b, [740, 392], [621, 406], [568, 360])
+  let home = (await state(p)).planets[0]
+  assert.equal(home.junctions.length, 1)
+  assert.equal(home.sites[1].target, home.sites[2].target)
+  await draw([616, 362], [644, 421], mill)
+  home = (await state(p)).planets[0]
+  assert.equal(home.junctions.length, 2)
+  assert.equal(home.junctions[1].links.length, 2)
+  await p.keyboard.press('Escape')
+  await p.reload()
+  await p.locator('#boot').waitFor({ state: 'hidden' })
+  await click('speed')
+  await click('speed')
+  await p.waitForFunction(
+    () => JSON.parse(localStorage['pocket-industries.save.v1']).planets[0].sites[3].inputs.nectar > 0,
+  )
+  await waitForStock(p, 'nectar', 1)
+  await click('stats')
+  assert.ok((await p.locator('#dialog').innerText()).includes('2 destinations'))
+  await p.locator('dialog .close').click()
+  await click('tool-bulldoze')
+  await p.mouse.click(644, 421)
+  await p.locator('button[data-do^="cut-"]').click({ timeout: 4000 })
+  home = (await state(p)).planets[0]
+  assert.equal(home.junctions[1].links.length, 1)
+  assert.equal(home.junctions[1].links[0].target, 0)
+  console.log('Paid drawing, merging, splitting, restoring, delivery and recycling passed')
+}
 async function construction() {
   const page = await open(1280, 800)
   const click = (id) => run(page, id)
@@ -54,6 +117,7 @@ async function construction() {
   const mode = page.locator('#mode')
   await click('tool-hub')
   await page.mouse.click(658, 321)
+  await make(page, 'apiary')
   await click('tool-apiary')
   await page.keyboard.down('Alt')
   assert.match(await mode.innerText(), /Free/)
@@ -99,6 +163,9 @@ async function construction() {
 }
 try {
   await construction()
+  const network = await open(1280, 800)
+  await junctions(network)
+  await network.close()
   const p = await open(1280, 800)
   const click = (id) => run(p, id)
   const tray = () => p.locator('#tools button').evaluateAll((nodes) => nodes.map((b) => b.ariaLabel))
@@ -125,7 +192,9 @@ try {
     ['hub'],
   )
   assert.equal((await state(p)).bag.coin, 240)
-  assert.deepEqual(await tray(), ['Apiary'])
+  assert.deepEqual(await tray(), ['Workshop'])
+  await make(p, 'apiary')
+  assert.deepEqual(await tray(), ['Workshop', 'Apiary'])
   assert.equal(await p.locator('#tools .active').count(), 0)
   await click('speed')
   await click('speed')
@@ -142,7 +211,7 @@ try {
     pump = [625, 491]
   await p.keyboard.press('1')
   await p.mouse.click(...bee)
-  assert.deepEqual(await tray(), ['Apiary', 'Belt', 'Recycle'])
+  assert.deepEqual(await tray(), ['Workshop', 'Apiary', 'Belt', 'Recycle'])
   assert.ok((await home()).sites.every((s) => s.target === null))
   await click('tool-belt')
   await link(bee, hub, [
@@ -151,8 +220,9 @@ try {
     [618, 363],
     [647, 341],
   ])
-  await waitForStock(p, 'nectar', 1)
-  assert.deepEqual(await tray(), ['Apiary', 'Dew pump', 'Belt', 'Recycle'])
+  await waitForStock(p, 'nectar', 2)
+  await make(p, 'pump')
+  assert.deepEqual(await tray(), ['Workshop', 'Apiary', 'Dew pump', 'Belt', 'Recycle'])
   await click('tool-pump')
   await p.mouse.click(...pump)
   assert.equal((await home()).sites[2].target, null)
@@ -162,8 +232,9 @@ try {
     [649, 392],
     [662, 368],
   ])
-  await waitForStock(p, 'dew', 1)
-  assert.deepEqual(await tray(), ['Apiary', 'Dew pump', 'Silk mill', 'Belt', 'Recycle'])
+  await waitForStock(p, 'dew', 2)
+  await make(p, 'mill')
+  assert.deepEqual(await tray(), ['Workshop', 'Apiary', 'Dew pump', 'Silk mill', 'Belt', 'Recycle'])
   await click('tool-mill')
   await p.mouse.click(692, 477)
   assert.equal((await home()).sites[3].kind, 'mill')
@@ -172,7 +243,7 @@ try {
   await click('tool-belt')
   await link(bee, pump)
   assert.equal((await home()).sites[1].target, 0)
-  console.log('Player-founded Starport, first suppliers and delivery unlocks passed')
+  console.log('Player-founded Starport, first suppliers and workshop unlocks passed')
   // Lift partway across the inlet, then pick the trail back up.
   await link(
     bee,
@@ -203,8 +274,16 @@ try {
     [649, 350],
   ])
   await p.keyboard.press('Escape')
-  await waitForStock(p, 'silk', 1)
-  assert.deepEqual(await tray(), ['Apiary', 'Dew pump', 'Silk mill', 'Windmill', 'Belt', 'Recycle'])
+  await waitForStock(p, 'silk', 2)
+  assert.deepEqual(await tray(), [
+    'Workshop',
+    'Apiary',
+    'Dew pump',
+    'Silk mill',
+    'Windmill',
+    'Belt',
+    'Recycle',
+  ])
   await click('tool-wind')
   await p.mouse.click(537, 247)
   await click('tool-apiary')
@@ -222,8 +301,10 @@ try {
     [null, 3, 3, 0, null, 0],
   )
   await p.keyboard.press('Escape')
-  await waitForStock(p, 'silk', 3)
+  await waitForStock(p, 'silk', 4)
+  await make(p, 'hatchery')
   assert.deepEqual(await tray(), [
+    'Workshop',
     'Apiary',
     'Dew pump',
     'Silk mill',
@@ -273,15 +354,18 @@ try {
     await waitForStock(p, 'wisp', 2)
     await p.screenshot({ path: process.env.GAME_SCREENSHOT, type: 'jpeg', quality: 95 })
   }
-  await waitForStock(p, 'wisp', 4)
+  await waitForStock(p, 'wisp', 5)
   await click('order')
-  await click('map')
+  await p.mouse.move(640, 370)
+  await p.mouse.wheel(0, 1500)
+  await p.locator('#system:not([inert])').waitFor()
+  assert.equal(await p.locator('#worlds button').count(), 5)
+  assert.ok(await p.locator('#worlds [data-world="0"] canvas').isVisible())
+  await click('world-2')
+  assert.match(await p.locator('#approach').innerText(), /Settle Lagoon first/)
   await click('world-1')
-  await click('fight-1')
-  await p.waitForTimeout(2100)
-  await click('pulse')
-  await p.getByText('Lagoon reclaimed').waitFor({ timeout: 60000 })
-  await click('close')
+  await click('settle-1')
+  await p.locator('#system').waitFor({ state: 'hidden' })
   assert.equal((await state(p)).here, 1)
   assert.deepEqual((await state(p)).planets[1].sites, [])
   assert.deepEqual(await tray(), ['Starport'])
@@ -300,6 +384,7 @@ try {
   )
   await click('map')
   await click('world-0')
+  await p.locator('#system').waitFor({ state: 'hidden' })
   await click('stats')
   await click('site-3')
   await click('upgrade')
@@ -347,7 +432,7 @@ try {
   assert.equal(await p.locator('#inspect h3').innerText(), 'Starport')
   console.log('Far-side placement, picking, belt connection, focus and camera reset passed')
   await p.close()
-  console.log('Desktop campaign, battle, save, upgrades and routing passed')
+  console.log('Desktop campaign, orbital travel, save, upgrades and routing passed')
 
   const phone = await open(390, 844, true)
   const tools = await phone.locator('#tools button').all()
@@ -358,6 +443,7 @@ try {
   assert.deepEqual((await state(phone)).planets[0].sites, [])
   await phone.getByRole('button', { name: 'Starport', exact: true }).tap()
   await phone.touchscreen.tap(231, 489)
+  await make(phone, 'apiary')
   await phone.locator('[data-do="tool-apiary"]').tap()
   await phone.touchscreen.tap(99, 450)
   assert.deepEqual(
@@ -414,6 +500,7 @@ try {
   assert.equal((await state(phone)).planets[0].sites.length, 0)
   await phone.locator('[data-do="tool-hub"]').tap()
   await phone.touchscreen.tap(231, 489)
+  await make(phone, 'apiary')
   await phone.locator('[data-do="tool-apiary"]').tap()
   const toggle = phone.locator('[data-do="snap"]')
   await toggle.tap()
@@ -462,11 +549,19 @@ try {
   )
   assert.equal((await state(phone)).planets[0].sites.length, 2)
   console.log('Pinch zoom without an accidental build passed')
+  await pinch('touchStart', 130)
+  await pinch('touchMove', 35)
+  await pinch('touchEnd', 0)
+  await phone.locator('#system:not([inert])').waitFor()
+  await phone.locator('#worlds [data-world="0"]').tap()
+  await phone.locator('#system').waitFor({ state: 'hidden' })
   const saved = await state(phone)
   await phone.close()
   console.log('Touch placement, guide, export, reset and restore passed')
 
   // Recreate a pre-update Starport and a saved user-drawn belt.
+  delete saved.learned
+  delete saved.planets[0].junctions
   for (const b of saved.planets[0].sites) {
     b.starter = true
     b.paid = 0

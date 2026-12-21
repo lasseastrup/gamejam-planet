@@ -1,10 +1,10 @@
 import type { Plan } from './construction'
 import { halo, glint } from './sky'
-import { canRoute, missing, type Building } from './sim'
+import { missing, type Building } from './sim'
 import { machines, type Direction } from './catalog'
 import { smoothBends } from './belts'
 import { sizeOf } from './terrain'
-import type { Siege } from './battle'
+import { compatible, accepts, sourceItems, isBuilding, type Port } from './network'
 import type { Globe } from './planet'
 
 const fx = document.querySelector<HTMLCanvasElement>('#fx')!
@@ -37,104 +37,43 @@ export function resizeEffects() {
   ctx.setTransform(density, 0, 0, density, 0, 0)
 }
 
-function drawCombat(s: Siege, view: Globe, aim?: number) {
-  const { center, radius: r } = view
-  ctx.save()
-  ctx.translate(center.x, center.y)
-  const unit = Math.max(0.65, r / 182)
-  const radius = r * 1.14
-  ctx.beginPath()
-  ctx.arc(0, 0, radius, 0, tau)
-  ctx.strokeStyle = '#9affdbc9'
-  ctx.lineWidth = 2
-  ctx.stroke()
-  if (aim !== undefined) {
-    ctx.beginPath()
-    ctx.moveTo(0, 0)
-    ctx.arc(0, 0, r * 2.35, aim - 0.65, aim + 0.65)
-    const grad = ctx.createRadialGradient(0, 0, r, 0, 0, r * 2.35)
-    grad.addColorStop(0, '#83ffcc11')
-    grad.addColorStop(0.24, '#95ffde50')
-    grad.addColorStop(1, '#64ffe400')
-    ctx.fillStyle = grad
-    ctx.fill()
-  }
-  if (s.cooldown > 8.35) {
-    ctx.beginPath()
-    ctx.arc(0, 0, (1 + (9 - s.cooldown) * 2) * r, 0, tau)
-    ctx.strokeStyle = '#8cffe488'
-    ctx.lineWidth = 7
-    ctx.stroke()
-  }
-  for (const b of s.blight) {
-    const x = Math.cos(b.angle) * b.distance * r,
-      y = Math.sin(b.angle) * b.distance * r
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(unit, unit)
-    halo(ctx, 0, 0, 49, '#ff247fb3')
-    ctx.rotate(s.timer * 1.5)
-    ctx.beginPath()
-    for (let j = 0; j < 20; j++) {
-      const len = (j % 2 ? 12 : 21) * (b.max >= 5 ? 1.27 : 1)
-      ctx.lineTo(Math.cos((j * tau) / 20) * len, Math.sin((j * tau) / 20) * len)
-    }
-    ctx.closePath()
-    ctx.fillStyle = b.flash > 0 ? '#fff' : '#391451'
-    ctx.strokeStyle = '#ff5ea1'
-    ctx.lineWidth = 2
-    ctx.fill()
-    ctx.stroke()
-    ctx.rotate(-s.timer * 1.5)
-    ctx.fillStyle = '#ff6c9d'
-    ctx.beginPath()
-    ctx.ellipse(0, 0, 10, 6, 0, 0, tau)
-    ctx.fill()
-    ctx.fillStyle = '#200c42'
-    ctx.beginPath()
-    ctx.arc(0, 0, 4, 0, tau)
-    ctx.fill()
-    if (b.hp < b.max) {
-      ctx.fillStyle = '#fe94be'
-      ctx.fillRect(-15, -29, (30 * b.hp) / b.max, 3)
-    }
-    ctx.restore()
-  }
-  for (const b of s.beams) {
-    ctx.save()
-    ctx.rotate(b.a)
-    ctx.shadowColor = '#69ffb9'
-    ctx.shadowBlur = 15
-    ctx.fillStyle = '#e7ffd1'
-    ctx.fillRect(radius, -2, b.distance * r - radius, 4)
-    glint(ctx, b.distance * r, 0, 35, '#fff')
-    ctx.restore()
-  }
-  for (let i = 0; i < 5; i++) {
-    const a = aim === undefined ? s.timer * 0.74 + (i * tau) / 5 : aim + (i - 2) * 0.19
-    const x = Math.cos(a) * radius,
-      y = Math.sin(a) * radius
-    halo(ctx, x, y, 27 * unit, '#54ffbb')
-    ctx.beginPath()
-    ctx.arc(x, y, 7.5 * unit, 0, tau)
-    ctx.fillStyle = '#cffff0'
-    ctx.fill()
-  }
-  ctx.restore()
-}
-
 type Point = { x: number; y: number }
-type Routing = { supplier?: Building; cursor?: Point; stroke: Direction[]; drawing: boolean }
+type Routing = { supplier?: Port; cursor?: Point; stroke: Direction[]; drawing: boolean }
 const tags: (Point & { width: number; site: Building })[] = []
 
 // A stroke can begin and end on a label as well as a machine.
-export function beltPort(x: number, y: number) {
-  return tags.find((tag) => Math.abs(x - tag.x) <= tag.width / 2 && Math.abs(y - tag.y) <= 10)?.site
+export function beltPort(view: Globe, x: number, y: number): Port | undefined {
+  const b = view.pick(x, y).building
+  const p = b && view.screen(b.at, sizeOf(b.kind))
+  if (p && Math.hypot(x - p.x, y - p.y) < 11) return b
+  const rail = view.beltHit(x, y)
+  if (rail) return rail
+  return tags.find((tag) => Math.abs(x - tag.x) <= tag.width / 2 && Math.abs(y - tag.y) <= 10)?.site ?? b
+}
+
+function drawJoint(view: Globe, port: Port, color: string, radius: number) {
+  const p = view.screen(port.at, 0.013)
+  if (!p) return
+  ctx.save()
+  ctx.translate(p.x, p.y)
+  ctx.rotate(Math.PI / 4)
+  ctx.beginPath()
+  ctx.roundRect(-radius, -radius, 2 * radius, 2 * radius, radius * 0.46)
+  ctx.lineWidth = 1.6
+  ctx.strokeStyle = '#09203b'
+  ctx.fillStyle = color
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = '#153352'
+  ctx.beginPath()
+  ctx.arc(0, 0, radius * 0.5, 0, tau)
+  ctx.fill()
+  ctx.restore()
 }
 
 function drawPorts(view: Globe, { supplier, cursor, stroke, drawing }: Routing, time: number) {
   const pointer = cursor && view.pick(cursor.x, cursor.y)
-  const hover = cursor && (beltPort(cursor.x, cursor.y) ?? pointer?.building)
+  const hover = cursor && beltPort(view, cursor.x, cursor.y)
   tags.length = 0
   ctx.save()
   if (supplier && (drawing || stroke.length)) {
@@ -158,7 +97,11 @@ function drawPorts(view: Globe, { supplier, cursor, stroke, drawing }: Routing, 
       ctx.setLineDash([6, 5])
       ctx.lineDashOffset = -time * 28
       ctx.lineWidth = 3
-      ctx.strokeStyle = !target ? '#fff1aa' : canRoute(supplier, target) ? '#74ffcd' : '#ff7772'
+      ctx.strokeStyle = !target
+        ? '#fff1aa'
+        : compatible(view.colony, supplier, target)
+          ? '#74ffcd'
+          : '#ff7772'
       ctx.stroke()
       ctx.restore()
     }
@@ -176,12 +119,16 @@ function drawPorts(view: Globe, { supplier, cursor, stroke, drawing }: Routing, 
       }
     }
   }
+  if (supplier && !isBuilding(supplier)) drawJoint(view, supplier, '#ffca52', 7)
+  if (hover && !isBuilding(hover))
+    drawJoint(view, hover, !supplier || compatible(view.colony, supplier, hover) ? '#83ffdb' : '#ff7772', 7)
   ctx.font = '800 12px "Nunito Variable", sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
+  const items = supplier ? sourceItems(view.colony, supplier) : []
   const ports = view.colony.sites.flatMap((site) => {
     const active = site === supplier
-    if (!active && !(supplier ? canRoute(supplier, site) : machines[site.kind].output)) return []
+    if (!active && !(supplier ? items.some((k) => accepts(site, k)) : machines[site.kind].output)) return []
     const p = view.screen(site.at, sizeOf(site.kind))
     if (!p) return []
     return [{ site, active, ...p, radius: Math.max(10, view.radius * sizeOf(site.kind) * 1.5) }]
@@ -324,15 +271,14 @@ export function paintFX(
   t: number,
   dt: number,
   v: Globe,
-  b?: Siege,
-  aim?: number,
   routing?: Routing,
   construction?: ConstructionOverlay,
 ) {
   ctx.clearRect(0, 0, innerWidth, innerHeight)
   if (!routing) tags.length = 0
-  if (b) drawCombat(b, v, aim)
-  else if (!document.getElementById('hud')!.hidden) {
+  if (!document.getElementById('hud')!.hidden) {
+    if (routing)
+      for (const j of v.colony.junctions) drawJoint(v, j, j.links.length > 1 ? '#74ffcd' : '#ffdc73', 5)
     if (routing) drawPorts(v, routing, t)
     else if (construction) drawConstruction(v, construction)
     else drawWarnings(v)

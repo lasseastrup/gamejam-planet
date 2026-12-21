@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   fresh,
+  handcraft,
+  settle,
   colony,
   build,
   grid,
@@ -17,13 +19,14 @@ import {
   unlocked,
   rate,
 } from '../src/sim.ts'
-import { siege, pulse, fight } from '../src/battle.ts'
+import { connect } from '../src/network.ts'
 import { beltPath, beltLength, smoothBends, sampleStroke, maxStroke, maxBends } from '../src/belts.ts'
 import { decode } from '../src/storage.ts'
 import { machines, kinds } from '../src/catalog.ts'
 
 function start(linked = true) {
   const g = fresh()
+  g.learned.push('nectar', 'dew', 'silk')
   const c = colony(0)
   g.planets.push(c)
   build(c, 'hub', [0, 0, 1])
@@ -103,6 +106,8 @@ test('first mill gathers both inputs, supplies silk and unlocks the hatchery', (
   assert.ok(c.cargo.some((parcel) => parcel.t > 0 && parcel.t < 1))
   assert.equal(collect(g), false)
   advance(g, 26)
+  assert.ok(handcraft(g, 'pump'))
+  assert.ok(handcraft(g, 'hatchery'))
   assert.equal(unlocked(g, 'hatchery'), true)
   assert.ok(objective(g) >= 3)
   assert.equal(collect(g), true)
@@ -197,24 +202,21 @@ test('saves include in-flight parcels and reject missing destinations and invali
   g.bag.wisp = -1
   assert.throws(() => decode(JSON.stringify(g)))
 })
-for (let stage = 1; stage <= 4; stage++)
-  test('defense ' + stage + ' can be won with directed fire and pulses', () => {
-    const s = siege(stage, 2)
-    let result
-    for (let i = 0; i < 90 * 60 && !result; i++) {
-      pulse(s)
-      const target = s.blight.slice().sort((a, b) => a.distance - b.distance)[0]
-      result = fight(s, 1 / 60, target?.angle)
-    }
-    assert.equal(result, 'won')
-    assert.ok(s.shield > 0)
-  })
-test('neglecting a late defense breaks the shield', () => {
-  const s = siege(4, 0)
-  let result
-  for (let i = 0; i < 60 * 60 && !result; i++) result = fight(s, 1 / 60)
-  assert.equal(result, 'lost')
+test('settling costs wisps once, in order, and leaves each planet untouched', () => {
+  const g = fresh()
+  g.planets.push(colony(0))
+  assert.equal(settle(g, 1), false)
+  g.bag.wisp = 64
+  assert.equal(settle(g, 2), false)
+  for (let i = 1; i <= 4; i++) {
+    assert.ok(settle(g, i))
+    assert.equal(settle(g, i), false)
+    assert.deepEqual(g.planets[i], colony(i))
+  }
+  assert.equal(g.bag.wisp, 0)
+  assert.equal(settle(g, 5), false)
 })
+
 test('a long belt spends extra power, takes the far arc, and doubles delivery', () => {
   const { g, c, bee } = start()
   bee.target = 0
@@ -254,6 +256,8 @@ test('all twelve campaign orders, research and procedurally seeded expansion', (
   claim()
   advance(g, 40)
   claim()
+  assert.ok(handcraft(g, 'pump'))
+  assert.ok(handcraft(g, 'hatchery'))
   const hatchery = build(c, 'hatchery', [1, 0, 0])
   const pump = build(c, 'pump', [-1, 0, 0])
   route(
@@ -266,15 +270,14 @@ test('all twelve campaign orders, research and procedurally seeded expansion', (
   claim()
   advance(g, 60)
   claim()
-  function settle(i, price) {
-    assert.ok(spend(g.bag, { wisp: price }))
-    const target = colony(i)
-    g.planets.push(target)
+  function land(i) {
+    assert.ok(settle(g, i))
+    const target = g.planets[i]
     build(target, 'hub', [0, 0, 1])
     claim()
     return target
   }
-  const water = settle(1, 4)
+  const water = land(1)
   route(water, build(water, 'pump', [-1, 0, 0]), water.sites[0])
   route(water, build(water, 'apiary', [1, 0, 0]), water.sites[0])
   build(water, 'wind', [0, 1, 0])
@@ -285,7 +288,8 @@ test('all twelve campaign orders, research and procedurally seeded expansion', (
     g.research[i]++
   }
   claim()
-  const amber = settle(2, 10)
+  const amber = land(2)
+  assert.ok(handcraft(g, 'spire'))
   assert.ok(unlocked(g, 'spire'))
   build(amber, 'wind', [1, 0, 0])
   const spire = build(amber, 'spire', [-1, 0, 0])
@@ -293,8 +297,8 @@ test('all twelve campaign orders, research and procedurally seeded expansion', (
   route(amber, spire, amber.sites[0])
   claim()
   advance(g, 1500)
-  settle(3, 18)
-  settle(4, 32)
+  land(3)
+  land(4)
   assert.ok(spend(g.bag, { seed: 5 }))
   const generated = colony(5, 49281, 2)
   build(generated, 'hub', [1, 0, 0])
@@ -324,7 +328,7 @@ test('empty planets can be saved, revisited and simulated without adding anythin
   assert.throws(() => decode(JSON.stringify(g)))
 })
 
-test('the first line runs on the starting budget and unlocks each machine through real deliveries', () => {
+test('manual work gives way to a paid production line on the starting budget', () => {
   const g = fresh(),
     c = colony(0)
   g.planets.push(c)
@@ -341,26 +345,32 @@ test('the first line runs on the starting budget and unlocks each machine throug
   assert.throws(() => build(c, 'hub', [0, 0, -1]))
   assert.deepEqual(
     kinds.filter((k) => unlocked(g, k)),
-    ['apiary'],
+    [],
   )
+  assert.equal(handcraft(g, 'pump'), false)
+  assert.ok(handcraft(g, 'apiary'))
   const bee = place('apiary', [0.6, 0, 0.8])
-  advance(g, 30)
-  assert.equal(unlocked(g, 'pump'), false)
-  assert.equal(g.bag.nectar, 0)
-  route(c, bee, hub)
-  advance(g, 7)
-  assert.ok(unlocked(g, 'pump'))
+  assert.ok(handcraft(g, 'pump'))
   const pump = place('pump', [-0.6, 0, 0.8])
-  assert.equal(unlocked(g, 'mill'), false)
-  route(c, pump, hub)
-  advance(g, 7)
-  assert.ok(unlocked(g, 'mill'))
+  assert.equal(handcraft(g, 'mill'), false)
+  assert.equal(g.bag.nectar, 1)
+  assert.ok(handcraft(g, 'apiary'))
+  assert.ok(handcraft(g, 'mill'))
+  assert.equal(g.bag.silk, 1)
+  assert.equal(g.delivered.silk, 0)
+  assert.equal(g.bag.nectar, 0)
+  assert.equal(g.bag.dew, 0)
+  assert.equal(handcraft(g, 'hatchery'), false)
   const mill = place('mill', [0, -0.6, 0.8])
   assert.equal(grid(c).efficiency, 1)
   assert.equal(collect(g), true)
-  route(c, bee, mill)
-  route(c, pump, mill)
-  route(c, mill, hub)
+  for (const [a, b] of [
+    [bee, mill],
+    [pump, mill],
+    [mill, hub],
+  ])
+    assert.equal(connect(g, a, b, smoothBends(a.at, [], b.at)), '')
+  assert.ok(g.bag.coin < 150)
   assert.equal(unlocked(g, 'wind'), false)
   advance(g, 16)
   assert.ok(unlocked(g, 'wind'))
@@ -368,6 +378,8 @@ test('the first line runs on the starting budget and unlocks each machine throug
   advance(g, 24)
   assert.equal(collect(g), true)
   place('wind', [0, 0.6, 0.8])
+  assert.ok(handcraft(g, 'pump'))
+  assert.ok(handcraft(g, 'hatchery'))
   place('hatchery', [1, 0, 0])
   place('pump', [0, 0, -1])
   assert.equal(grid(c).efficiency, 1)
@@ -377,6 +389,8 @@ test('the first line runs on the starting budget and unlocks each machine throug
 
 test('previous saves keep starter factories and belts, while new colonies still require a Starport', () => {
   const { g, c } = start()
+  delete g.learned
+  delete c.junctions
   for (const site of c.sites) delete site.starter
   const loaded = decode(JSON.stringify(g))
   assert.equal(loaded.planets[0].sites[1].target, 4)

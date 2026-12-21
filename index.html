@@ -10,12 +10,14 @@
   <body>
     <main id="stage">
       <canvas id="sky" aria-hidden="true"></canvas>
-      <div id="halo"></div>
-      <canvas
-        id="planet"
-        aria-label="Factory planet. Drag from space to orbit. Tap to build or drag on the planet to preview a row. With Belt selected, drag from a supplier to draw a route."
-      ></canvas>
-      <canvas id="fx" aria-hidden="true"></canvas>
+      <div id="world">
+        <div id="halo"></div>
+        <canvas
+          id="planet"
+          aria-label="Factory planet. Drag from space to orbit. Tap to build or drag on the planet to preview a row. With Belt selected, drag from a supplier to draw a route."
+        ></canvas>
+        <canvas id="fx" aria-hidden="true"></canvas>
+      </div>
     </main>
     <div id="hud">
       <header>
@@ -40,7 +42,12 @@
       </footer>
       <section id="inspect" hidden></section>
     </div>
-    <section id="battle" hidden></section>
+    <section id="system" aria-label="Aurora system" hidden>
+      <canvas id="orbits" aria-hidden="true"></canvas>
+      <nav id="worlds" aria-label="Planets"></nav>
+      <div id="systemBar"></div>
+      <div id="approach"></div>
+    </section>
     <div id="help" role="tooltip" hidden></div>
     <div id="message" role="status" hidden></div>
     <dialog id="dialog"></dialog>

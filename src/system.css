@@ -1,0 +1,195 @@
+#world,
+#system {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+#world {
+  pointer-events: none;
+  transform-origin: 50% var(--center);
+}
+#system {
+  touch-action: none;
+  background: radial-gradient(ellipse at center, #1d326145, #0a14353b);
+}
+#orbits {
+  width: 100%;
+  height: 100%;
+}
+#systemBar,
+#systemBar h2,
+#systemBar span,
+#approach {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#systemBar {
+  position: absolute;
+  top: 3%;
+  left: 3%;
+  right: 3%;
+  justify-content: space-between;
+  font-size: 20px;
+  text-shadow: 0 2px 6px #03071f;
+}
+#systemBar h2 {
+  font-size: clamp(20px, 2.15vw, 36px);
+}
+#systemBar span .art {
+  margin-right: -9px;
+}
+#systemBar .round {
+  margin-left: 9px;
+}
+#worlds button {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #79bfff40;
+  box-shadow:
+    0 0 16px #91e6ff80,
+    0 0 45px #56aeff61;
+  transition: box-shadow 0.25s;
+}
+#worlds :is(img, canvas) {
+  border-radius: 50%;
+  position: absolute;
+  width: 130%;
+  height: 130%;
+  left: -15%;
+  top: -15%;
+  transition: transform 0.35s cubic-bezier(0.15, 1.85, 0.4, 1);
+}
+#worlds button:is(:hover, :focus-visible, .selected) :is(img, canvas) {
+  transform: scale(1.11) rotate(5deg);
+}
+#worlds button:is(:hover, :focus-visible, .selected, .here) {
+  box-shadow:
+    0 0 0 4px #081e40ab,
+    0 0 0 6px var(--mint),
+    0 0 38px #4bdafa8c;
+}
+#worlds button:is(:hover, :focus-visible, .selected) {
+  box-shadow:
+    0 0 0 5px #081e40ab,
+    0 0 0 7px var(--gold),
+    0 0 48px #ffc758a1;
+}
+#worlds button > span {
+  transform: translateX(var(--shift));
+  position: absolute;
+  top: calc(100% + 9px);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #0b1533cf;
+  border-radius: 20px;
+  padding: 5px 12px;
+  white-space: nowrap;
+  font: 550 clamp(15px, 1.45vw, 22px) var(--title);
+  text-shadow: 0 1px 5px #071031;
+}
+#worlds button small {
+  display: inline-flex;
+  align-items: center;
+  color: #b9daff;
+  font:
+    900 0.76em 'Nunito Variable',
+    sans-serif;
+}
+#worlds button.here small {
+  color: var(--mint);
+}
+#worlds button:is(:hover, :focus-visible, .selected) > span {
+  color: var(--gold);
+}
+#approach {
+  position: absolute;
+  bottom: max(2.5%, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-shadow: 0 2px 5px #040925;
+  color: #d4e4ff;
+  justify-content: center;
+}
+#approach.chosen-world {
+  background: var(--glass);
+  padding: 8px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 23px;
+}
+#approach section {
+  font: 600 19px var(--title);
+  color: var(--white);
+  margin-right: 5px;
+}
+#approach small {
+  display: block;
+  font:
+    800 13px 'Nunito Variable',
+    sans-serif;
+}
+#approach .primary {
+  text-shadow: none;
+}
+@media (max-width: 760px), (max-height: 520px) {
+  #worlds button > span {
+    font-size: 14px;
+    gap: 4px;
+    padding: 4px 7px;
+  }
+  #approach {
+    font-size: 13px;
+    gap: 5px;
+  }
+  #approach section {
+    font-size: 15px;
+  }
+  #approach .primary {
+    padding: 7px;
+  }
+  #approach.chosen-world {
+    padding: 5px 9px;
+  }
+  #systemBar,
+  #systemBar h2,
+  #systemBar span {
+    gap: 6px;
+  }
+  #systemBar span .art {
+    margin-right: 0;
+  }
+  #systemBar {
+    font-size: 15px;
+  }
+}
+@media (max-height: 520px) {
+  #systemBar {
+    top: 2%;
+    left: 1%;
+    right: 1%;
+  }
+  #systemBar h2 {
+    font-size: 16px;
+  }
+  #approach {
+    bottom: 1.5%;
+    left: auto;
+    right: 2%;
+    transform: none;
+  }
+  #worlds button > span {
+    top: calc(100% + 4px);
+    font-size: 12px;
+  }
+}
+
+@media (orientation: portrait) {
+  #worlds button[data-world='0'] > span {
+    top: auto;
+    bottom: calc(100% + 10px);
+  }
+}

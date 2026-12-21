@@ -1,6 +1,7 @@
+import { node, validNetwork } from './network.ts'
 import { maxBends } from './belts.ts'
 import { goods, machines, kinds, orders, realms, studies, type Stock } from './catalog.ts'
-import { canRoute, find, type Game } from './sim.ts'
+import { canRoute, find, legacyStart, type Game } from './sim.ts'
 
 const key = 'pocket-industries.save.v1'
 const positive = (n: number) => Number.isFinite(n) && n >= 0
@@ -18,6 +19,7 @@ export function decode(text: string): Game {
     if (!ok) throw new Error('Invalid save')
   }
   check(g.version === 1 && stockOk(g.bag) && stockOk(g.delivered))
+  check(g.learned === undefined || (Array.isArray(g.learned) && g.learned.every((k) => goods.includes(k))))
   check(whole(g.stamp) && positive(g.clock) && whole(g.order) && g.order <= orders.length)
   check(g.landingNoticeSeen === undefined || typeof g.landingNoticeSeen === 'boolean')
   check(typeof g.sound === 'boolean' && ['auto', 'high', 'low'].includes(g.quality))
@@ -30,12 +32,21 @@ export function decode(text: string): Game {
   for (const [id, c] of g.planets.entries()) {
     check(whole(c.climate) && c.climate < realms.length && c.id === id && whole(c.seed) && whole(c.nextId))
     check(Array.isArray(c.sites) && Array.isArray(c.cargo))
+    if (c.junctions === undefined) c.junctions = []
+    check(Array.isArray(c.junctions))
+    for (const j of c.junctions) {
+      check(
+        whole(j.id) && j.id < c.nextId && validDirection(j.at) && Array.isArray(j.links) && j.links.length,
+      )
+      check(j.next && typeof j.next === 'object' && Object.values(j.next).every(whole))
+      for (const l of j.links) check(whole(l.target) && (l.bends === undefined || validBends(l.bends)))
+    }
     if (c.sites.length === 0) {
-      check(c.nextId === 0 && c.cargo.length === 0)
+      check(c.nextId === 0 && c.cargo.length === 0 && !c.junctions.length)
       continue
     }
     check(c.sites[0]?.kind === 'hub' && c.sites[0]?.id === 0)
-    check(new Set(c.sites.map((s) => s.id)).size === c.sites.length)
+    check(new Set([...c.sites, ...c.junctions].map((s) => s.id)).size === c.sites.length + c.junctions.length)
     for (const s of c.sites) {
       check(
         whole(s.id) &&
@@ -55,21 +66,52 @@ export function decode(text: string): Game {
       // Older saves used 0 even for windmills and the Starport itself.
       if (s.target === 0 && !machines[s.kind].output) s.target = null
       if (s.target !== null) {
-        const dest = find(c, s.target)
-        check(dest && canRoute(s, dest))
+        check(machines[s.kind].output && node(c, s.target))
       }
       check(s.kind !== 'hub' || !s.id)
       check(!s.longArc || (s.target !== null && machines[s.kind].output))
       check([s.importStock, s.longArc, s.bonus].every((v) => v === undefined || typeof v === 'boolean'))
     }
+    check(validNetwork(c))
     for (const p of c.cargo) {
       const a = find(c, p.from)!,
         b = find(c, p.to)!
       check(a && b && canRoute(a, b) && machines[a.kind].output === p.item)
       check(positive(p.t) && p.t <= 1 && positive(p.duration) && p.duration > 0)
+      if (p.path !== undefined) {
+        check(
+          Array.isArray(p.path) &&
+            p.path.length >= 2 &&
+            p.path[0].from === p.from &&
+            p.path.at(-1)?.to === p.to,
+        )
+        for (const [i, l] of p.path.entries()) {
+          check(
+            whole(l.from) &&
+              whole(l.to) &&
+              l.from < c.nextId &&
+              l.to < c.nextId &&
+              validDirection(l.start) &&
+              validDirection(l.end),
+          )
+          check(!i || p.path[i - 1].to === l.from)
+          check((l.bends === undefined || validBends(l.bends)) && !l.longArc)
+        }
+      }
       check(p.bends === undefined || validBends(p.bends))
       check(p.longArc === undefined || typeof p.longArc === 'boolean')
     }
+  }
+  // Grandfather each previously unlocked recipe. Unlearned ones follow
+  // the same workshop progression as a new campaign.
+  if (g.learned === undefined) {
+    g.learned = []
+    const established = legacyStart(g) || g.planets.length >= 2
+    if (g.planets[0].sites.length) g.learned.push('nectar')
+    if (established || g.delivered.nectar >= 1) g.learned.push('dew')
+    if (established || g.delivered.dew >= 1) g.learned.push('silk')
+    if (g.planets.length >= 2 || g.delivered.silk >= 3) g.learned.push('wisp')
+    if (g.planets.length >= 3) g.learned.push('seed')
   }
   return g
 }

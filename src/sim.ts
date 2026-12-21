@@ -1,6 +1,9 @@
-import { beltLength, maxBends } from './belts.ts'
+import { destinations, dispatch, distance, prune, type Junction, type Segment } from './network.ts'
+import { maxBends } from './belts.ts'
 import {
   machines,
+  realms,
+  kinds,
   orders,
   stock,
   studies,
@@ -29,6 +32,7 @@ export interface Building {
   bends?: Direction[]
 }
 export interface Parcel {
+  path?: Segment[]
   from: number
   to: number
   item: Item
@@ -40,6 +44,7 @@ export interface Parcel {
 export interface Colony {
   id: number
   sites: Building[]
+  junctions: Junction[]
   cargo: Parcel[]
   nextId: number
   seed: number
@@ -47,6 +52,7 @@ export interface Colony {
 }
 export interface Game {
   version: 1
+  learned: Item[]
   planets: Colony[]
   here: number
   bag: Stock
@@ -63,6 +69,7 @@ export interface Game {
 export function fresh(): Game {
   return {
     version: 1,
+    learned: [],
     planets: [],
     here: 0,
     bag: { ...stock(), coin: 240 },
@@ -77,7 +84,7 @@ export function fresh(): Game {
   }
 }
 export function colony(id: number, seed = 0, climate = id): Colony {
-  return { id, sites: [], cargo: [], nextId: 0, seed, climate }
+  return { id, sites: [], junctions: [], cargo: [], nextId: 0, seed, climate }
 }
 export const current = (g: Game) => g.planets[g.here]
 export const find = (c: Colony, id: number) => c.sites.find((s) => s.id === id)
@@ -119,6 +126,7 @@ export function route(c: Colony, source: Building, dest: Building | null, bends?
   if (bends) source.bends = bends.map((p) => [...p])
   else delete source.bends
   source.longArc = false
+  if (c.junctions.length) prune(c)
   return true
 }
 
@@ -126,7 +134,7 @@ export function recycle(g: Game, b: Building) {
   const c = current(g)
   if (b.id === 0 || !c.sites.includes(b)) return
   c.sites = c.sites.filter((s) => s !== b)
-  for (const s of c.sites) if (s.target === b.id) route(c, s, null)
+  prune(c)
   // Dismantling a line sends its remaining freight to storage.
   c.cargo = c.cargo.filter((p) => {
     if (p.from !== b.id && p.to !== b.id) return true
@@ -146,17 +154,40 @@ export function spend(s: Stock, c: Cost) {
 // Older saves had a pre-built Starport and suppliers. Preserve their
 // existing production options without granting free sites on any new world.
 export const legacyStart = (g: Game) => !!g.planets[0]?.sites[0]?.starter
+export const crafts = kinds.filter((k) => machines[k].output)
+export function craftAvailable(g: Game, kind: Kind) {
+  if (!current(g)?.sites.length || !machines[kind].output) return false
+  if (kind === 'spire') return g.planets.length >= 3
+  if (kind === 'hatchery') return g.delivered.silk >= 3 || g.planets.length >= 2
+  if (kind === 'pump') return g.learned.includes('nectar')
+  if (kind === 'mill') return g.learned.includes('dew')
+  return true
+}
+export function handcraft(g: Game, kind: Kind) {
+  const { needs, output } = machines[kind]
+  if (!output || !craftAvailable(g, kind) || !spend(g.bag, needs)) return false
+  g.bag[output]++
+  if (!g.learned.includes(output)) g.learned.push(output)
+  return true
+}
+
+export function settle(g: Game, id: number) {
+  if (id !== g.planets.length || !realms[id] || id === 0 || !spend(g.bag, { wisp: realms[id].cost }))
+    return false
+  g.planets.push(colony(id))
+  return true
+}
+
 export function unlockHint(g: Game, k: Kind) {
   const landed = !!current(g)?.sites.length
   if (k === 'hub') return landed ? 'This planet already has a Starport' : undefined
   if (!landed) return 'Place a Starport'
-  if (k === 'spire' && g.planets.length < 3) return 'Reclaim Honeyvale'
-  if (g.planets.length >= 2) return
-  if (k === 'hatchery' && g.delivered.silk < 3) return 'Deliver 3 silk'
-  if (legacyStart(g)) return
-  if (k === 'pump' && g.delivered.nectar < 1) return 'Deliver your first nectar'
-  if (k === 'mill' && g.delivered.dew < 1) return 'Deliver your first dew'
-  if (k === 'wind' && g.delivered.silk < 1) return 'Deliver your first silk'
+  if (k === 'spire' && g.planets.length < 3) return 'Settle Honeyvale'
+  if (k === 'hatchery' && g.delivered.silk < 3 && g.planets.length < 2) return 'Deliver 3 silk'
+  const item = machines[k].output
+  if (item && !g.learned.includes(item)) return 'Make ' + item + ' in the workshop'
+  if (k === 'wind' && g.delivered.silk < 1 && !legacyStart(g) && g.planets.length < 2)
+    return 'Deliver your first silk'
 }
 export const unlocked = (g: Game, k: Kind) => !unlockHint(g, k)
 export const upgradeCost = (s: Building) =>
@@ -189,7 +220,9 @@ export function rate(g: Game, c: Colony, s: Building) {
 }
 export function missing(c: Colony, s: Building) {
   return entries(machines[s.kind].needs)
-    .filter(([item]) => !c.sites.some((b) => b.target === s.id && machines[b.kind].output === item))
+    .filter(
+      ([item]) => !c.sites.some((b) => machines[b.kind].output === item && destinations(c, b).includes(s)),
+    )
     .map(([k]) => k)
 }
 function deposit(g: Game, item: Item, count = 1) {
@@ -215,18 +248,17 @@ function tickColony(g: Game, c: Colony, dt: number) {
     if (!spec.output || s.target === null) continue
     s.progress = Math.min(1, s.progress + (dt * rate(g, c, s) * efficiency) / spec.period)
     if (s.progress < 1) continue
-    const dest = find(c, s.target)!
     const item = spec.output
-    if (dest.id !== 0) {
-      // Reserve space for parcels on the way. A full input stops the line
-      // before it consumes ingredients or draws from the shared vault.
+    const trip = dispatch(c, s, item, (dest) => {
+      if (!dest.id) return true
       const capacity = machines[dest.kind].needs[item]! * 2
       const reserved = c.cargo.reduce(
         (sum, p) => sum + (p.to === dest.id && p.item === item ? (p.longArc ? 2 : 1) : 0),
         0,
       )
-      if (dest.inputs[item] + reserved >= capacity) continue
-    }
+      return dest.inputs[item] + reserved + (s.longArc ? 2 : 1) <= capacity
+    })
+    if (!trip) continue
     if (s.importStock) {
       for (const [item, need] of entries(spec.needs)) {
         const amount = Math.max(0, need - s.inputs[item])
@@ -238,15 +270,16 @@ function tickColony(g: Game, c: Colony, dt: number) {
     }
     if (!spend(s.inputs, spec.needs)) continue
     s.progress = 0
-    const length = beltLength(s.at, dest.at, s.bends, s.longArc)
+    trip.commit()
+    const length = trip.path.reduce((sum, leg) => sum + distance(leg), 0)
     c.cargo.push({
       from: s.id,
-      to: dest.id,
+      to: trip.dest.id,
       item,
       t: 0,
       duration: 1.6 + length * 2.7,
       longArc: !!s.longArc,
-      ...(s.bends && !s.longArc ? { bends: s.bends } : {}),
+      ...(trip.path.length > 1 ? { path: trip.path } : s.bends && !s.longArc ? { bends: s.bends } : {}),
     })
   }
 }

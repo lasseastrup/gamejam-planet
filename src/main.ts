@@ -17,6 +17,9 @@ import {
 } from './catalog'
 import {
   fresh,
+  handcraft,
+  craftAvailable,
+  settle,
   colony,
   current,
   grid,
@@ -35,7 +38,8 @@ import {
   type Building,
   type Game,
 } from './sim'
-import { siege, pulse, fight, type Siege } from './battle'
+import { connect, isBuilding, isTap, beltPrice, removeSection, type Port } from './network'
+import { StarSystem } from './system'
 import { OrbitSky } from './sky'
 import { beltPort, burst, floating, paintFX, resizeEffects, type ConstructionOverlay } from './effects'
 import { enable, wake, tone, flourish } from './audio'
@@ -53,8 +57,7 @@ import {
   production,
   guide,
   settings,
-  atlas,
-  briefing,
+  workshop,
   tray,
   tip,
   tools,
@@ -76,7 +79,7 @@ let paused = false
 let speed = 1
 let building: Building | undefined
 let tool: Tool | undefined
-let supplier: Building | undefined
+let supplier: Port | undefined
 let stroke: Direction[] = []
 let drawing: number | undefined
 let snapEnabled = true,
@@ -84,8 +87,6 @@ let snapEnabled = true,
 let overlay: ConstructionOverlay | undefined
 let row: { kind: Kind; start: Direction; pointer?: number; plan?: Plan } | undefined
 let rowMarkup = ''
-let battle: Siege | undefined
-let aim: number | undefined
 let menu = ''
 let orderBody = ''
 let elapsed = 0,
@@ -144,6 +145,7 @@ function setup() {
 }
 resizeEffects()
 const view = setup()
+const system = new StarSystem(view, chooseWorld)
 const sky = new OrbitSky($('sky') as HTMLCanvasElement)
 enable(g.sound)
 function round(action: string, glyph: Glyph, title: string) {
@@ -207,14 +209,15 @@ function html(el: HTMLElement, value: string) {
 let shownTools: Tool[] = []
 function updateTray() {
   const available = visibleTools(g)
-  if (available.length === shownTools.length && available.every((k, i) => k === shownTools[i])) return
+  if ($('tools').dataset.tools === available.join(',')) return
   const fresh = shownTools.length
     ? available.filter((k) => !shownTools.includes(k) && k !== 'bulldoze' && k !== 'belt')
     : []
   shownTools = available
   const bar = $('tools')
+  bar.dataset.tools = available.join(',')
   bar.innerHTML = tray(available)
-  bar.style.setProperty('--count', String(available.length))
+  bar.style.setProperty('--count', String(bar.children.length))
   if (tool) bar.querySelector('[data-do="tool-' + tool + '"]')?.classList.add('active')
   for (const k of fresh) bar.querySelector('[data-do="tool-' + k + '"]')?.classList.add('unlocked')
   if (fresh.length === 1) {
@@ -265,6 +268,13 @@ function hud() {
         const i = Number(button.dataset.do!.split('-')[1])
         button.classList.toggle('available', g.research[i] < 5 && afford(g.bag, studyCost(g, i)))
       })
+    if (
+      menu === 'workshop' &&
+      craftAvailable(g, 'hatchery') &&
+      !dialog.querySelector('[data-do="make-hatchery"]')
+    ) {
+      show('workshop', 'Starport workshop', workshop(g))
+    }
     if (menu === 'order') {
       const content = ordersPage(g)
       if (content !== orderBody) show('order', 'Field orders', content)
@@ -274,13 +284,7 @@ function hud() {
     document.querySelectorAll<HTMLElement>('[data-price]').forEach((x) => {
       x.firstElementChild?.classList.toggle('bad', g.bag[x.dataset.item as Item] < Number(x.dataset.price))
     })
-  if (battle) {
-    const b = battle
-    $('wave').textContent = 'Wave ' + Math.max(1, b.wave) + ' / ' + realms[b.world].waves
-    $('health').textContent = 'Shield ' + b.shield + ' / 5'
-    $('pulse').textContent = b.cooldown > 0 ? 'Pulse · ' + Math.ceil(b.cooldown) + 's' : 'Pulse'
-    ;($('pulse') as HTMLButtonElement).disabled = b.cooldown > 0
-  }
+  if (system.active) system.update(g)
 }
 
 function cancel() {
@@ -309,7 +313,7 @@ function chooseSupplier() {
   view.highlight()
   $('message').hidden = true
   $('mode').hidden = false
-  $('mode').innerHTML = 'Drag from a supplier' + btn('cancel', 'Done', 'belt-done')
+  $('mode').innerHTML = 'Drag from a machine or belt' + btn('cancel', 'Done', 'belt-done')
 }
 function select(k: Tool) {
   if (tool === k) {
@@ -330,7 +334,7 @@ function select(k: Tool) {
   document.querySelector('[data-do="tool-' + k + '"]')?.classList.add('active')
   if (k === 'belt') chooseSupplier()
   else if (k === 'hub') mode('Free Starport · Choose a permanent site on land')
-  else if (k === 'bulldoze') mode('Choose a building to recycle')
+  else if (k === 'bulldoze') mode('Choose a building or belt section')
   else {
     cursor = undefined
     $('message').hidden = true
@@ -389,8 +393,8 @@ function showInspector(b: Building) {
   $('inspect').hidden = false
   hud()
 }
-function reroute(b: Building) {
-  if (!machines[b.kind].output) {
+function reroute(b: Port) {
+  if (isBuilding(b) && !machines[b.kind].output) {
     notify('Choose a building with an output')
     return
   }
@@ -399,11 +403,15 @@ function reroute(b: Building) {
   stroke = []
   $('message').hidden = true
   view.highlight(b.at)
-  mode(name(b.kind) + ' ' + art(machines[b.kind].output!) + ' · Draw to a target')
+  mode(
+    !isBuilding(b)
+      ? 'Split belt · Draw to a target'
+      : name(b.kind) + ' ' + art(machines[b.kind].output!) + ' · Draw to a target',
+  )
 }
 
 function beltAt(x: number, y: number) {
-  return beltPort(x, y) ?? view.pick(x, y).building
+  return beltPort(view, x, y)
 }
 
 function endStroke(x: number, y: number, dragged: boolean) {
@@ -411,7 +419,7 @@ function endStroke(x: number, y: number, dragged: boolean) {
   const at = view.surfaceAt(x, y)
   if (!supplier) {
     if (b) reroute(b)
-    else notify('Start on a supplier or its name')
+    else notify('Start on a supplier or belt')
     return
   }
   if (b === supplier || (!at && !b)) {
@@ -420,7 +428,12 @@ function endStroke(x: number, y: number, dragged: boolean) {
   }
   if (!b && at) {
     sampleStroke(stroke, at)
-    mode('Continue from the dot' + btn('restart', 'Redraw', 'belt-done'))
+    const price = beltPrice(g, supplier.at, at, smoothBends(supplier.at, stroke, at))
+    mode(
+      'Continue from the dot' +
+        item('coin', price, price > g.bag.coin) +
+        btn('restart', 'Redraw', 'belt-done'),
+    )
     return
   }
   if (!b) return
@@ -429,16 +442,25 @@ function endStroke(x: number, y: number, dragged: boolean) {
     return
   }
   const bends = smoothBends(supplier.at, stroke, b.at)
-  if (!route(current(g), supplier, b, bends)) {
-    const item = labels[machines[supplier.kind].output!]
+  const split = !isBuilding(supplier),
+    merge = !isBuilding(b)
+  const before = g.bag.coin
+  const error = connect(g, supplier, b, bends)
+  if (error) {
     if (dragged) chooseSupplier()
-    notify('Draw to a machine that uses ' + item + ' or the Starport')
+    notify(error)
     return
   }
   view.refreshBelts()
   tone(520, 780)
   burst(x, y, '#8cffd7', 6)
   chooseSupplier()
+  notify(
+    (split && merge ? 'Belts joined' : split ? 'Belt split' : merge ? 'Belts merged' : 'Belt built') +
+      ' · −' +
+      (before - g.bag.coin) +
+      ' crowns',
+  )
   hud()
   persist()
 }
@@ -468,81 +490,36 @@ function close() {
   uncommitted = undefined
   paused = false
 }
-function changeWorld(c = current(g)) {
+function changeWorld() {
   cancel()
-  view.battle = !!battle
-  view.load(c, g.quality)
+  view.load(current(g), g.quality)
   shownTools = []
-  if (!battle) header()
+  header()
+}
+function openSystem() {
+  if (system.active) return
+  if (dialog.open) close()
+  cancel()
+  cursor = undefined
+  contacts.clear()
+  stage.classList.remove('drag')
+  $('message').hidden = true
+  system.open(g)
 }
 function chooseWorld(id: number) {
-  if (id > g.planets.length) {
-    notify('Reclaim ' + planetName(g.planets.length) + ' first')
+  if (!system.ready) return
+  if (!g.planets[id]) {
+    system.select(g, id)
     return
   }
-  if (id === g.planets.length) {
-    show('brief', 'Orbital defense', briefing(id, g))
-    return
+  if (dialog.open) close()
+  if (g.here !== id) {
+    g.here = id
+    changeWorld()
+    persist()
   }
-  close()
-  g.here = id
-  changeWorld()
-  persist()
-}
-function startFight(id: number) {
-  if (id !== g.planets.length || g.bag.wisp < realms[id].cost) {
-    notify('Raise more wisps at a Hatchery')
-    return
-  }
-  close()
-  battle = siege(id, g.research[4])
-  changeWorld(colony(id))
-  $('hud').hidden = true
-  $('battle').hidden = false
-  $('battle').innerHTML =
-    '<div class="fightTop pane">' +
-    btn('retreat', icon('ArrowLeft') + 'Retreat') +
-    '<b id="wave"></b><span id="health"></span></div><div class="fightBottom"><b>Hold to focus fire</b><button id="pulse" data-do="pulse" class="primary">Pulse</button></div>'
-  hud()
-  tone(280, 860)
-}
-function finishFight(result: 'won' | 'lost' | 'retreat') {
-  if (!battle) return
-  const { world, kills } = battle
-  const r = realms[world]
-  if (result === 'won') {
-    g.bag.wisp -= r.cost
-    g.planets.push(view.colony)
-    g.here = world
-    flourish()
-    burst(innerWidth / 2, innerHeight / 2, '#83ffce', 44)
-  } else tone(370, 140)
-  aim = battle = undefined
-  $('battle').hidden = true
-  $('hud').hidden = false
-  changeWorld()
-  persist()
-  if (result === 'won')
-    show(
-      'liberated',
-      r.name + ' reclaimed',
-      '<div class="feature planet"><img src="./worlds/' +
-        r.name +
-        '.webp" alt=""><h3>' +
-        r.bonus +
-        '</h3></div><p>Your wisps cleared ' +
-        kills +
-        ' spores. Place a free Starport to connect this world to your vault. Power is local to this world.</p>' +
-        btn('close', 'Start building', 'primary'),
-    )
-  if (result === 'lost')
-    show(
-      'lost',
-      'Shield broken',
-      '<p>Your fleet returned safely. Research Prism lenses for stronger attacks or focus the nearest spore before it reaches the shield.</p>' +
-        btn('fight-' + world, 'Try again', 'primary') +
-        btn('research', 'Research'),
-    )
+  system.land(g)
+  tone(280, 510)
 }
 function placement(plan: Plan, repeat = false) {
   const { kind: k, lots } = plan
@@ -595,8 +572,19 @@ function tap(x: number, y: number, repeat: boolean) {
   }
   const { building: b } = view.pick(x, y)
   if (tool === 'bulldoze') {
+    const hit = view.beltHit(x, y, true)
+    if (hit && isTap(hit) && (!b || beltAt(x, y) !== b)) {
+      show(
+        'cut',
+        'Remove belt section?',
+        '<p>Disconnected branches will also be removed. Moving cargo will finish its trip. Belt costs are permanent.</p>' +
+          btn('cut-' + hit.segment.from + '-' + hit.segment.to, 'Remove section', 'danger') +
+          btn('close', 'Cancel'),
+      )
+      return
+    }
     if (!b?.id) {
-      notify('Choose a machine other than the Starport')
+      notify('Choose a belt or a machine other than the Starport')
       return
     }
     building = b
@@ -770,20 +758,51 @@ function act(action: string) {
       showInspector(s)
       break
     }
+    case 'workshop':
+      cancel()
+      show('workshop', 'Starport workshop', workshop(g))
+      break
+    case 'make': {
+      const kind = arg as Kind
+      const output = machines[kind].output!
+      const first = !g.learned.includes(output)
+      if (!handcraft(g, kind)) {
+        notify('Gather the highlighted ingredients first')
+        break
+      }
+      if (first) show('workshop', 'Starport workshop', workshop(g))
+      hud()
+      if (first) notify(name(kind) + ' unlocked')
+      else tone(550, 720)
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        dialog
+          .querySelector('[data-total="' + output + '"]')
+          ?.parentElement?.animate(
+            [{ transform: 'scale(1.38)', color: '#ffdd73' }, { transform: 'scale(1)' }],
+            { duration: 320, easing: 'ease-out' },
+          )
+      persist()
+      break
+    }
+    case 'cut':
+      removeSection(c, n, Number(action.split('-')[2]))
+      close()
+      cancel()
+      view.refreshBelts()
+      hud()
+      persist()
+      break
     case 'map':
-      show('map', 'Star map', atlas(g))
+      openSystem()
       break
     case 'world':
       chooseWorld(n)
       break
-    case 'fight':
-      startFight(n)
-      break
-    case 'pulse':
-      if (battle && pulse(battle)) tone(720, 100)
-      break
-    case 'retreat':
-      finishFight('retreat')
+    case 'settle':
+      if (system.ready && settle(g, n)) {
+        flourish()
+        chooseWorld(n)
+      } else notify('Raise more wisps first')
       break
     case 'garden':
       show(
@@ -816,6 +835,7 @@ function act(action: string) {
       }
       const seed = crypto.getRandomValues(new Uint32Array(1))[0]
       g.planets.push(colony(g.planets.length, seed, n))
+      system.populate(g)
       chooseWorld(g.planets.length - 1)
       flourish()
       break
@@ -913,9 +933,6 @@ function act(action: string) {
       break
   }
 }
-function aimAt(e: PointerEvent) {
-  aim = Math.atan2(e.clientY - view.center.y, e.clientX - view.center.x)
-}
 document.addEventListener('pointerdown', wake)
 document.addEventListener('click', (e) => {
   const button = (e.target as Element).closest<HTMLElement>('[data-do]')
@@ -933,7 +950,7 @@ dialog.oncancel = (e) => {
   e.preventDefault()
   close()
 }
-type Contact = { x: number; y: number; moved: boolean; port?: Building; from?: Direction }
+type Contact = { x: number; y: number; moved: boolean; port?: Port; from?: Direction }
 const contacts = new Map<number, Contact>()
 let cursor: { x: number; y: number } | undefined
 
@@ -1034,25 +1051,25 @@ function setAlt(held: boolean) {
 // or activate an inspector which just opened under the finger.
 stage.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false })
 stage.onpointerdown = (e) => {
-  if (e.button || paused || contacts.size >= (battle ? 1 : 2)) return
+  if (e.button || paused || system.active || contacts.size >= 2) return
   stage.setPointerCapture(e.pointerId)
   if (!contacts.size) view.camera.stop()
   const x = e.clientX,
     y = e.clientY
   const touch: Contact = { x, y, moved: false }
-  if (!battle && isMachine(tool) && !contacts.size) {
+  if (isMachine(tool) && !contacts.size) {
     setAlt(e.altKey)
     touch.from = view.surfaceAt(x, y, true)
   }
-  if (!battle && tool === 'belt' && contacts.size === 0) {
+  if (tool === 'belt' && contacts.size === 0) {
     const port = beltAt(x, y)
-    const tip = stroke.at(-1)
+    const tip = stroke.at(-1) ?? supplier?.at
     const dot = tip && view.screen(tip, 0.013)
-    if (supplier && dot && Math.hypot(dot.x - x, dot.y - y) < 23) touch.port = supplier
-    else if (port && machines[port.kind].output && (!supplier || port === supplier)) touch.port = port
+    if (supplier && dot && Math.hypot(dot.x - x, dot.y - y) < (stroke.length ? 23 : 10)) touch.port = supplier
+    else if (port && (!isBuilding(port) || machines[port.kind].output) && (!supplier || port === supplier))
+      touch.port = port
   }
   contacts.set(e.pointerId, touch)
-  if (battle) aimAt(e)
   if (contacts.size === 2) {
     if (drawing !== undefined) chooseSupplier()
     if (row?.pointer !== undefined) clearRow()
@@ -1064,10 +1081,7 @@ stage.onpointerdown = (e) => {
 }
 stage.onpointermove = (e) => {
   const point = contacts.get(e.pointerId)
-  if (battle) {
-    if (point) aimAt(e)
-    return
-  }
+  if (system.active) return
   const x = e.clientX,
     y = e.clientY
   if (isMachine(tool)) setAlt(e.altKey)
@@ -1109,6 +1123,15 @@ stage.onpointermove = (e) => {
       const at = view.surfaceAt(sample.clientX, sample.clientY)
       if (at) sampleStroke(stroke, at)
     }
+    if (supplier) {
+      const target = beltAt(x, y)
+      const at = target?.at ?? stroke.at(-1)
+      if (at) {
+        const price = beltPrice(g, supplier.at, at, smoothBends(supplier.at, stroke, at))
+        const action = target && !isBuilding(target) ? 'Merge' : isBuilding(supplier) ? 'Draw belt' : 'Split'
+        mode(action + ' ' + item('coin', price, price > g.bag.coin))
+      }
+    }
     return
   }
   if (!point.moved) {
@@ -1123,7 +1146,7 @@ stage.onpointermove = (e) => {
   view.camera.orbit(dx / contacts.size, dy / contacts.size, stage.clientHeight)
   if (pinch > 0) {
     const distance = pinchDistance()
-    if (distance > 0) view.camera.dolly(distance / pinch)
+    if (distance > 0 && view.camera.dolly(distance / pinch)) openSystem()
   }
 }
 function release(e: PointerEvent) {
@@ -1131,7 +1154,6 @@ function release(e: PointerEvent) {
   if (row?.pointer === e.pointerId) clearRow()
   if (drawing === e.pointerId) chooseSupplier()
   if (!contacts.size) {
-    aim = undefined
     stage.classList.remove('drag')
     if (isMachine(tool) && !row && e.pointerType === 'touch') previewPlacement()
   }
@@ -1141,7 +1163,7 @@ stage.onpointerup = (e) => {
   if (isMachine(tool)) setAlt(e.altKey)
   if (row?.pointer === e.pointerId) {
     previewRow(e.clientX, e.clientY)
-    if (!row.plan || !row.plan.lots.length || paused || battle || dialog.open) clearRow()
+    if (!row.plan || !row.plan.lots.length || paused || dialog.open) clearRow()
     else {
       row.pointer = undefined
       showRowCost(row.plan)
@@ -1150,11 +1172,11 @@ stage.onpointerup = (e) => {
   if (drawing === e.pointerId) {
     drawing = undefined
     cursor = undefined
-    if (!paused && !battle && !dialog.open) endStroke(e.clientX, e.clientY, true)
+    if (!paused && !dialog.open) endStroke(e.clientX, e.clientY, true)
     else chooseSupplier()
   }
   release(e)
-  if (point && !point.moved && !battle && !paused) tap(e.clientX, e.clientY, e.shiftKey)
+  if (point && !point.moved && !paused) tap(e.clientX, e.clientY, e.shiftKey)
 }
 stage.onpointercancel = stage.onlostpointercapture = release
 stage.onpointerleave = () => {
@@ -1166,11 +1188,11 @@ stage.oncontextmenu = (e) => {
   cancel()
 }
 stage.onwheel = (e) => {
-  if (battle || paused) return
+  if (system.active || paused) return
   e.preventDefault()
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stage.clientHeight : 1
   if (drawing !== undefined || row?.pointer !== undefined) return
-  view.camera.dolly(0.95 ** (e.deltaY * unit * 0.009))
+  if (view.camera.dolly(0.95 ** (e.deltaY * unit * 0.009))) openSystem()
 }
 window.addEventListener('blur', () => setAlt(false))
 document.addEventListener('keyup', (e) => {
@@ -1191,12 +1213,8 @@ document.addEventListener('keydown', (e) => {
     return
   }
   wake()
-  if (battle) {
-    if (e.code === 'Space') {
-      e.preventDefault()
-      act('pulse')
-    }
-    if (e.key === 'Escape') act('retreat')
+  if (system.active) {
+    if (e.key === 'Escape') chooseWorld(g.here)
     return
   }
   if (
@@ -1259,7 +1277,7 @@ document.onvisibilitychange = () => {
     return
   }
   last = performance.now()
-  if (!paused && !battle && !storageError) {
+  if (!paused && !storageError) {
     returned()
     if (away > 60 && earnings > 0) notify('While away · +' + num(earnings) + ' crowns')
   }
@@ -1272,18 +1290,13 @@ function frame(now: number) {
   if (!paused && !document.hidden) {
     if (view.advanceCamera(dt) && (cursor || (isMachine(tool) && !contacts.size))) previewPlacement()
     elapsed += dt
-    bank += dt * (battle ? 1 : speed)
-    // A Seed spire cannot import the fleet currently defending another world.
+    bank += dt * speed
     const oldCoins = g.delivered.coin
-    const reserved = battle ? realms[battle.world].cost : 0
-    g.bag.wisp -= reserved
     while (bank >= 0.1) {
       tick(g, 0.1)
       bank -= 0.1
     }
-    g.bag.wisp += reserved
     if (
-      !battle &&
       !dialog.open &&
       !$('hud').hidden &&
       g.planets.length === 1 &&
@@ -1302,29 +1315,22 @@ function frame(now: number) {
         lastFloat = elapsed
       }
     }
-    if (battle) {
-      const shield = battle.shield,
-        kills = battle.kills
-      const result = fight(battle, Math.min(dt, 0.1), aim)
-      if (battle.shield < shield) tone(180, 60)
-      if (battle.kills > kills) tone(600, 930)
-      if (result) finishFight(result)
-    }
     if (elapsed > nextHud) {
       hud()
       nextHud = elapsed + 0.24
     }
-    sky.draw(view.camera.quaternion)
-    view.draw(elapsed, dt, bank)
-    paintFX(
-      elapsed,
-      dt,
-      view,
-      battle,
-      aim,
-      tool === 'belt' ? { supplier, cursor, stroke, drawing: drawing !== undefined } : undefined,
-      overlay,
-    )
+    sky.draw(system.active ? system.sky : view.camera.quaternion)
+    if (system.active) system.draw(g, elapsed, dt)
+    if (!system.ready) {
+      view.draw(elapsed, dt, bank)
+      paintFX(
+        elapsed,
+        dt,
+        view,
+        tool === 'belt' ? { supplier, cursor, stroke, drawing: drawing !== undefined } : undefined,
+        overlay,
+      )
+    }
     if (elapsed - lastSaved > 5) {
       persist()
       lastSaved = elapsed

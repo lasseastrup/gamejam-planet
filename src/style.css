@@ -770,8 +770,7 @@ dialog .feature > .art {
 .primary,
 .secondary,
 .danger,
-.flow button,
-.fightTop button {
+.flow button {
   border-radius: 14px;
   padding: 12px 17px;
   font-weight: 950;
@@ -843,39 +842,6 @@ dialog .feature > .art {
 .chosen {
   color: var(--ink);
   background: var(--mint);
-}
-#battle {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-}
-#battle button {
-  pointer-events: auto;
-}
-#battle > div {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-.fightTop {
-  top: 3%;
-  border-radius: 25px;
-  padding: 5px 22px 5px 0;
-}
-#health {
-  color: var(--mint);
-}
-.fightBottom {
-  bottom: 4%;
-  text-shadow: 0 2px 3px #080f22;
-}
-.fightBottom button {
-  min-width: 120px;
 }
 @media (max-width: 1220px) {
   :root {
@@ -1116,13 +1082,6 @@ dialog .feature > .art {
   #hud:has(#inspect:not([hidden])) #side {
     visibility: hidden;
   }
-  #battle > div {
-    font-size: 14px;
-    gap: 10px;
-  }
-  .fightBottom button {
-    min-width: 90px;
-  }
   dialog article {
     padding: 15px;
   }
@@ -1269,5 +1228,72 @@ dialog .feature > .art {
   }
   #mode {
     bottom: calc(100% + 64px);
+  }
+}
+
+#tools [data-do='workshop'] {
+  background: linear-gradient(#63425a, #30274b);
+  border-color: #ffbf676e;
+  color: #ffe497;
+}
+#tools [data-do='workshop'] svg {
+  height: 53%;
+  width: 58%;
+  color: #fff3bb;
+  fill: #ffb131;
+  filter: drop-shadow(0 3px #943c29);
+}
+.craft {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.craft .tile {
+  flex: 1;
+  gap: 9px;
+  min-width: 0;
+}
+.craft .tile > .art {
+  width: 38px;
+  height: 38px;
+}
+.craft .plan {
+  flex-direction: column;
+  width: 24%;
+  font-size: 12px;
+  gap: 0;
+  color: var(--mint);
+  font-weight: 900;
+}
+.craft .plan img {
+  height: 38px;
+}
+.craft small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.craft .cost .art {
+  width: 19px;
+  height: 19px;
+}
+.craft .tile:hover {
+  background: #5e90b341;
+}
+
+@media (max-width: 430px) {
+  #tools:has([data-do='tool-hatchery']) [data-do='workshop'] span {
+    font-size: 0;
+  }
+  #tools:has([data-do='tool-hatchery']) [data-do='workshop'] span:after {
+    content: 'Craft';
+    font-size: 10px;
+  }
+  .craft .tile {
+    padding: 10px;
+    gap: 6px;
+  }
+  .craft .plan {
+    font-size: 11px;
   }
 }

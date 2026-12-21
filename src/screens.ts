@@ -1,3 +1,4 @@
+import { destinations } from './network'
 import { icon, art, model } from './art'
 import {
   goods,
@@ -13,6 +14,8 @@ import {
 } from './catalog'
 import {
   current,
+  crafts,
+  craftAvailable,
   entries,
   grid,
   missing,
@@ -80,25 +83,82 @@ export const progress = (a: number, b: number) =>
   ' / ' +
   b +
   '</b></div>'
+const actions: Partial<Record<Kind, string>> = {
+  apiary: 'Gather nectar',
+  pump: 'Collect dew',
+  mill: 'Spin silk',
+  hatchery: 'Raise a wisp',
+  spire: 'Grow a Worldseed',
+}
+export function workshop(g: Game) {
+  const recipes = crafts.filter((k) => craftAvailable(g, k))
+  const next = crafts.find((k) => !recipes.includes(k))
+  return (
+    '<p>Make one by hand to learn its machine. Your goods go into the vault. Belt deliveries to the Starport earn crowns and count toward orders.</p><div class="row flow">' +
+    goods
+      .slice(1)
+      .map((k) => total(k, g))
+      .join('') +
+    '</div>' +
+    recipes
+      .map((k) => {
+        const { output, needs } = machines[k]
+        const learned = unlocked(g, k)
+        const recipe = costs(needs, g) || 'Gather by hand'
+        return (
+          '<div class="craft">' +
+          btn(
+            'make-' + k,
+            art(output!) +
+              '<section>' +
+              actions[k] +
+              '<small>' +
+              recipe +
+              '</small></section>' +
+              icon('Plus'),
+            'tile',
+          ) +
+          (learned
+            ? btn('plan-' + k, model(k) + 'Build ' + name(k), 'plan')
+            : '<div class="plan">' + model(k) + '<br>' + name(k) + '</div>') +
+          '</div>'
+        )
+      })
+      .join('') +
+    (next
+      ? '<small>' +
+        icon('LockKeyhole') +
+        ' ' +
+        (next === 'hatchery'
+          ? 'Deliver 3 silk by belt'
+          : next === 'spire'
+            ? 'Settle Honeyvale'
+            : next === 'pump'
+              ? 'Gather nectar'
+              : 'Collect dew') +
+        ' to learn the next recipe.</small>'
+      : '')
+  )
+}
 const tutorial = [
-  'Build a Silk mill on land between your suppliers and the Starport. You can redraw your first two belts to feed it.',
-  'Draw a new belt from the Apiary to the Silk mill. Redirect the Dew pump to the mill too. Finish with a belt from the mill to the Starport. The first spool unlocks Windmills. The third unlocks the Hatchery.',
-  'Build a Windmill to expand the grid, a Hatchery on land and a second Dew pump on water. Leave the first pump supplying your mill.',
-  'Use Belt to redirect the Silk mill to the Hatchery. Connect the second Dew pump to the Hatchery, then the Hatchery to the Starport. Each wisp delivered joins your fleet.',
-  'Open the star map and choose Lagoon. Hold over attacking spores to focus your wisps. Use Pulse if a group gets too close.',
+  'Place a Silk mill on land. Leave room for an Apiary near trees and a Dew pump on water.',
+  'Draw belts from an Apiary and a Dew pump to the Silk mill. Run a belt from the mill to your Starport. Only deliveries count. One spool unlocks Windmills and three teach you how to raise a wisp.',
+  'Build a Windmill to expand the grid, then place a Hatchery on land. You can share your existing pump by splitting its belt.',
+  'Draw a branch from the dew belt to the Hatchery. Connect the Silk mill to the Hatchery, then the Hatchery to the Starport.',
+  'Zoom all the way out and choose Lagoon. Spend four wisps to settle it.',
   'Place a free Starport on Lagoon, then build three machines. Each planet has its own power grid. Starports share the vault.',
   'Open Research. All studies benefit every planet, including future settlements.',
-  'Assemble 10 wisps at your Starports. Upgrade Prism lenses if you need more firepower.',
+  'Save 10 wisps to settle Honeyvale. It doubles nectar production.',
   'Connect an Apiary and a Hatchery to your Seed spire, or enable imports to use your stockpile. Run a belt from the spire to the Starport.',
-  'Raise 18 wisps to clear the ice world. A Seed spire can consume them first. Redirect the Hatchery belt if you need to.',
-  'Bring 32 wisps. Keep your beam on the largest spores and plan your Pulse for the final wave.',
+  'Raise 18 wisps to settle the ice world. Switch off imports at the Seed spire to save up wisps.',
+  'Settle Rosewood with 32 wisps. Hatcheries here work twice as fast.',
   'Spend five Worldseeds on the star map to germinate your own planet. Each new world makes production 15% faster everywhere.',
 ]
 // Teach the first production loop within the first field order, so existing
 // campaigns keep their order numbers and rewards.
 export function foundingStep(
   g: Game,
-): { title: string; hint: string; detail: string; action?: Tool } | undefined {
+): { title: string; hint: string; detail: string; action?: Tool | 'workshop' } | undefined {
   const { sites } = current(g)
   if (!sites.length)
     return {
@@ -108,35 +168,24 @@ export function foundingStep(
         'Choose a permanent home for your Starport. It supplies four power and connects this planet to your vault. A spot near trees and water leaves room for your first belts.',
       action: 'hub',
     }
-  if (g.order !== 0 || unlocked(g, 'mill')) return
-  const nectar = !unlocked(g, 'pump')
-  const source = nectar ? 'apiary' : 'pump'
-  const title = nectar ? 'First nectar' : 'Fresh water'
-  const supplies = sites.filter((b) => b.kind === source)
-  if (!supplies.length)
+  const kind = crafts.find((k) => craftAvailable(g, k) && !unlocked(g, k))
+  if (
+    kind &&
+    ((g.order === 0 && kind !== 'hatchery' && kind !== 'spire') ||
+      (kind === 'hatchery' && g.order === 2) ||
+      (kind === 'spire' && g.order === 8))
+  )
     return {
-      title,
-      hint: nectar ? 'Build an Apiary near trees.' : 'Build a Dew pump on water.',
-      detail: nectar
-        ? 'Place an Apiary on land. Nearby trees help it gather nectar faster. Your first delivery unlocks the Dew pump.'
-        : 'Pick a patch of shallow water for a faster Dew pump. Deliver dew to unlock the Silk mill.',
-      action: source,
-    }
-  if (!supplies.some((s) => s.target === 0))
-    return {
-      title,
-      hint: 'Draw · ' + name(source) + ' → Starport',
+      title: actions[kind]!,
+      hint: 'Learn the ' + name(kind) + ' in the workshop.',
       detail:
-        'Select Belt and drag from the ' +
-        name(source) +
-        ' or its label to the Starport. Curve the line around the landscape and release on the highlighted target.',
-      action: 'belt',
+        'Open your Starport workshop and choose “' +
+        actions[kind] +
+        '”. Make one by hand, then build the ' +
+        name(kind) +
+        ' to automate it. Connect its output by belt to start production.',
+      action: 'workshop',
     }
-  return {
-    title,
-    hint: nectar ? 'Deliver nectar for the Dew pump.' : 'Deliver dew for the Silk mill.',
-    detail: 'Your line is running. The next building appears when the first shipment reaches your Starport.',
-  }
 }
 
 function beltHint(g: Game) {
@@ -145,7 +194,7 @@ function beltHint(g: Game) {
   const c = current(g)
   const sites = c.sites.filter((b) => b.kind === product)
   if (!sites.length) return
-  const line = sites.find((b) => b.target === 0) ?? sites[0]
+  const line = sites.find((b) => destinations(c, b).some((d) => !d.id)) ?? sites[0]
   if (!line.importStock) {
     const input = missing(c, line)[0]
     if (input) {
@@ -157,11 +206,11 @@ function beltHint(g: Game) {
         input === 'dew' &&
         product === 'hatchery'
       )
-        return 'Build a second Dew pump on water.'
+        return 'Split a dew belt to the Hatchery.'
       return 'Draw · ' + name(source) + ' → ' + name(product)
     }
   }
-  if (line.target !== 0) return 'Draw · ' + name(product) + ' → Starport'
+  if (!destinations(c, line).some((d) => !d.id)) return 'Draw · ' + name(product) + ' → Starport'
 }
 
 export function orderContent(g: Game) {
@@ -208,24 +257,26 @@ export function ordersPage(g: Game) {
   if (step)
     return (
       '<div class="feature">' +
-      (step.action ? model(step.action) : art('task')) +
+      (step.action && step.action !== 'workshop' ? model(step.action) : art('task')) +
       '<h2>' +
       step.title +
       '</h2></div><p>' +
       step.detail +
       '</p>' +
-      (step.action
-        ? btn(
-            'plan-' + step.action,
-            step.action === 'belt' ? 'Draw belt' : 'Place ' + name(step.action),
-            'primary',
-          )
-        : btn('close', 'Back to work', 'primary'))
+      (step.action === 'workshop'
+        ? btn('workshop', 'Open workshop', 'primary')
+        : step.action
+          ? btn(
+              'plan-' + step.action,
+              step.action === 'belt' ? 'Draw belt' : 'Place ' + name(step.action),
+              'primary',
+            )
+          : btn('close', 'Back to work', 'primary'))
     )
   const o = orders[g.order]
   if (!o)
     return (
-      '<p>The five wild worlds are free. Grow new planets and power a larger industry.</p>' +
+      '<p>All five worlds are settled. Grow new planets and power a larger industry.</p>' +
       btn('map', 'Grow worlds', 'primary')
     )
   return (
@@ -255,28 +306,35 @@ export function ordersPage(g: Game) {
   )
 }
 export function tray(available: Tool[]) {
-  return available
-    .map(
-      (k) =>
-        '<button data-do="tool-' +
-        k +
-        '" aria-label="' +
-        name(k) +
-        '"><kbd>' +
-        (k === 'hub' ? 1 : tools.indexOf(k) + 1) +
-        '</kbd>' +
-        model(k) +
-        '<span>' +
-        name(k) +
-        '</span></button>',
-    )
-    .join('')
+  return (
+    (available.includes('hub')
+      ? ''
+      : '<button data-do="workshop" aria-label="Workshop">' +
+        icon('Hammer') +
+        '<span>Workshop</span></button>') +
+    available
+      .map(
+        (k) =>
+          '<button data-do="tool-' +
+          k +
+          '" aria-label="' +
+          name(k) +
+          '"><kbd>' +
+          (k === 'hub' ? 1 : tools.indexOf(k) + 1) +
+          '</kbd>' +
+          model(k) +
+          '<span>' +
+          name(k) +
+          '</span></button>',
+      )
+      .join('')
+  )
 }
 export function tip(g: Game, k: Tool) {
   if (k === 'belt')
-    return '<h3>Route cargo</h3><p>Draw from a supplier to a highlighted destination. Lift on open terrain to continue later. Belts are free.</p>'
+    return '<h3>Route cargo</h3><p>Drag onto a belt to merge or from a belt to split. Longer lines cost more crowns. Lift on open terrain to continue later.</p>'
   if (k === 'bulldoze')
-    return '<h3>Recycle</h3><p>Recover the crowns you spent on a building and its upgrades.</p>'
+    return '<h3>Recycle</h3><p>Remove a belt section or recover the cost of a building and its upgrades.</p>'
   if (k === 'hub')
     return '<h3>Starport · Free</h3><p>Place once on land. Provides four power and access to your vault. Its location is permanent.</p>'
   const spec = machines[k]
@@ -301,12 +359,16 @@ export function tip(g: Game, k: Tool) {
       : '<b class="gold">' + unlockHint(g, k) + '</b>')
   )
 }
+function routeLabel(c: ReturnType<typeof current>, b: Building) {
+  const ends = destinations(c, b)
+  return ends.length === 1 ? name(ends[0].kind) : ends.length + ' destinations'
+}
 export function inspect(g: Game, s: Building) {
   const c = current(g),
     spec = machines[s.kind]
   const needs = missing(c, s)
   const speed = rate(g, c, s) * grid(c).efficiency
-  const destination = s.target === null ? undefined : find(c, s.target)
+  const destination = s.target !== null
   const count = entries(spec.needs)
     .map(
       ([item, n]) =>
@@ -355,9 +417,7 @@ export function inspect(g: Game, s: Building) {
       ? '<div class="row">' +
         btn(
           'reroute',
-          model('belt') +
-            (destination ? 'To ' + name(destination.kind) : 'Build belt') +
-            icon('ChevronRight'),
+          model('belt') + (destination ? 'To ' + routeLabel(c, s) : 'Build belt') + icon('ChevronRight'),
           'link',
         ) +
         (destination
@@ -367,14 +427,17 @@ export function inspect(g: Game, s: Building) {
           : '') +
         '</div>'
       : '') +
-    (destination
+    (destination && (find(c, s.target!) || s.longArc)
       ? btn(
           'arc',
           icon('Orbit') + (s.longArc ? 'Long route on' : 'Long route') + ' · 2× cargo, +4 power',
           s.longArc ? 'good arc' : 'arc',
         )
       : '') +
-    (s.kind === 'hub' ? btn('tap', 'Collect ' + item('coin', s.level), 'primary') : '') +
+    (s.kind === 'hub'
+      ? btn('workshop', icon('Hammer') + 'Workshop') +
+        btn('tap', 'Collect ' + item('coin', s.level), 'primary')
+      : '') +
     (s.level < 6
       ? '<small>' +
         (spec.output
@@ -429,7 +492,7 @@ export function production(g: Game) {
               ? 'Needs ' + needs.map((k) => labels[k]).join(', ')
               : ((60 * rate(g, c, s) * power.efficiency * (s.longArc ? 2 : 1)) / spec.period).toFixed(1) +
                 '/min → ' +
-                name(find(c, s.target)!.kind)
+                routeLabel(c, s)
         return btn(
           'site-' + s.id,
           model(s.kind) +
@@ -479,66 +542,6 @@ export function research(g: Game) {
       .join('')
   )
 }
-export function atlas(g: Game) {
-  return (
-    '<div class="row"><p>' +
-    g.planets.length +
-    ' settled · ' +
-    (g.planets.length > 5 ? '+' + (g.planets.length - 5) * 15 + '% industry' : 'Aurora system') +
-    '</p><div class="flow">' +
-    total('wisp', g) +
-    total('seed', g) +
-    '</div></div>' +
-    Array.from({ length: Math.max(realms.length, g.planets.length) }, (_, id) => {
-      const c = g.planets[id],
-        data = realms[c?.climate ?? id]
-      const locked = id > g.planets.length,
-        here = g.here === id
-      return btn(
-        'world-' + id,
-        '<img src="./worlds/' +
-          data.name +
-          '.webp" alt=""><section>' +
-          planetName(id) +
-          '<small>' +
-          data.bonus +
-          '</small></section>' +
-          (here
-            ? '<small class="good">Here</small>'
-            : c
-              ? icon('ArrowRight')
-              : locked
-                ? icon('LockKeyhole')
-                : item('wisp', data.cost)),
-        'tile planet ' + (here ? 'available' : ''),
-      )
-    }).join('') +
-    (g.planets.length >= 5
-      ? btn('garden', 'Grow a planet ' + item('seed', 5), 'primary')
-      : '<small>Raise wisps at a Hatchery to clear the blight on the next planet.</small>')
-  )
-}
-export function briefing(id: number, g: Game) {
-  const r = realms[id]
-  return (
-    '<div class="feature planet"><img src="./worlds/' +
-    r.name +
-    '.webp" alt=""><section><h2>' +
-    r.name +
-    '</h2><small>' +
-    r.bonus +
-    ' · ' +
-    r.waves +
-    ' waves</small></section></div><p>Protect the planet from incoming spores. Wisps fire on their own. <b>Hold over the closest threat</b> to focus fire, and use <b>Pulse</b> to hit every spore at once.</p><p>Five impacts break your shield. Retreat or defeat costs nothing. After victory, ' +
-    r.cost +
-    ' wisps stay to guard the new Starport.</p>' +
-    '<div class="row"><span>Fleet ready</span>' +
-    total('wisp', g) +
-    '</div>' +
-    btn('fight-' + id, icon('Shield') + 'Deploy ' + costs({ wisp: r.cost }, g), 'primary') +
-    btn('map', 'Back to map')
-  )
-}
 export function guide() {
   return (
     '<p>Start each world by placing a free Starport on land. This permanent building powers your first machines and connects your world to the shared vault.</p>' +
@@ -557,11 +560,12 @@ export function guide() {
           '</small></section></div>',
       )
       .join('') +
-    '<h3>Moving goods</h3><p>Select Belt, then drag from a supplier or its label to a highlighted destination. Curve around villages and bays. Longer belts take more time to deliver. To cross the horizon, lift on open terrain, orbit by dragging elsewhere, then continue from the gold dot.</p><p>You can also tap the supplier, tap the ground to add one or more bends, then tap the destination. Press Esc to discard your drawing.</p><p>Each supplier has one belt. A full destination pauses the supplier. Connect spare machines directly to the Starport for crowns and shared stock. Vault imports can supply ingredients from any world.</p><p>Draw from the same supplier to reroute, or tap the × beside a machine’s route to disconnect it. Cargo already on a belt finishes its journey.</p>' +
+    '<h3>Moving goods</h3><p>Select Belt, then drag from a supplier or its label to a highlighted destination. Curve around villages and bays. Longer belts take more time to deliver. To cross the horizon, lift on open terrain, orbit by dragging elsewhere, then continue from the gold dot.</p><p>You can also tap the supplier, tap the ground to add one or more bends, then tap the destination. Press Esc to discard your drawing.</p><p>Longer belts cost more crowns. Drag onto an existing line to merge. Drag from a belt to add a branch. Junctions alternate between compatible destinations with space. A full line pauses its suppliers. Connect spare machines directly to the Starport for crowns and shared stock. Vault imports can supply ingredients from any world.</p><p>Draw from the same supplier to reroute, or tap the × beside a machine’s route to disconnect it. Recycle removes individual sections. Belt costs are permanent. Cargo already on a belt finishes its journey.</p>' +
     '<h3>The long way round</h3><p>Switch on Long route at a supplier to send its belt around the far side. Starlight doubles every shipment. Mint rails mark these routes. They draw four extra power each and take longer to reach the destination. Switch Long route off to return to the path you drew.</p>' +
-    '<h3>New buildings</h3><p>Build an Apiary near trees and draw its belt to your Starport. Your first nectar delivery unlocks Dew pumps. Deliver dew to unlock Silk mills, then redirect both suppliers to the mill. Send silk to the Starport. One spool unlocks Windmills and three unlock Hatcheries. Reclaim Honeyvale for Seed spires.</p>' +
+    '<h3>Starport workshop</h3><p>Gather two nectar, collect dew and spin silk by hand. Each first craft unlocks a machine. You can always make more for your vault. Deliver silk by belt to unlock Windmills and the wisp recipe. Settle Honeyvale to learn Worldseeds. Older settlements keep all the machines they already unlocked.</p>' +
+    '<h3>Explore the system</h3><p>Keep zooming out or tap Star map to reveal the orbits. Choose a planet to fly there. Spend wisps to settle new worlds in order. All your factories keep running while you travel.</p>' +
     '<h3>While away</h3><p>Production continues for up to two hours. Deep roots research extends that time. Longer absences use estimated output based on the first three minutes.</p>' +
-    '<h3>Shortcuts</h3><p>1 Starport or Apiary · 2–6 buildings · 7 Belt · 8 Recycle · Arrows orbit · R center · H hide controls · M audio · Space pause or pulse · Esc cancel</p>'
+    '<h3>Shortcuts</h3><p>1 Starport or Apiary · 2–6 buildings · 7 Belt · 8 Recycle · Arrows orbit · R center · H hide controls · M audio · Space pause · Esc cancel</p>'
   )
 }
 export function settings(g: Game) {

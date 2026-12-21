@@ -7,7 +7,8 @@ import { PlanetView } from './tinyplanet/render/PlanetView'
 import { qualitySettings } from './tinyplanet/render/quality'
 import { miniature, sunshine, Parts } from './models'
 import { landscape, sizeOf, type Landscape } from './terrain'
-import { find, type Building, type Colony, type Game } from './sim'
+import { segments, parcelSegments, distance, type Segment, type Tap, type Junction } from './network'
+import { type Building, type Colony, type Game } from './sim'
 import { tint, type Direction, type Kind } from './catalog'
 
 const V = T.Vector3,
@@ -34,8 +35,8 @@ function path(from: Direction, to: Direction, land: Landscape, bends?: Direction
   })
 }
 
-function track(a: Building, b: Building, land: Landscape, bends?: Direction[], longArc = false) {
-  const points = path(a.at, b.at, land, bends, longArc)
+function track(a: Direction, b: Direction, land: Landscape, bends?: Direction[], longArc = false) {
+  const points = path(a, b, land, bends, longArc)
   // Recompute the lateral direction along the stroke, sharing each rail joint
   // across neighboring segments so tight bends don't leave gaps.
   const sides = points.map((point, i) => {
@@ -75,6 +76,17 @@ function track(a: Building, b: Building, land: Landscape, bends?: Direction[], l
   return { mesh: parts.mesh(), curve: new T.CatmullRomCurve3(points) }
 }
 
+// The junction sockets are real geometry, also visible with the HUD off.
+function socket(color: number) {
+  const parts = new Parts()
+  parts.tube(0x263552, [0, 0.005, 0], 0.014, 0.017, 0.021, 8)
+  parts.tube(color, [0, 0.015, 0], 0.021, 0.006, 0.02, 8)
+  parts.tube(0x263552, [0, 0.019, 0], 0.013, 0.003, 0.012, 8)
+  parts.tube(0xfff5cc, [0, 0.021, 0], 0.006, 0.002, 0.006, 8)
+  return parts.mesh()
+}
+const splitter = socket(0x68ffcf),
+  merger = socket(0xffc333)
 const freight = new Map<string, T.Mesh>()
 for (const [k, v] of Object.entries(tint)) {
   const m = new T.Mesh(
@@ -158,7 +170,6 @@ export class Globe {
     return this.camera.radius
   }
   center = { x: 0, y: 0 }
-  battle = false
 
   constructor(public canvas: HTMLCanvasElement) {
     this.renderer = new T.WebGLRenderer({
@@ -203,10 +214,8 @@ export class Globe {
     const mobile = w < 760 && (w < h || h > 510)
     const top = mobile ? 164 : h < 510 ? 55 : 90
     const bottom = mobile ? 174 : h < 510 ? 74 : 145
-    const r = this.battle
-      ? Math.min(h * 0.18, w * 0.22)
-      : Math.min(w * (mobile ? 0.4 : 0.269), Math.max(95, (h - top - bottom) * 0.401))
-    this.center = { x: w * 0.5, y: this.battle ? h * 0.5 : (h + top - bottom) / 2 }
+    const r = Math.min(w * (mobile ? 0.4 : 0.269), Math.max(95, (h - top - bottom) * 0.401))
+    this.center = { x: w * 0.5, y: (h + top - bottom) / 2 }
     document.documentElement.style.setProperty('--center', this.center.y + 'px')
     const side = (this.side = Math.round(4.25 * r))
     this.canvas.style.width = this.canvas.style.height = side + 'px'
@@ -217,7 +226,7 @@ export class Globe {
     this.stale = true
     this.camera.frame(r, side)
     document.documentElement.style.setProperty('--diameter', this.radius * 2 + 'px')
-    this.orbit.visible = !this.battle
+
     this.shadowDirty = true
   }
 
@@ -291,17 +300,48 @@ export class Globe {
     this.shadowDirty = true
   }
   // Keep old routes until the last in-flight parcel reaches its destination.
+  private sockets = new T.Group()
+  private active: Segment[] = []
+  // Hit-test only live rails. A draining route is visible, but cannot be edited.
+  beltHit(x: number, y: number, sectionOnly = false): Tap | Junction | undefined {
+    let best = sectionOnly ? 13 : 10
+    let hit: Tap | Junction | undefined
+    if (!sectionOnly) {
+      for (const j of this.colony.junctions) {
+        const p = this.screen(j.at, 0.013)
+        if (!p) continue
+        const d = Math.hypot(x - p.x, y - p.y)
+        if (d < best) {
+          best = d
+          hit = j
+        }
+      }
+      if (hit) return hit
+    }
+    for (const l of this.active) {
+      const points = this.routes.get(routeKey(l.from, l.to, l.longArc, l.bends))!.curve.points
+      for (let i = 1; i < points.length - 1; i++) {
+        const p = this.project(points[i])
+        if (!p) continue
+        const d = Math.hypot(x - p.x, y - p.y)
+        if (d < best) {
+          best = d
+          hit = { at: points[i].clone().normalize().toArray(), segment: l, index: i }
+        }
+      }
+    }
+    return hit
+  }
   private draining = false
   refreshBelts(force = false) {
     let changed = force
     const { sites, cargo } = this.colony
-    const needed = new Map<string, { from: number; to: number; long?: boolean; bends?: Direction[] }>()
-    function pair(from: number, to: number, long?: boolean, bends?: Direction[]) {
-      needed.set(routeKey(from, to, long, bends), { from, to, long, bends })
-    }
-    for (const b of sites) if (b.target !== null) pair(b.id, b.target, b.longArc, b.bends)
+    const needed = new Map<string, Segment>()
+    const add = (l: Segment) => needed.set(routeKey(l.from, l.to, l.longArc, l.bends), l)
+    this.active = segments(this.colony)
+    for (const l of this.active) add(l)
     const active = needed.size
-    for (const p of cargo) pair(p.from, p.to, p.longArc, p.bends)
+    for (const p of cargo) for (const l of parcelSegments(this.colony, p)) add(l)
     this.draining = needed.size > active
     for (const [key, t] of this.routes)
       if (!needed.has(key)) {
@@ -310,15 +350,22 @@ export class Globe {
         this.routes.delete(key)
         changed = true
       }
-    for (const [key, { from, to, bends, long }] of needed)
+    for (const [key, l] of needed)
       if (!this.routes.has(key)) {
-        const link = track(find(this.colony, from)!, find(this.colony, to)!, this.land, bends, long)
+        const link = track(l.start, l.end, this.land, l.bends, l.longArc)
         this.factories.add(link.mesh)
         this.routes.set(key, link)
         changed = true
       }
     if (!changed) return
     this.stale = this.shadowDirty = true
+    this.sockets.clear()
+    for (const j of this.colony.junctions) {
+      const joint = (j.links.length > 1 ? splitter : merger).clone()
+      face(joint, j.at, this.land.ground(j.at).radius)
+      this.sockets.add(joint)
+    }
+    this.factories.add(this.sockets)
     const lots = sites.map((b) => ({ center: new V(...b.at), limit: Math.cos(sizeOf(b.kind) + 0.021) }))
     const samples = Array.from(this.routes.values()).flatMap(({ curve }) =>
       curve.points.map((p) => p.clone().normalize()),
@@ -351,12 +398,13 @@ export class Globe {
     const dir = new V(...at)
     return this.project(dir.multiplyScalar(this.land.ground(at).radius + extra))
   }
-  beltPreview(source: Building, dest: Direction, bends: Direction[]) {
+  beltPreview(source: { at: Direction }, dest: Direction, bends: Direction[]) {
     return path(source.at, dest, this.land, bends).map((p) => this.project(p))
   }
+  private projected = new V()
   private project(point: T.Vector3) {
     if (point.dot(this.camera.position) < 0.07 * this.camera.position.length()) return null
-    const ndc = point.project(this.camera)
+    const ndc = this.projected.copy(point).project(this.camera)
     const side = this.side
     return { x: this.center.x + (ndc.x * side) / 2, y: this.center.y - (ndc.y * side) / 2 }
   }
@@ -436,22 +484,46 @@ export class Globe {
     })
   }
 
+  // Read back the next rendered frame before WebGL releases its drawing
+  // buffer. Use the same crop in hardware and cached terrain modes.
+  private snapshot?: HTMLCanvasElement
+  portrait() {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 384
+    canvas.setAttribute('aria-hidden', 'true')
+    this.snapshot = canvas
+    return canvas
+  }
+
   draw(t: number, dt: number, partial = 0) {
     if (
       this.soft &&
       !this.stale &&
       !this.shadowDirty &&
+      !this.snapshot &&
       !this.hovering &&
-      t - this.lastDraw < (this.battle ? 1000 : this.high ? 2 : 0.075)
+      t - this.lastDraw < (this.high ? 2 : 0.075)
     )
       return
     this.lastDraw = t
     if (this.draining) this.refreshBelts()
     this.parcels.clear()
     for (const p of this.colony.cargo) {
-      const curve = this.routes.get(routeKey(p.from, p.to, p.longArc, p.bends))!.curve
+      const legs = parcelSegments(this.colony, p)
+      let along = Math.min(1, p.t + partial / p.duration)
+      let leg = legs[0]
+      if (legs.length > 1) {
+        let remaining = along * legs.reduce((sum, l) => sum + distance(l), 0)
+        for (const l of legs) {
+          leg = l
+          const length = distance(l)
+          along = Math.min(1, remaining / Math.max(1e-8, length))
+          if (remaining <= length) break
+          remaining -= length
+        }
+      }
+      const curve = this.routes.get(routeKey(leg.from, leg.to, leg.longArc, leg.bends))!.curve
       const m = freight.get(p.item)!.clone()
-      const along = Math.min(1, p.t + partial / p.duration)
       m.position.copy(curve.getPointAt(along)).multiplyScalar(1.013)
       if (p.longArc) {
         const second = m.clone()
@@ -475,6 +547,17 @@ export class Globe {
       this.stale = false
       this.still.hidden = true
       this.renderer.render(this.scene, this.camera)
+    }
+    if (this.snapshot) {
+      const ctx = this.snapshot.getContext('2d')!
+      const side = this.canvas.width
+      const crop = (side * 2.6 * this.radius) / this.side
+      const origin = (side - crop) / 2
+      const copy = (layer: HTMLCanvasElement) =>
+        ctx.drawImage(layer, origin, origin, crop, crop, 0, 0, ctx.canvas.width, ctx.canvas.height)
+      if (!this.still.hidden) copy(this.still)
+      copy(this.canvas)
+      this.snapshot = undefined
     }
   }
 

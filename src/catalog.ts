@@ -84,7 +84,7 @@ export const machines: Record<Kind, Spec> = {
     period: 8,
     output: 'wisp',
     needs: { silk: 1, dew: 1 },
-    text: 'Hatches wisps from silk and dew. Bring wisps into orbit to reclaim planets.',
+    text: 'Hatches wisps from silk and dew. Use wisps to settle new planets.',
   },
   spire: {
     name: 'Seed spire',
@@ -98,11 +98,11 @@ export const machines: Record<Kind, Spec> = {
 }
 export const kinds = Object.keys(machines) as Kind[]
 export const realms = [
-  { name: 'Bramblewick', type: 'Woodland', bonus: 'Balanced production', cost: 0, waves: 0 },
-  { name: 'Lagoon', type: 'Archipelago', bonus: 'Double dew', cost: 4, waves: 2 },
-  { name: 'Honeyvale', type: 'Amber groves', bonus: 'Double nectar', cost: 10, waves: 3 },
-  { name: 'Frostholm', type: 'Glacier', bonus: 'Double silk', cost: 18, waves: 4 },
-  { name: 'Rosewood', type: 'Orchid forest', bonus: 'Double wisps', cost: 32, waves: 5 },
+  { name: 'Bramblewick', type: 'Woodland', bonus: 'Balanced production', cost: 0 },
+  { name: 'Lagoon', type: 'Archipelago', bonus: 'Double dew', cost: 4 },
+  { name: 'Honeyvale', type: 'Amber groves', bonus: 'Double nectar', cost: 10 },
+  { name: 'Frostholm', type: 'Glacier', bonus: 'Double silk', cost: 18 },
+  { name: 'Rosewood', type: 'Orchid forest', bonus: 'Double wisps', cost: 32 },
 ]
 
 export const studies = [
@@ -121,8 +121,8 @@ export const studies = [
     cost: { dew: 20, nectar: 20 },
   },
   {
-    name: 'Prism lenses',
-    text: 'Wisps deal 25% more damage in orbit.',
+    name: 'Lightweight rails',
+    text: 'Reduce new belt costs by 12% of the base price.',
     icon: 'wisp',
     cost: { silk: 8, coin: 180 },
   },
@@ -139,12 +139,12 @@ export const orders = [
   ['Bundles of light', 'Deliver 3 silk to the Starport.', 3, 110],
   ['Little lanterns', 'Build a Hatchery on land.', 1, 125],
   ['First flight', 'Deliver 4 wisps to the Starport.', 4, 150],
-  ['Across the blue', 'Reclaim Lagoon from the star map.', 1, 220],
+  ['Across the blue', 'Settle Lagoon from the star map.', 1, 220],
   ['Island life', 'Build 3 machines on Lagoon.', 3, 275],
   ['A better way', 'Buy 3 research levels.', 3, 350],
-  ['Amber skies', 'Reclaim Honeyvale.', 1, 450],
+  ['Amber skies', 'Settle Honeyvale.', 1, 450],
   ['Seed of a star', 'Build a Seed spire on land.', 1, 550],
-  ['Cold frontier', 'Reclaim Frostholm.', 1, 700],
-  ['Last bloom', 'Reclaim Rosewood.', 1, 1200],
+  ['Cold frontier', 'Settle Frostholm.', 1, 700],
+  ['Last bloom', 'Settle Rosewood.', 1, 1200],
   ['The world garden', 'Grow a new planet from the star map.', 1, 2000],
 ] as const

@@ -6,7 +6,7 @@ const up = new Vector3(0, 1, 0)
 const back = new Vector3(0, 0, 1)
 const step = new Quaternion()
 
-// Tinyplanet's GlobeControls, adapted to share gestures with building and combat.
+// Tinyplanet's GlobeControls, adapted to share gestures with construction.
 // The camera frame carries its own up direction through both poles.
 export class OrbitCamera extends PerspectiveCamera {
   private yaw = 0
@@ -45,9 +45,13 @@ export class OrbitCamera extends PerspectiveCamera {
     this.desiredZoom = this.magnification
   }
 
-  home(instant = false) {
+  resetZoom() {
     this.stop()
     this.desiredZoom = 1
+  }
+
+  home(instant = false) {
+    this.resetZoom()
     if (instant) {
       this.quaternion.identity()
       this.magnification = 1
@@ -69,7 +73,10 @@ export class OrbitCamera extends PerspectiveCamera {
   }
 
   dolly(factor: number) {
-    this.desiredZoom = MathUtils.clamp(this.desiredZoom * factor, 0.7, 1.3)
+    const requested = this.desiredZoom * factor
+    const leave = requested < 0.6 || (this.desiredZoom <= 0.7 && factor < 1)
+    this.desiredZoom = MathUtils.clamp(requested, 0.7, 1.3)
+    return leave
   }
 
   advance(dt: number) {

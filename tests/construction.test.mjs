@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Vector3 } from 'three'
 import { cellAngle, construct, gridSlots, placementAt, planConstruction } from '../src/construction.ts'
-import { build, colony, fresh, dot, recycle } from '../src/sim.ts'
+import { build, handcraft, colony, fresh, dot, recycle } from '../src/sim.ts'
 import { decode } from '../src/storage.ts'
 
 const front = [0, 0, 1],
@@ -19,6 +19,7 @@ function settlement() {
   const c = colony(0)
   g.planets.push(c)
   const hub = build(c, 'hub', front)
+  handcraft(g, 'apiary')
   const land = {
     preview: (_, at) => ({
       bonus: at[1] > 0.05,
