@@ -1,6 +1,7 @@
 import type { Lot } from './construction'
 import { beltPath } from './belts'
 import type { WorldData } from './generate'
+import { Garden } from './garden'
 import { DistanceDetail } from './distance'
 import { OrbitCamera } from './orbit'
 import { bakeSurface } from './lightweight'
@@ -132,6 +133,7 @@ export class Globe {
   renderer: T.WebGLRenderer
   scene = new T.Scene()
   readonly camera = new OrbitCamera()
+  readonly garden = new Garden()
   factories = new T.Group()
   routes = new Map<string, ReturnType<typeof track>>()
   buildings = new Map<number, T.Group>()
@@ -207,7 +209,7 @@ export class Globe {
     this.surfaceMask.renderOrder = -10
     this.surfaceMask.visible = false
     this.scene.add(this.haze, this.orbit, this.surfaceMask)
-    this.scene.add(this.factories, this.parcels, this.ring, this.ghosts)
+    this.scene.add(this.garden, this.factories, this.parcels, this.ring, this.ghosts)
     this.ring.geometry.rotateX(-Math.PI / 2)
     this.ring.visible = this.ghosts.visible = false
     sunshine(this.scene)
@@ -285,6 +287,7 @@ export class Globe {
     this.rotors = []
     this.highlight()
     const sites = this.colony.sites
+    this.garden.rebuild(this.colony, this.land)
     this.refreshBelts(true)
     for (const site of sites) {
       const group = miniature(site.kind)
@@ -532,6 +535,7 @@ export class Globe {
   }
 
   draw(t: number, dt: number, partial = 0, flight?: T.PerspectiveCamera, distant = false, settled = true) {
+    this.garden.draw(t, this, this.garden.interactive && !flight, !!flight)
     this.orbit.visible = settled
     if (this.detail.set(distant) && this.high) {
       this.globe.setQuality(qualitySettings(distant ? 'low' : 'high').defines)
@@ -598,7 +602,7 @@ export class Globe {
     this.still.hidden = false
     const base = this.globe.root
     if (this.stale) {
-      const layers = [this.factories, this.parcels, this.orbit, this.ring, this.ghosts]
+      const layers = [this.garden, this.factories, this.parcels, this.orbit, this.ring, this.ghosts]
       const visibility = layers.map((layer) => layer.visible)
       layers.forEach((layer) => (layer.visible = false))
       this.renderer.render(this.scene, this.camera)

@@ -28,6 +28,12 @@ function makeLandscape(c: Colony, { terrain, p, props, heightScale, baked }: Wor
           .toArray(),
       ),
     )
+  const villages = props.villages.map((v) => ({
+    at: new T.Vector3(...v.dir).applyQuaternion(rotation).toArray(),
+    border: Math.cos(v.radius + 0.04),
+  }))
+  const crowded = (at: Direction) =>
+    villages.some((v) => dot(v.at, at) > v.border) || trees.some((t) => dot(at, t) > 0.998)
   function ground(at: Direction) {
     const local = up.fromArray(at).applyQuaternion(inverse)
     sampleSurface(terrain.mesh, local.x, local.y, local.z, surface)
@@ -61,7 +67,7 @@ function makeLandscape(c: Colony, { terrain, p, props, heightScale, baked }: Wor
     }
     return at
   }
-  return { terrain, p, props, rotation, heightScale, baked, preview, ground, snap }
+  return { terrain, p, props, rotation, heightScale, baked, crowded, preview, ground, snap }
 }
 
 export function landscape(c: Colony, data = generateWorld(c)) {

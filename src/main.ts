@@ -1,6 +1,8 @@
 import './style.css'
 import { construct, gridSlots, placementAt, planConstruction, type Plan } from './construction'
 import { sampleStroke, smoothBends } from './belts'
+import { nextPick, sourceFor, sources, type Source } from './forage'
+import type { Blossom } from './garden'
 import { Globe } from './planet'
 import { art, icon, type Glyph } from './art'
 import {
@@ -10,6 +12,7 @@ import {
   realms,
   stock,
   labels,
+  tint,
   studies,
   type Direction,
   type Item,
@@ -19,6 +22,7 @@ import {
   fresh,
   handcraft,
   craftAvailable,
+  entries,
   settle,
   colony,
   current,
@@ -57,7 +61,6 @@ import {
   production,
   guide,
   settings,
-  workshop,
   tray,
   tip,
   tools,
@@ -163,41 +166,30 @@ function round(action: string, glyph: Glyph, title: string) {
   )
 }
 function header() {
+  $('location').innerHTML = art('map') + '<span>' + planetName(g.here) + '</span>' + icon('ChevronRight')
   $('controls').innerHTML =
-    round('pause', paused ? 'Play' : 'Pause', paused ? 'Resume' : 'Pause') +
-    round('sound', g.sound ? 'Volume2' : 'VolumeX', g.sound ? 'Mute' : 'Enable sound') +
+    '<button data-do="research" id="research" aria-label="Research" title="Research">' +
+    art('research') +
+    '</button>' +
+    '<button id="speed" data-do="speed" aria-label="Change game speed" title="Game speed">' +
+    speed +
+    '×</button>' +
+    round('pause', 'Pause', 'Pause') +
     round('settings', 'Settings', 'Settings')
-  $('side').innerHTML = (['map', 'research', 'stats', 'guide'] as const)
-    .map((k, i) => btn(k, '<i>' + art(k) + '</i>' + ['Star map', 'Research', 'Production', 'Guide'][i]))
-    .join('')
-  $('location').innerHTML =
-    '<img alt="" src="./worlds/' +
-    realms[current(g).climate].name +
-    '.webp"><span>' +
-    planetName(g.here) +
-    '<small>' +
-    realms[current(g).climate].type +
-    '</small></span>' +
-    icon('ChevronRight')
-  $('camera').innerHTML =
-    btn('speed', speed + '×', 'round') +
-    round('home', 'LocateFixed', 'Reset camera') +
-    round('hide', 'EyeOff', 'Hide controls')
-  $('camera').firstElementChild?.setAttribute('title', 'Change game speed')
-  $('order').dataset.do = 'order'
-  $('power').dataset.do = 'stats'
-  $('location').dataset.do = 'map'
   $('inventory').innerHTML = goods
-    .slice(0, 5)
-    .map((k) =>
-      btn(
-        'goods-' + k,
-        art(k) + '<span><b id="num-' + k + '"></b><small id="rate-' + k + '"></small></span>',
-      ),
+    .map(
+      (k) =>
+        '<button data-do="goods-' +
+        k +
+        '" aria-label="' +
+        labels[k] +
+        '">' +
+        art(k) +
+        '<b id="num-' +
+        k +
+        '"></b></button>',
     )
     .join('')
-  for (const k of goods.slice(0, 5))
-    document.querySelector('[data-do="goods-' + k + '"]')?.setAttribute('aria-label', labels[k])
   hud()
 }
 
@@ -208,6 +200,7 @@ function html(el: HTMLElement, value: string) {
   }
 }
 let shownTools: Tool[] = []
+let boundFlowers: Blossom[] | undefined
 function updateTray() {
   const available = visibleTools(g)
   if ($('tools').dataset.tools === available.join(',')) return
@@ -221,40 +214,48 @@ function updateTray() {
   bar.style.setProperty('--count', String(bar.children.length))
   if (tool) bar.querySelector('[data-do="tool-' + tool + '"]')?.classList.add('active')
   for (const k of fresh) bar.querySelector('[data-do="tool-' + k + '"]')?.classList.add('unlocked')
-  if (fresh.length === 1) {
-    notify(name(fresh[0]) + ' unlocked')
-    flourish()
-  }
+  if (fresh.includes('wind')) flourish()
 }
 function hud() {
   const time = g.clock
   if (!past.length || time - past.at(-1)!.time >= 0.49) past.push({ time, bag: { ...g.delivered } })
   while (past.length > 1 && time - past[0].time > 15) past.shift()
   const first = past[0]
-  for (const k of goods.slice(0, 5)) {
+  for (const k of goods) {
     rates[k] = (g.delivered[k] - first.bag[k]) / Math.max(3, time - first.time)
-    $('num-' + k).textContent = num(g.bag[k])
-    const r = $('rate-' + k)
-    r.textContent = '+' + Number(rates[k].toFixed(1)) + '/s'
-    r.classList.toggle('none', !rates[k])
+    const display = num(g.bag[k])
+    $('num-' + k).textContent = display
+    const source = sourceFor(k)
+    const button = $('num-' + k).parentElement!
+    button.ariaLabel =
+      labels[k] +
+      ' · ' +
+      display +
+      ' · ' +
+      (source && craftAvailable(g, source) ? 'Find ' + sources[source].name : 'Production')
+    button.hidden = k !== 'coin' && !g.learned.includes(k) && !g.bag[k] && !g.delivered[k]
   }
+  const step = foundingStep(g)
+  if (boundFlowers !== view.garden.flowers) {
+    boundFlowers = view.garden.flowers
+    view.garden.bind($('forage'), gather)
+  }
+  view.garden.update(g, step?.gather)
   html($('order'), orderContent(g))
+  $('order').title = step?.gather ? 'Find ' + sources[step.gather].name : 'Field orders'
   const { load, power } = grid(current(g))
-  $('power').hidden = !current(g).sites.length
+  $('power').hidden = !load
   $('power').classList.toggle('bad', load > power)
-  html(
-    $('power'),
-    art('power') + '<b>' + load + ' / ' + power + '</b> ' + (load > power ? 'Low power' : 'Power'),
-  )
+  html($('power'), art('power') + '<b>' + load + '/' + power + '</b>' + (load > power ? ' Low power' : ''))
+  $('speed').hidden = !current(g).sites.length
+  $('research').hidden = current(g).sites.length < 2 && !g.learned.length
   updateTray()
   if (row?.plan) showRowCost(row.plan)
-  document.querySelector('#side [data-do="research"]')?.classList.toggle(
+  $('research').classList.toggle(
     'ready',
     studies.some((_, i) => g.research[i] < 5 && afford(g.bag, studyCost(g, i))),
   )
-  document
-    .querySelector('#side [data-do="map"]')
-    ?.classList.toggle('ready', g.bag.wisp >= realms[g.planets.length]?.cost)
+  $('location').classList.toggle('ready', g.bag.wisp >= realms[g.planets.length]?.cost)
   if (building && !$('inspect').hidden) {
     const s = building
     if ($('processing')) $('processing').style.width = s.progress * 100 + '%'
@@ -269,13 +270,6 @@ function hud() {
         const i = Number(button.dataset.do!.split('-')[1])
         button.classList.toggle('available', g.research[i] < 5 && afford(g.bag, studyCost(g, i)))
       })
-    if (
-      menu === 'workshop' &&
-      craftAvailable(g, 'hatchery') &&
-      !dialog.querySelector('[data-do="make-hatchery"]')
-    ) {
-      show('workshop', 'Starport workshop', workshop(g))
-    }
     if (menu === 'order') {
       const content = ordersPage(g)
       if (content !== orderBody) show('order', 'Field orders', content)
@@ -542,7 +536,7 @@ function placement(plan: Plan, repeat = false) {
   else clearRow()
   if (grid(current(g)).efficiency < 1)
     notify(unlockHint(g, 'wind') ? 'Low power · Upgrade your Starport' : 'Low power · Build a Windmill')
-  else
+  else if (k !== 'hub')
     notify(
       (lots.length > 1 ? lots.length + ' × ' : '') +
         name(k) +
@@ -561,6 +555,50 @@ function tapHub(b: Building) {
   tone(700, 915)
   hud()
 }
+function locate(kind: Source) {
+  if (dialog.open) close()
+  cancel()
+  view.garden.locate(kind, elapsed, view)
+}
+
+function gather(f: Blossom) {
+  if (
+    tool ||
+    system.active ||
+    paused ||
+    dialog.open ||
+    $('hud').hidden ||
+    !f.available ||
+    !view.garden.flowers.includes(f)
+  )
+    return
+  const p = view.screen(f.at, 0.055)
+  if (!p) return
+  const { output, needs } = machines[f.kind]
+  if (!output) return
+  const first = !g.learned.includes(output)
+  if (!handcraft(g, f.kind)) {
+    const missing = entries(needs)
+      .filter(([k, n]) => n > g.bag[k])
+      .map(([k, n]) => n - g.bag[k] + ' ' + k)
+      .join(' + ')
+    const required = nextPick(g, f.kind)
+    view.garden.indicate(required, elapsed)
+    notify('Need ' + missing + ' · Tap the ' + sources[required].name)
+    tone(260, 175)
+    return
+  }
+  cancel()
+  $('message').hidden = true
+  view.garden.harvest(f, elapsed)
+  const label = output === 'wisp' ? 'Wisp' : output === 'seed' ? 'Worldseed' : labels[output]
+  floating(p.x, p.y - 12, '+1 ' + label, tint[output])
+  burst(p.x, p.y, tint[output], 10)
+  if (first) flourish()
+  else tone(520, 730)
+  hud()
+  persist()
+}
 function tap(x: number, y: number, repeat: boolean) {
   if ($('hud').hidden) {
     $('hud').hidden = false
@@ -575,6 +613,15 @@ function tap(x: number, y: number, repeat: boolean) {
     return
   }
   const { building: b } = view.pick(x, y)
+  if (!tool) {
+    const flower = view.garden.pick(x, y, view)
+    if (flower) {
+      const site = b && view.screen(b.at, 0.025)
+      const petal = view.screen(flower.at, 0.04)!
+      if (!site || Math.hypot(x - petal.x, y - petal.y) < Math.hypot(x - site.x, y - site.y))
+        return gather(flower)
+    }
+  }
   if (tool === 'bulldoze') {
     const hit = view.beltHit(x, y, true)
     if (hit && isTap(hit) && (!b || beltAt(x, y) !== b)) {
@@ -602,7 +649,13 @@ function tap(x: number, y: number, repeat: boolean) {
   } else cancel()
 }
 function claim() {
-  if (!foundingStep(g) && collect(g)) {
+  const step = foundingStep(g)
+  if (step) {
+    if (step.gather) return locate(step.gather)
+    if (tool !== 'hub') select('hub')
+    return
+  }
+  if (collect(g)) {
     close()
     flourish()
     burst(innerWidth * 0.14, innerHeight * 0.24)
@@ -683,16 +736,17 @@ function act(action: string) {
       break
     case 'speed':
       speed = speed === 1 ? 2 : speed === 2 ? 4 : 1
-      $('camera').firstElementChild!.textContent = speed + '×'
+      $('speed').textContent = speed + '×'
       break
     case 'sound':
       g.sound = !g.sound
       enable(g.sound)
       wake()
-      header()
+      if (menu === 'settings') act('settings')
       persist()
       break
     case 'hide':
+      if (dialog.open) close()
       cancel()
       $('hud').hidden = !$('hud').hidden
       break
@@ -728,6 +782,7 @@ function act(action: string) {
       startGame(fresh())
       break
     case 'home':
+      if (dialog.open) close()
       cancel()
       view.camera.home()
       break
@@ -751,7 +806,12 @@ function act(action: string) {
     case 'guide':
       show('guide', 'Field guide', guide())
       break
-    case 'goods':
+    case 'goods': {
+      const kind = sourceFor(arg as Item)
+      if (kind && craftAvailable(g, kind)) locate(kind)
+      else show('stats', 'Production', production(g))
+      break
+    }
     case 'stats':
       show('stats', 'Production', production(g))
       break
@@ -760,32 +820,6 @@ function act(action: string) {
       const s = find(c, n)!
       view.camera.focusOn(s.at)
       showInspector(s)
-      break
-    }
-    case 'workshop':
-      cancel()
-      show('workshop', 'Starport workshop', workshop(g))
-      break
-    case 'make': {
-      const kind = arg as Kind
-      const output = machines[kind].output!
-      const first = !g.learned.includes(output)
-      if (!handcraft(g, kind)) {
-        notify('Gather the highlighted ingredients first')
-        break
-      }
-      if (first) show('workshop', 'Starport workshop', workshop(g))
-      hud()
-      if (first) notify(name(kind) + ' unlocked')
-      else tone(550, 720)
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
-        dialog
-          .querySelector('[data-total="' + output + '"]')
-          ?.parentElement?.animate(
-            [{ transform: 'scale(1.38)', color: '#ffdd73' }, { transform: 'scale(1)' }],
-            { duration: 320, easing: 'ease-out' },
-          )
-      persist()
       break
     }
     case 'cut':
@@ -848,11 +882,6 @@ function act(action: string) {
     case 'claim':
       claim()
       break
-    case 'plan':
-      close()
-      cancel()
-      select(arg as Tool)
-      break
     case 'tool':
       select(arg as Tool)
       break
@@ -874,9 +903,6 @@ function act(action: string) {
       break
     case 'reroute':
       if (b) reroute(b)
-      break
-    case 'tap':
-      if (b) tapHub(b)
       break
     case 'arc':
       if (b && b.target !== null && machines[b.kind].output) {
@@ -1268,8 +1294,12 @@ document.onmouseover = (e) => {
     box.hidden = true
     return
   }
+  const kind = sourceFor(arg as Item)
+  const hint = kind && craftAvailable(g, kind) ? 'Find ' + sources[kind].name : 'Production'
   box.innerHTML =
-    cmd === 'tool' ? tip(g, arg as Tool) : '<b>' + labels[arg as Item] + '</b> · Incoming per second'
+    cmd === 'tool'
+      ? tip(g, arg as Tool)
+      : '<b>' + labels[arg as Item] + '</b> · +' + Number(rates[arg as Item].toFixed(1)) + '/s · ' + hint
   const r = b.getBoundingClientRect()
   box.hidden = false
   box.style.left =
@@ -1333,7 +1363,10 @@ function frame(now: number) {
     }
     if (system.active) system.draw(g, elapsed, dt, bank)
     sky.draw(system.active ? system.sky : view.camera.quaternion)
-    if (!system.active) view.draw(elapsed, dt, bank)
+    if (!system.active) {
+      view.garden.interactive = !tool && !dialog.open && !$('hud').hidden
+      view.draw(elapsed, dt, bank)
+    }
     if (!system.ready) {
       paintFX(
         elapsed,

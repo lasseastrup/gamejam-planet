@@ -1,3 +1,4 @@
+import { nextPick, isSource, sources, type Source } from './forage'
 import { destinations } from './network'
 import { icon, art, model } from './art'
 import {
@@ -83,63 +84,6 @@ export const progress = (a: number, b: number) =>
   ' / ' +
   b +
   '</b></div>'
-const actions: Partial<Record<Kind, string>> = {
-  apiary: 'Gather nectar',
-  pump: 'Collect dew',
-  mill: 'Spin silk',
-  hatchery: 'Raise a wisp',
-  spire: 'Grow a Worldseed',
-}
-export function workshop(g: Game) {
-  const recipes = crafts.filter((k) => craftAvailable(g, k))
-  const next = crafts.find((k) => !recipes.includes(k))
-  return (
-    '<p>Make one by hand to learn its machine. Your goods go into the vault. Belt deliveries to the Starport earn crowns and count toward orders.</p><div class="row flow">' +
-    goods
-      .slice(1)
-      .map((k) => total(k, g))
-      .join('') +
-    '</div>' +
-    recipes
-      .map((k) => {
-        const { output, needs } = machines[k]
-        const learned = unlocked(g, k)
-        const recipe = costs(needs, g) || 'Gather by hand'
-        return (
-          '<div class="craft">' +
-          btn(
-            'make-' + k,
-            art(output!) +
-              '<section>' +
-              actions[k] +
-              '<small>' +
-              recipe +
-              '</small></section>' +
-              icon('Plus'),
-            'tile',
-          ) +
-          (learned
-            ? btn('plan-' + k, model(k) + 'Build ' + name(k), 'plan')
-            : '<div class="plan">' + model(k) + '<br>' + name(k) + '</div>') +
-          '</div>'
-        )
-      })
-      .join('') +
-    (next
-      ? '<small>' +
-        icon('LockKeyhole') +
-        ' ' +
-        (next === 'hatchery'
-          ? 'Deliver 3 silk by belt'
-          : next === 'spire'
-            ? 'Settle Honeyvale'
-            : next === 'pump'
-              ? 'Gather nectar'
-              : 'Collect dew') +
-        ' to learn the next recipe.</small>'
-      : '')
-  )
-}
 const tutorial = [
   'Place a Silk mill on land. Leave room for an Apiary near trees and a Dew pump on water.',
   'Draw belts from an Apiary and a Dew pump to the Silk mill. Run a belt from the mill to your Starport. Only deliveries count. One spool unlocks Windmills and three teach you how to raise a wisp.',
@@ -156,36 +100,30 @@ const tutorial = [
 ]
 // Teach the first production loop within the first field order, so existing
 // campaigns keep their order numbers and rewards.
-export function foundingStep(
-  g: Game,
-): { title: string; hint: string; detail: string; action?: Tool | 'workshop' } | undefined {
+export function foundingStep(g: Game): { hint: string; gather?: Source } | undefined {
   const { sites } = current(g)
-  if (!sites.length)
-    return {
-      title: 'Landfall',
-      hint: 'Place a free Starport on land.',
-      detail:
-        'Choose a permanent home for your Starport. It supplies four power and connects this planet to your vault. A spot near trees and water leaves room for your first belts.',
-      action: 'hub',
-    }
+  if (!sites.length) return { hint: 'Place a free Starport on land.' }
   const kind = crafts.find((k) => craftAvailable(g, k) && !unlocked(g, k))
   if (
     kind &&
+    isSource(kind) &&
     ((g.order === 0 && kind !== 'hatchery' && kind !== 'spire') ||
       (kind === 'hatchery' && g.order === 2) ||
       (kind === 'spire' && g.order === 8))
-  )
+  ) {
+    const gather = nextPick(g, kind)
+    const target = sources[gather]
     return {
-      title: actions[kind]!,
-      hint: 'Learn the ' + name(kind) + ' in the workshop.',
-      detail:
-        'Open your Starport workshop and choose “' +
-        actions[kind] +
-        '”. Make one by hand, then build the ' +
-        name(kind) +
-        ' to automate it. Connect its output by belt to start production.',
-      action: 'workshop',
+      hint:
+        'Tap the ' +
+        target.name +
+        ' to ' +
+        target.action.charAt(0).toLowerCase() +
+        target.action.slice(1) +
+        '.',
+      gather,
     }
+  }
 }
 
 function beltHint(g: Game) {
@@ -215,64 +153,22 @@ function beltHint(g: Game) {
 
 export function orderContent(g: Game) {
   const step = foundingStep(g)
-  if (step)
-    return (
-      '<div class="kicker">' +
-      art('task') +
-      'Field orders ' +
-      icon('ChevronRight') +
-      '</div><h2>' +
-      step.title +
-      '</h2><p>' +
-      step.hint +
-      '</p>'
-    )
   const order = orders[g.order]
-  if (!order)
-    return (
-      '<div class="kicker">' +
-      icon('Trophy') +
-      'Campaign complete</div><h2>World gardener</h2><p>Grow your constellation.</p>'
-    )
-  const [title, desc, goal, reward] = order,
-    done = objective(g) >= goal
+  if (step)
+    return (step.gather ? art(machines[step.gather].output!) : art('task')) + '<span>' + step.hint + '</span>'
+  if (!order) return icon('Trophy') + 'World gardener'
+  const [, desc, goal, reward] = order
+  const count = objective(g)
+  if (count >= goal) return '<span class="claim">Claim ' + item('coin', reward) + '</span>'
   return (
-    '<div class="kicker">' +
     art('task') +
-    'Field orders ' +
-    icon('ChevronRight') +
-    '</div><h2>' +
-    title +
-    '</h2>' +
-    (done
-      ? '<span class="claim">Claim ' + item('coin', reward) + '</span>'
-      : '<p>' +
-        (beltHint(g) ?? desc).replace('Silk mill', '<b>Silk mill</b>') +
-        '</p>' +
-        progress(objective(g), goal))
+    '<span>' +
+    (beltHint(g) ?? desc) +
+    '</span>' +
+    (goal > 1 ? '<b>' + count + '/' + goal + '</b>' : '')
   )
 }
 export function ordersPage(g: Game) {
-  const step = foundingStep(g)
-  if (step)
-    return (
-      '<div class="feature">' +
-      (step.action && step.action !== 'workshop' ? model(step.action) : art('task')) +
-      '<h2>' +
-      step.title +
-      '</h2></div><p>' +
-      step.detail +
-      '</p>' +
-      (step.action === 'workshop'
-        ? btn('workshop', 'Open workshop', 'primary')
-        : step.action
-          ? btn(
-              'plan-' + step.action,
-              step.action === 'belt' ? 'Draw belt' : 'Place ' + name(step.action),
-              'primary',
-            )
-          : btn('close', 'Back to work', 'primary'))
-    )
   const o = orders[g.order]
   if (!o)
     return (
@@ -306,29 +202,22 @@ export function ordersPage(g: Game) {
   )
 }
 export function tray(available: Tool[]) {
-  return (
-    (available.includes('hub')
-      ? ''
-      : '<button data-do="workshop" aria-label="Workshop">' +
-        icon('Hammer') +
-        '<span>Workshop</span></button>') +
-    available
-      .map(
-        (k) =>
-          '<button data-do="tool-' +
-          k +
-          '" aria-label="' +
-          name(k) +
-          '"><kbd>' +
-          (k === 'hub' ? 1 : tools.indexOf(k) + 1) +
-          '</kbd>' +
-          model(k) +
-          '<span>' +
-          name(k) +
-          '</span></button>',
-      )
-      .join('')
-  )
+  return available
+    .map(
+      (k) =>
+        '<button data-do="tool-' +
+        k +
+        '" aria-label="' +
+        name(k) +
+        '"><kbd>' +
+        (k === 'hub' ? 1 : tools.indexOf(k) + 1) +
+        '</kbd>' +
+        model(k) +
+        '<span>' +
+        name(k) +
+        '</span></button>',
+    )
+    .join('')
 }
 export function tip(g: Game, k: Tool) {
   if (k === 'belt')
@@ -433,10 +322,6 @@ export function inspect(g: Game, s: Building) {
           icon('Orbit') + (s.longArc ? 'Long route on' : 'Long route') + ' · 2× cargo, +4 power',
           s.longArc ? 'good arc' : 'arc',
         )
-      : '') +
-    (s.kind === 'hub'
-      ? btn('workshop', icon('Hammer') + 'Workshop') +
-        btn('tap', 'Collect ' + item('coin', s.level), 'primary')
       : '') +
     (s.level < 6
       ? '<small>' +
@@ -545,6 +430,8 @@ export function research(g: Game) {
 export function guide() {
   return (
     '<p>Start each world by placing a free Starport on land. This permanent building powers your first machines and connects your world to the shared vault.</p>' +
+    '<h3>Working by hand</h3><p>Tap golden flowers twice for two nectar, then a blue lily for dew. Tap a pink cocoon to spin them into silk. Tap the task or a resource in the inventory to find a plant. Tap your crowns for production details. Each first harvest unlocks a machine. Handmade goods enter the vault. Only belt deliveries earn crowns and count toward orders.</p>' +
+    '<p>Deliver three silk by belt to find a wisp nest. Tap the nest with one silk and one dew to raise a wisp. After settling Honeyvale, tap a star blossom with two wisps and three nectar to grow a Worldseed.</p>' +
     '<h3>Building from orbit</h3><p>Drag or use the arrow keys to orbit the planet. Pinch or scroll to zoom. Press R to reset the camera. Pick a tool, then tap a site. Hold Shift to build again. Select a building to upgrade it or change its output.</p>' +
     '<h3>Aligning factories</h3><p>Place one building anywhere it fits. Pick a nearby dot for the second building to set the grid direction. The dots follow the planet as you orbit. Hold Alt or tap Snap on to place freely.</p>' +
     '<h3>Building rows</h3><p>With a machine selected, drag on the planet to lay out a row. Start on an existing building to extend it, or start on a dot beside it for a parallel row. Drag from space to orbit while building.</p><p>Release to check the total cost. Red crosses mark blocked sites. Drag again to adjust, choose Build or press Enter to confirm, or cancel with × or Esc. You only pay when you confirm. Draw each output belt yourself.</p>' +
@@ -562,7 +449,6 @@ export function guide() {
       .join('') +
     '<h3>Moving goods</h3><p>Select Belt, then drag from a supplier or its label to a highlighted destination. Curve around villages and bays. Longer belts take more time to deliver. To cross the horizon, lift on open terrain, orbit by dragging elsewhere, then continue from the gold dot.</p><p>You can also tap the supplier, tap the ground to add one or more bends, then tap the destination. Press Esc to discard your drawing.</p><p>Longer belts cost more crowns. Drag onto an existing line to merge. Drag from a belt to add a branch. Junctions alternate between compatible destinations with space. A full line pauses its suppliers. Connect spare machines directly to the Starport for crowns and shared stock. Vault imports can supply ingredients from any world.</p><p>Draw from the same supplier to reroute, or tap the × beside a machine’s route to disconnect it. Recycle removes individual sections. Belt costs are permanent. Cargo already on a belt finishes its journey.</p>' +
     '<h3>The long way round</h3><p>Switch on Long route at a supplier to send its belt around the far side. Starlight doubles every shipment. Mint rails mark these routes. They draw four extra power each and take longer to reach the destination. Switch Long route off to return to the path you drew.</p>' +
-    '<h3>Starport workshop</h3><p>Gather two nectar, collect dew and spin silk by hand. Each first craft unlocks a machine. You can always make more for your vault. Deliver silk by belt to unlock Windmills and the wisp recipe. Settle Honeyvale to learn Worldseeds. Older settlements keep all the machines they already unlocked.</p>' +
     '<h3>Explore the system</h3><p>Zoom out or tap Star map to pull back from your planet. Drag to orbit the system, then choose a planet to fly there. Zoom in or press Esc to return. Spend wisps to settle new worlds in order. All your factories keep running while you travel.</p>' +
     '<h3>While away</h3><p>Production continues for up to two hours. Deep roots research extends that time. Longer absences use estimated output based on the first three minutes.</p>' +
     '<h3>Shortcuts</h3><p>1 Starport or Apiary · 2–6 buildings · 7 Belt · 8 Recycle · Arrows orbit · R center · H hide controls · M audio · Space pause · Esc cancel</p>'
@@ -570,6 +456,12 @@ export function guide() {
 }
 export function settings(g: Game) {
   return (
+    '<div class="flow preferences">' +
+    btn('guide', art('guide') + 'Guide') +
+    btn('sound', icon(g.sound ? 'Volume2' : 'VolumeX') + (g.sound ? 'Mute' : 'Sound on')) +
+    btn('home', icon('LocateFixed') + 'Center') +
+    btn('hide', icon('EyeOff') + 'Hide HUD') +
+    '</div>' +
     '<p>Progress saves in this browser. Download a copy before switching devices.</p><div class="row"><b>Rendering</b><div class="flow">' +
     ['auto', 'high', 'low'].map((k) => btn('quality-' + k, k, g.quality === k ? 'chosen' : '')).join('') +
     '</div></div>' +

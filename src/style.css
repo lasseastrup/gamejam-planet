@@ -155,8 +155,39 @@ small {
   font-weight: 800;
   color: var(--muted);
 }
+#forage button {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
+#forage button::after {
+  content: attr(data-hint);
+  position: absolute;
+  bottom: 100%;
+  width: max-content;
+  white-space: nowrap;
+  font: 700 14px/1.3 var(--title);
+  border-radius: 18px;
+  padding: 5px 11px;
+  color: var(--white);
+  background: #0b1533e3;
+  pointer-events: none;
+  opacity: 0;
+}
+@media (hover: hover) {
+  #forage button:hover::after {
+    opacity: 1;
+  }
+}
+#forage button:focus-visible::after {
+  opacity: 1;
+}
 #hud {
   pointer-events: none;
+  text-shadow: 0 2px 6px #030823;
 }
 #hud button,
 #inspect {
@@ -164,138 +195,153 @@ small {
 }
 header,
 footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#hud > header,
+footer,
+#missions {
   position: absolute;
   left: var(--edgegap);
   right: var(--edgegap);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
 }
-header {
-  top: max(22px, env(safe-area-inset-top));
+#hud > header {
+  top: max(18px, env(safe-area-inset-top));
 }
-h1 {
-  display: flex;
-  align-items: center;
-  font:
-    400 clamp(25px, 2.35vw, 41px)/0.8 'Lilita One',
-    sans-serif;
-  transform: rotate(-4deg) skew(-6deg);
-  letter-spacing: -0.02em;
-  text-shadow:
-    0 0.075em #b28486,
-    0 0.15em #0c0e35;
+#location {
+  font: 600 clamp(19px, 1.8vw, 28px)/1 var(--title);
+  gap: 8px;
+  text-shadow: inherit;
 }
-h1 img {
-  width: 2.43em;
-  transform: skew(6deg);
-  filter: drop-shadow(0 4px #101638);
-  margin-right: 0.04em;
+#location .art {
+  width: 1.75em;
+  height: 1.75em;
 }
-h1 b {
-  display: block;
-  color: #ffcb54;
-  font-weight: 400;
-  text-shadow:
-    0 0.075em #d96929,
-    0 0.14em #0c1033;
-  font-size: 0.94em;
+#location svg:last-child {
+  width: 0.68em;
+  height: 0.68em;
+  color: var(--muted);
 }
+#controls,
 #inventory,
-#tools,
-#order,
-#power,
+#missions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#inventory {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 11px;
+}
+#inventory button,
+#power {
+  font: 550 17px/1 var(--title);
+  font-variant-numeric: tabular-nums;
+  text-shadow: inherit;
+  min-height: 40px;
+  gap: 5px;
+  padding: 0 4px;
+}
+#inventory b,
+#power b {
+  font-weight: 550;
+}
+#inventory .art,
+#power .art {
+  width: 25px;
+  height: 25px;
+}
 .round,
-#side i,
+#controls button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #13244ba1;
+  border: 1px solid #a1c9ff26;
+}
+.round svg {
+  width: 19px;
+  height: 19px;
+}
+#controls button:hover,
+.round:hover {
+  background: #324674;
+}
+#research .art {
+  width: 26px;
+  height: 26px;
+}
+#location,
+#research {
+  position: relative;
+}
+.ready:after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  position: absolute;
+  left: 1px;
+  top: 3px;
+  border-radius: 100%;
+  background: var(--gold);
+  box-shadow: 0 0 10px #f2912b;
+}
+#missions {
+  top: max(64px, calc(env(safe-area-inset-top) + 46px));
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+#order {
+  text-shadow: inherit;
+  max-width: min(320px, 32vw);
+  font-size: 14px;
+  font-weight: 800;
+  text-align: left;
+  color: #e0e9fa;
+  min-height: 35px;
+  padding: 4px;
+  line-height: 1.35;
+}
+#order .art {
+  width: 24px;
+  height: 24px;
+}
+#order b {
+  color: var(--gold);
+  white-space: nowrap;
+}
+#order:hover,
+#power:hover,
+#inventory button:hover {
+  color: var(--gold);
+}
+#power {
+  font-size: 14px;
+  color: var(--muted);
+  min-height: 32px;
+}
+#power .art {
+  width: 21px;
+  height: 21px;
+}
+#tools,
 #inspect,
 #help,
 #mode,
 dialog,
 #message,
 .pane {
-  background: linear-gradient(150deg, #253761e8, #142342de 75%), #101c3edd;
-  border: 1.5px solid var(--edge);
+  background: linear-gradient(150deg, #233661e8, #111b37eb 75%), #101c3edd;
+  border: 1px solid var(--edge);
   box-shadow:
     inset 0 2px 0 #ffffff0b,
-    0 4px 0 #070f2499,
-    0 9px 22px #040d253b;
-}
-#inventory {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  border-radius: 26px;
-  padding: 10px 0;
-}
-#inventory button {
-  min-width: clamp(88px, 8.35vw, 145px);
-  font-size: clamp(16px, 1.32vw, 23px);
-  gap: 0.45em;
-  padding: 0 12px;
-}
-#inventory button + button {
-  border-left: 1.5px solid #91a2d338;
-}
-#inventory button span {
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-  gap: 2px;
-  line-height: 1;
-}
-#inventory b,
-#power b {
-  font: 600 1.15em/1 var(--title);
-  font-variant-numeric: tabular-nums;
-}
-#inventory small {
-  color: var(--mint);
-  font-size: 0.71em;
-}
-#inventory small.none {
-  color: #8ba3c4;
-}
-#controls,
-#camera {
-  display: flex;
-  gap: 10px;
-}
-.round,
-#side i {
-  width: var(--btn);
-  height: var(--btn);
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-}
-.round svg {
-  width: calc(var(--btn) * 0.45);
-  height: calc(var(--btn) * 0.45);
-}
-button.round:hover,
-#side button:hover i,
-#tools button:hover,
-#order:hover,
-#power:hover {
-  border-color: #9eb8ee;
-  background-color: #5976ba;
-}
-#missions {
-  position: absolute;
-  top: clamp(116px, 16vh, 200px);
-  left: var(--edgegap);
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  gap: 14px;
-}
-#order {
-  padding: 16px 19px 18px;
-  display: block;
-  width: clamp(218px, 17.2vw, 286px);
-  border-radius: 22px;
-  text-align: left;
+    0 6px 20px #040d2542;
 }
 .kicker {
   display: flex;
@@ -306,26 +352,6 @@ button.round:hover,
   text-transform: uppercase;
   gap: 7px;
   color: var(--gold);
-}
-.kicker svg:last-child:not(:first-child) {
-  margin-left: auto;
-  color: #b1bfdf;
-}
-.kicker .art {
-  width: 24px;
-  height: 24px;
-  margin-left: -4px;
-  transform: rotate(-9deg);
-}
-#order h2 {
-  margin-top: 11px;
-}
-#order p {
-  margin: 6px 0 14px;
-  font-size: 14px;
-}
-#order p b {
-  color: #ff9acd;
 }
 .progress {
   display: flex;
@@ -349,129 +375,66 @@ button.round:hover,
   background: linear-gradient(#8cf7ca, #33cd9f);
   border-radius: 9px;
 }
-#power {
-  padding: 8px 16px 8px 11px;
-  border-radius: 25px;
-  font-size: 14px;
-  color: var(--muted);
-  gap: 7px;
-}
-#power b {
-  color: var(--white);
-}
-#side {
-  position: absolute;
-  right: var(--edgegap);
-  top: 47%;
-  transform: translateY(-50%);
-  display: grid;
-  gap: 19px;
-}
-#side button {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 900;
-  text-shadow: 0 2px 3px #080f22;
-  position: relative;
-}
-#side i {
-  width: clamp(50px, 4.4vw, 70px);
-  height: clamp(50px, 4.4vw, 70px);
-  border-radius: 34%;
-}
-#side .art {
-  width: 67%;
-  height: 67%;
-}
-#side button.ready i::after {
-  content: '';
-  position: absolute;
-  top: -2px;
-  right: 8%;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: #ffbf40;
-  border: 2px solid #582f38;
-}
 footer {
-  bottom: max(26px, env(safe-area-inset-bottom));
-  height: clamp(95px, 8vw, 126px);
-}
-#location {
-  font: 600 clamp(17px, 1.5vw, 25px)/1.2 var(--title);
-  gap: 5px;
-  text-align: left;
-  text-shadow: 0 2px 4px #061027;
-}
-#location img {
-  width: 3.2em;
-  margin-left: -0.52em;
-}
-#location small {
-  display: block;
-  font: 800 13px 'Nunito Variable';
-  margin-top: 3px;
-}
-#location svg {
-  width: 17px;
+  justify-content: center;
+  bottom: max(24px, env(safe-area-inset-bottom));
 }
 #dock {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+  position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
+  justify-content: center;
 }
 #tools {
   display: flex;
-  gap: 6px;
-  border-radius: 27px;
-  padding: 10px;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 22px;
+  background: #102041bd;
+}
+#tools:empty {
+  display: none;
 }
 #tools button {
   position: relative;
-  display: flex;
   flex-direction: column;
-  gap: 4px;
-  width: clamp(71px, 6.1vw, 101px);
-  height: clamp(76px, 6.6vw, 104px);
-  border: 1.5px solid #91aaff33;
+  width: clamp(72px, 5.6vw, 92px);
+  height: clamp(66px, 5.3vw, 82px);
+  gap: 2px;
+  border: 1px solid transparent;
   border-radius: 17px;
-  background: linear-gradient(#6f8cd32a, #3a589632);
-  font-size: clamp(12px, 0.97vw, 16px);
-  font-weight: 900;
+  font-size: 12px;
+  line-height: 1.2;
+  font-weight: 850;
   white-space: nowrap;
-  justify-content: end;
-  padding-bottom: 7px;
 }
-#tools [data-do='tool-belt'] {
-  margin-left: 10px;
+#tools button:hover {
+  background: #4b639780;
+  border-color: #94bce280;
 }
-#tools [data-do='tool-belt']::after {
-  content: '';
-  position: absolute;
-  left: -10px;
-  height: 72%;
-  width: 1px;
-  top: 14%;
-  background: #97b4fc36;
+#tools button:only-child {
+  width: auto;
+  height: 54px;
+  padding: 0 14px 0 5px;
+  flex-direction: row;
+  font: 550 17px var(--title);
+  gap: 8px;
 }
 #tools img {
-  height: 59%;
-  width: 80%;
+  height: 42px;
+  width: 50px;
   object-fit: contain;
   filter: drop-shadow(0 3px 3px #03123688);
 }
 #tools kbd {
   position: absolute;
-  top: 5px;
-  left: 7px;
-  font: 900 11px 'Nunito Variable';
-  color: #97accf;
+  top: 3px;
+  left: 6px;
+  color: #99b2da;
+  font: 800 10px 'Nunito Variable';
+}
+#tools button:only-child kbd {
+  display: none;
 }
 #tools button.active {
   background-color: #92622c;
@@ -565,7 +528,7 @@ footer {
 #message {
   position: fixed;
   left: 50%;
-  top: 16%;
+  top: 12%;
   transform: translateX(-50%);
   pointer-events: none;
   color: var(--gold);
@@ -831,235 +794,113 @@ dialog .feature > .art {
   padding: 7px 10px;
   text-transform: capitalize;
 }
+.preferences {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.preferences button {
+  justify-content: flex-start;
+}
+.preferences button:hover {
+  background: #ffffff13;
+}
 .chosen {
   color: var(--ink);
   background: var(--mint);
 }
-@media (max-width: 1220px) {
-  :root {
-    --edgegap: 18px;
-    --btn: 44px;
-  }
-  #tools button {
-    width: 64px;
-    height: 74px;
-    font-size: 11px;
-  }
-  #tools {
-    padding: 8px;
+@media (max-width: 980px) {
+  #inventory {
     gap: 4px;
   }
-  #tools [data-do='tool-belt'] {
-    margin-left: 7px;
-  }
-  #tools [data-do='tool-belt']::after {
-    left: -7px;
-  }
   #inventory button {
-    min-width: 84px;
     font-size: 15px;
-  }
-  #location img {
-    width: 42px;
-  }
-  #location svg {
-    display: none;
-  }
-  #camera {
-    gap: 6px;
-  }
-}
-@media (max-width: 980px) {
-  #location img {
-    display: none;
-  }
-  #location span {
-    font-size: 15px;
-  }
-  #camera button:last-child {
-    display: none;
-  }
-  #missions {
-    top: 110px;
-  }
-  #order {
-    width: 180px;
-    padding: 13px;
-  }
-  #order h2 {
-    font-size: 20px;
-  }
-  h1 {
-    font-size: 19px;
-  }
-  #inventory button {
-    min-width: 71px;
-    padding: 1px 8px;
-    font-size: 14px;
-  }
-  #tools button {
-    width: 58px;
-  }
-  #side {
-    gap: 13px;
-  }
-}
-@media (max-height: 700px) {
-  #side {
-    gap: 9px;
-  }
-  #side button {
-    font-size: 12px;
-  }
-  #side i {
-    width: 44px;
-    height: 44px;
-  }
-  footer {
-    bottom: 10px;
-  }
-  header {
-    top: 10px;
-  }
-}
-@media (max-width: 759px) {
-  :root {
-    --edgegap: 12px;
-    --btn: 37px;
-  }
-  header {
-    top: max(10px, env(safe-area-inset-top));
-  }
-  h1 {
-    font-size: 18px;
-  }
-  #inventory {
-    top: 49px;
-    justify-content: space-evenly;
-    width: min(100%, 480px);
-    padding: 7px 0;
-    border-radius: 19px;
-  }
-  #inventory button {
-    min-width: 0;
-    font-size: 13px;
-    gap: 3px;
-    padding: 0 7px;
-  }
-  #inventory .art {
-    width: 22px;
-    height: 22px;
-  }
-  #inventory small {
-    font-size: 10px;
-  }
-  #missions {
-    top: max(112px, calc(env(safe-area-inset-top) + 104px));
-    flex-direction: row;
-    right: var(--edgegap);
-    gap: 8px;
-    align-items: center;
-    justify-content: space-between;
-  }
-  #order {
-    padding: 8px 10px;
-    width: auto;
-    min-width: 185px;
-    border-radius: 14px;
-  }
-  #order h2 {
-    font-size: 16px;
-    margin: 0;
-  }
-  #order p {
-    font-size: 12px;
-    margin: 2px 0 0;
-  }
-  #order .progress,
-  #order .kicker {
-    display: none;
-  }
-  #order .claim {
-    margin-top: 3px;
-    padding: 3px;
-    font-size: 13px;
-  }
-  #power {
-    font-size: 11px;
-    padding: 7px;
-  }
-  #power .art {
-    width: 16px;
-    height: 16px;
-  }
-  #side {
-    top: auto;
-    bottom: calc(max(9px, env(safe-area-inset-bottom)) + 88px);
-    gap: 10px;
-    display: flex;
-    transform: none;
-  }
-  #side button {
-    font-size: 11px;
     gap: 3px;
   }
-  #side i {
-    width: 37px;
-    height: 37px;
+  #controls {
+    gap: 3px;
   }
-  #side button.ready i::after {
-    width: 7px;
-    height: 7px;
+  #controls button {
+    width: 38px;
+    height: 38px;
   }
   #location {
-    position: absolute;
-    bottom: 90px;
+    font-size: 18px;
   }
-  #location span {
-    font-size: 15px;
+}
+@media (max-width: 820px) {
+  :root {
+    --edgegap: 14px;
   }
-  #location small {
-    font-size: 11px;
+  #hud > header {
+    top: max(12px, env(safe-area-inset-top));
   }
-  #camera {
-    position: fixed;
-    right: var(--edgegap);
-    top: max(10px, env(safe-area-inset-top));
-    margin-right: 141px;
+  #inventory {
+    top: 48px;
+    width: 100%;
+    justify-content: center;
+    gap: clamp(2px, 2vw, 14px);
   }
-  #camera button:not(:first-child) {
-    display: none;
+  #inventory .art {
+    width: 21px;
+    height: 21px;
   }
-  footer {
-    height: 76px;
-    bottom: max(9px, env(safe-area-inset-bottom));
+  #inventory button {
+    font-size: 14px;
+    min-height: 32px;
+    padding: 0;
+  }
+  #missions {
+    top: max(99px, calc(env(safe-area-inset-top) + 87px));
+    flex-direction: row;
+    justify-content: center;
+    gap: 6px;
+  }
+  #order {
+    font-size: 13px;
+    max-width: min(100%, 360px);
+  }
+  #power {
+    font-size: 13px;
+    white-space: nowrap;
   }
   #tools {
-    gap: 3px;
-    padding: 6px;
-    border-radius: 18px;
-    max-width: 98vw;
-    overflow: auto;
-    scrollbar-width: none;
+    padding: 4px;
+    gap: 1px;
   }
   #tools button {
-    min-width: 56px;
-    width: 11.5vw;
+    width: min(73px, calc((100vw - 27px) / var(--count, 8)));
     height: 60px;
-    border-radius: 13px;
+    border-radius: 14px;
     font-size: 10px;
-    padding-bottom: 5px;
+    white-space: normal;
+    line-height: 1;
+    justify-content: start;
+    padding: 3px 0;
+  }
+  #tools img {
+    height: 31px;
+    width: 90%;
+  }
+  #tools span {
+    margin: auto 0;
+  }
+  #tools button:only-child img {
+    height: 36px;
+    width: 40px;
+  }
+  #tools button:only-child {
+    height: 48px;
+    font-size: 16px;
   }
   #tools kbd {
     display: none;
   }
   #mode {
-    bottom: calc(100% + 80px);
     font-size: 13px;
     padding: 6px 12px;
   }
   #message {
-    top: 33%;
+    top: 22%;
     font-size: 13px;
     min-width: 210px;
   }
@@ -1068,98 +909,131 @@ dialog .feature > .art {
     bottom: 105px;
     left: 50%;
     transform: translateX(-50%);
-    max-height: 65vh;
+    max-height: 62vh;
     overflow: auto;
-  }
-  #hud:has(#inspect:not([hidden])) #side {
-    visibility: hidden;
   }
   dialog article {
     padding: 15px;
   }
 }
-@media (max-width: 400px) {
-  #controls {
-    gap: 5px;
-  }
-  #camera {
-    margin-right: 126px;
+@media (max-width: 485px) {
+  #inventory {
+    gap: clamp(2px, 1vw, 5px);
   }
   #inventory button {
-    padding: 0 4px;
-    font-size: 12px;
+    font-size: clamp(11px, 3.55vw, 14px);
+    min-width: 0;
+    gap: 2px;
   }
-  #side {
-    gap: 7px;
+  #inventory .art {
+    width: clamp(16px, 5vw, 21px);
   }
-  #side button {
-    font-size: 10px;
+}
+@media (max-width: 375px) {
+  #location {
+    font-size: 16px;
+    gap: 4px;
   }
-  #order {
-    min-width: 145px;
+  #location svg:last-child {
+    display: none;
+  }
+  #controls button {
+    width: 35px;
+    height: 35px;
+  }
+  #inventory {
+    gap: 4px;
+  }
+  #inventory button {
+    font-size: 13px;
   }
 }
 @media (max-height: 510px) and (orientation: landscape) {
+  #hud > header {
+    top: 6px;
+  }
   #inventory {
     top: 0;
-    width: 58%;
-    padding: 5px 0;
+    width: auto;
   }
-  #controls {
-    gap: 4px;
+  #inventory button {
+    font-size: 12px;
+    gap: 2px;
+    padding: 0 2px;
   }
-  h1 {
-    font-size: 15px;
-  }
-  #camera {
-    display: none;
+  #inventory .art {
+    width: 19px;
+    height: 19px;
   }
   #missions {
-    left: 10px;
-    top: 68px;
-    right: auto;
-    display: grid;
+    top: 50px;
+    flex-direction: column;
+    align-items: start;
+    gap: 0;
   }
-  #side {
-    right: 10px;
-    display: grid;
-    bottom: auto;
-    top: 50%;
-    transform: translateY(-50%);
+  #order {
+    font-size: 12px;
+    max-width: 23vw;
   }
-  #side button {
-    font-size: 0;
+  #location span,
+  #location svg:last-child {
+    display: none;
   }
-  #side i {
-    height: 33px;
-    width: 33px;
+  #controls button {
+    width: 32px;
+    height: 32px;
   }
-  #side .art {
-    height: 24px;
-    width: 24px;
+  #controls {
+    gap: 2px;
   }
-  #location {
+  footer {
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  #tools {
+    padding: 3px;
+  }
+  #tools button,
+  #tools button:only-child {
+    height: 43px;
+    justify-content: center;
+    padding: 0 5px;
+  }
+  #tools img,
+  #tools button:only-child img {
+    height: 34px;
+    width: 40px;
+  }
+  #tools button:not(:only-child) span,
+  #tools kbd {
     display: none;
   }
   #mode {
-    bottom: calc(100% + 5px);
-  }
-  footer {
-    height: 63px;
-  }
-  #tools button {
-    height: 55px;
-    min-width: 0;
-    width: 65px;
-  }
-  #tools {
-    border-radius: 16px;
+    bottom: calc(100% + 6px);
+    font-size: 12px;
+    padding: 5px 8px;
   }
   #inspect {
     left: 10px;
     transform: none;
-    bottom: 72px;
+    bottom: 60px;
     max-height: 68vh;
+  }
+}
+/* Leave the center of the planet clear on narrow phones, even when
+   all six resource counts have reached four digits. */
+@media (max-width: 350px), (max-width: 680px) and (max-height: 510px) and (orientation: landscape) {
+  #inventory button {
+    flex-direction: column;
+    font-size: 11px;
+    gap: 0;
+    padding: 0;
+  }
+}
+@media (max-width: 680px) and (max-height: 510px) and (orientation: landscape) {
+  #inventory {
+    position: static;
+    transform: none;
+    gap: 6px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1187,105 +1061,4 @@ dialog .feature > .art {
   transform: none;
   left: 0;
   margin: 0 auto;
-}
-@media (max-width: 540px) and (orientation: portrait) {
-  #tools {
-    max-width: 99vw;
-    padding: 5px;
-    gap: 2px;
-  }
-  #tools button {
-    min-width: 0;
-    width: min(74px, calc((99vw - 33px) / var(--count, 8)));
-    font-size: clamp(9px, calc(15px - var(--count, 8) * 0.75px), 11px);
-    white-space: normal;
-    line-height: 1;
-    height: 65px;
-    justify-content: start;
-    padding: 5px 0;
-  }
-  #tools [data-do='tool-belt'] {
-    margin-left: 3px;
-  }
-  #tools [data-do='tool-belt']::after {
-    display: none;
-  }
-  #tools img {
-    height: 32px;
-  }
-  #tools span {
-    width: 100%;
-    margin: auto 0;
-    letter-spacing: -0.02em;
-  }
-  #mode {
-    bottom: calc(100% + 64px);
-  }
-}
-
-#tools [data-do='workshop'] {
-  background: linear-gradient(#63425a, #30274b);
-  border-color: #ffbf676e;
-  color: #ffe497;
-}
-#tools [data-do='workshop'] svg {
-  height: 53%;
-  width: 58%;
-  color: #fff3bb;
-  fill: #ffb131;
-  filter: drop-shadow(0 3px #943c29);
-}
-.craft {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.craft .tile {
-  flex: 1;
-  gap: 9px;
-  min-width: 0;
-}
-.craft .tile > .art {
-  width: 38px;
-  height: 38px;
-}
-.craft .plan {
-  flex-direction: column;
-  width: 24%;
-  font-size: 12px;
-  gap: 0;
-  color: var(--mint);
-  font-weight: 900;
-}
-.craft .plan img {
-  height: 38px;
-}
-.craft small {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.craft .cost .art {
-  width: 19px;
-  height: 19px;
-}
-.craft .tile:hover {
-  background: #5e90b341;
-}
-
-@media (max-width: 430px) {
-  #tools:has([data-do='tool-hatchery']) [data-do='workshop'] span {
-    font-size: 0;
-  }
-  #tools:has([data-do='tool-hatchery']) [data-do='workshop'] span:after {
-    content: 'Craft';
-    font-size: 10px;
-  }
-  .craft .tile {
-    padding: 10px;
-    gap: 6px;
-  }
-  .craft .plan {
-    font-size: 11px;
-  }
 }

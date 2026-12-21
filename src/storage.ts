@@ -103,7 +103,7 @@ export function decode(text: string): Game {
     }
   }
   // Grandfather each previously unlocked recipe. Unlearned ones follow
-  // the same workshop progression as a new campaign.
+  // the same manual progression as a new campaign.
   if (g.learned === undefined) {
     g.learned = []
     const established = legacyStart(g) || g.planets.length >= 2

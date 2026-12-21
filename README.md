@@ -11,10 +11,10 @@ Grow a garden of factory worlds. Turn nectar and dew into silk, raise wisps and 
 Every planet starts without industrial buildings or belts. Cottages are part of the scenery. You choose where to found your settlement and draw every connection.
 
 1. Select **Starport** and tap a permanent site on land. The Starport is free and provides four power.
-2. Open **Workshop**. Gather two nectar, collect one dew and spin silk. Making each item by hand unlocks the machine that automates it. Handmade goods enter your vault. Deliveries by belt earn crowns and count toward delivery orders.
+2. Tap **golden flowers** twice for nectar, a **blue lily** for dew, then a **pink cocoon** to spin silk. Making each item by hand unlocks the machine that automates it. Handmade goods enter your vault. Deliveries by belt earn crowns and count toward delivery orders.
 3. Build an **Apiary** near trees, a **Dew pump** in shallow water and a **Silk mill** on land. Claim the first field order.
 4. Select **Belt** or press **7**. Draw from the Apiary to the mill and from the pump to the mill. Draw from the mill to the Starport. Reserve crowns for all three belts. Tap the Starport for extra crowns if you run short.
-5. The first silk delivery unlocks **Windmills**. Build one for power. After three silk deliveries, collect dew and raise a wisp in the workshop to learn the **Hatchery**.
+5. The first silk delivery unlocks **Windmills**. Build one for power. After three silk deliveries, tap a **wisp nest** with one silk and one dew to learn the **Hatchery**.
 6. Build a Hatchery. Drag from the dew belt to split off a branch to the Hatchery. Redirect the mill’s silk to the Hatchery and draw its output belt to the Starport.
 7. Keep zooming out or choose **Star map** to fly out into the Aurora system. Drag to see the orbits from a different angle. Select Lagoon and spend four wisps to settle it. You can fly to any settled planet by selecting it. Your factories keep running while you travel.
 
@@ -42,7 +42,7 @@ To cross the horizon, lift on open ground, drag elsewhere to orbit and resume dr
 
 ## Building unlocks
 
-The tray starts with the Starport alone. Place it to open the workshop. The Apiary inherits the first shortcut once you learn it. Belt and Recycle appear as you build your first machines.
+The tray starts with the Starport alone. Place it to reveal harvests on the globe. The Apiary inherits the first shortcut once you learn it. Belt and Recycle appear as you build your first machines.
 
 | Building   | Unlock                                  | Key |
 | ---------- | --------------------------------------- | --- |
@@ -53,6 +53,16 @@ The tray starts with the Starport alone. Place it to open the workshop. The Apia
 | Windmill   | Deliver 1 silk                          | 4   |
 | Hatchery   | Deliver 3 silk, then raise a wisp       | 5   |
 | Seed spire | Settle Honeyvale, then grow a Worldseed | 6   |
+
+## Working by hand
+
+Plants grow near your Starport. Sparkles mark the next plant to tap. Follow the short task hint, or tap the hint to center the camera on its target. Tap a resource count to find that plant again. Tap your crowns or the power readout for production details.
+
+Each tap makes one item. The ingredients fly out from the Starport and the result flies home. After settling Honeyvale, tap a **star blossom** with two wisps and three nectar to grow a Worldseed. Plants leave room for your buildings. Finish building or drawing a belt before gathering again.
+
+The planet name opens the star map. Settings contains the field guide, sound, camera reset and Hide HUD controls.
+
+![A pink cocoon ready to spin silk on Bramblewick](docs/harvest.jpg)
 
 ## Factory rules
 
@@ -123,6 +133,7 @@ Every push to `main` runs the tests and production build. [The Pages workflow](h
 | `src/sim.ts`                                     | Fixed-step factory model, freight, upgrades and offline progress |
 | `src/construction.ts`                            | Local alignment, row previews and purchases                      |
 | `src/belts.ts`                                   | Surface stroke smoothing, belt geometry and travel distance      |
+| `src/forage.ts`, `src/garden.ts`                  | Harvest sites, 3D plants, manual recipes and pickup animation   |
 | `src/terrain.ts`                                 | Terrain and placement requirements                               |
 | `src/orbit.ts`, `src/planet.ts`, `src/models.ts` | Three.js camera, curved routes, models and rendering             |
 | `src/network.ts`                                 | Junctions, prices, routing and cargo paths                       |

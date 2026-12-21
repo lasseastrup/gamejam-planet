@@ -191,7 +191,7 @@ export function unlockHint(g: Game, k: Kind) {
   if (k === 'spire' && g.planets.length < 3) return 'Settle Honeyvale'
   if (k === 'hatchery' && g.delivered.silk < 3 && g.planets.length < 2) return 'Deliver 3 silk'
   const item = machines[k].output
-  if (item && !g.learned.includes(item)) return 'Make ' + item + ' in the workshop'
+  if (item && !g.learned.includes(item)) return 'Make ' + item + ' by hand on the planet'
   if (k === 'wind' && g.delivered.silk < 1 && !legacyStart(g) && g.planets.length < 2)
     return 'Deliver your first silk'
 }

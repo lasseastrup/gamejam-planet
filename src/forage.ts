@@ -1,0 +1,83 @@
+import { Vector3 } from 'three'
+import { machines, type Item, type Kind, type Direction } from './catalog.ts'
+import { craftAvailable, crafts, dot, entries, type Colony, type Game } from './sim.ts'
+import type { Landscape } from './terrain.ts'
+
+export const sources = {
+  apiary: { name: 'golden flower', action: 'Gather nectar' },
+  pump: { name: 'blue lily', action: 'Collect dew' },
+  mill: { name: 'pink cocoon', action: 'Spin silk' },
+  hatchery: { name: 'wisp nest', action: 'Raise a wisp' },
+  spire: { name: 'star blossom', action: 'Grow a Worldseed' },
+}
+export type Source = keyof typeof sources
+export function isSource(k: Kind): k is Source {
+  return k in sources
+}
+
+export function sourceFor(item: Item) {
+  const kind = crafts.find((k) => machines[k].output === item)
+  if (kind && isSource(kind)) return kind
+}
+
+// Trace a missing ingredient back to the plant that can supply it. Stock
+// may have changed since the last tap because factories share the vault.
+export function nextPick(g: Game, kind: Source): Source {
+  for (const [item, n] of entries(machines[kind].needs)) {
+    if (g.bag[item] >= n) continue
+    const input = sourceFor(item)
+    if (input && craftAvailable(g, input)) return nextPick(g, input)
+  }
+  return kind
+}
+export function recipeHint(kind: Source) {
+  return entries(machines[kind].needs)
+    .map(([item, n]) => n + ' ' + item + (n > 1 && item === 'wisp' ? 's' : ''))
+    .join(' + ')
+}
+
+export type Patch = { kind: Source; at: Direction }
+// A stable spiral around the player's chosen landing site. Prefer open
+// clearings and put lilies on water where possible. Never reserve a lot.
+export function patches(colony: Colony, land: Pick<Landscape, 'ground' | 'crowded'>): Patch[] {
+  if (!colony.sites.length) return []
+  const hub = new Vector3(...colony.sites[0].at).normalize()
+  const axis = Math.abs(hub.x) > 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0)
+  const east = axis.cross(hub).normalize()
+  const north = hub.clone().cross(east)
+  const points = Array.from({ length: 360 }, (_, i) => {
+    const a = 2.39996323 * i
+    const r = 0.26 + 1.12 * (i / 360) ** 0.78
+    const at = hub
+      .clone()
+      .multiplyScalar(Math.cos(r))
+      .addScaledVector(east, Math.sin(r) * Math.cos(a))
+      .addScaledVector(north, Math.sin(r) * Math.sin(a))
+      .toArray()
+    const { water } = land.ground(at)
+    const crowded = land.crowded(at)
+    return { at, water, cost: r + (crowded ? 0.26 : 0) }
+  })
+  // Put the same plants back after loading a save. If someone builds over a
+  // patch, move only that patch and leave the other harvests where they were.
+  const result: Patch[] = []
+  const occupied = (at: Direction) => colony.sites.some((b) => dot(b.at, at) > 0.99)
+  function place(kind: Source, avoidBuildings: boolean) {
+    let best = Infinity,
+      spot: Direction | undefined
+    for (const { at, water, cost } of points) {
+      const score = cost + (water !== (kind === 'pump') ? 0.84 : 0)
+      if (score >= best || (avoidBuildings && occupied(at))) continue
+      if (result.some((s) => dot(s.at, at) > 0.953)) continue
+      best = score
+      spot = at
+    }
+    if (spot) result.push({ at: spot, kind })
+  }
+  for (const kind of ['apiary', 'pump', 'mill', 'hatchery', 'spire', 'apiary', 'pump'] as const)
+    place(kind, false)
+  const displaced = result.filter((s) => occupied(s.at))
+  for (const site of displaced) result.splice(result.indexOf(site), 1)
+  for (const { kind } of displaced) place(kind, true)
+  return result
+}
