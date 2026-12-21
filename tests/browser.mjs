@@ -360,11 +360,31 @@ try {
   await p.mouse.wheel(0, 1500)
   await p.locator('#system:not([inert])').waitFor()
   assert.equal(await p.locator('#worlds button').count(), 5)
-  assert.ok(await p.locator('#worlds [data-world="0"] canvas').isVisible())
+  assert.equal(await p.locator('#worlds img,#worlds canvas').count(), 0)
+  assert.ok(await p.locator('#planet.flying').isVisible())
+  assert.ok(await p.locator('#still').isHidden())
+  // The planet targets follow the projected 3D terrain as we orbit the system.
+  const lagoon = p.locator('#worlds [data-world="1"]')
+  const beforeOrbit = await lagoon.boundingBox()
+  await p.mouse.move(800, 635)
+  await p.mouse.down()
+  await p.mouse.move(575, 535, { steps: 3 })
+  await p.mouse.up()
+  await p.waitForFunction(
+    (x) => Math.abs(document.querySelector('[data-world="1"]').getBoundingClientRect().x - x) > 2,
+    beforeOrbit.x,
+  )
+  assert.ok(await p.locator('#system:not([inert])').isVisible())
   await click('world-2')
   assert.match(await p.locator('#approach').innerText(), /Settle Lagoon first/)
   await click('world-1')
   await click('settle-1')
+  // Reverse the approach. Settlement is already committed and the labels
+  // and return button must follow the new home without spending twice.
+  await p.mouse.wheel(0, 180)
+  await p.locator('#system:not([inert])').waitFor()
+  assert.equal(await p.locator('#worlds .here').getAttribute('data-world'), '1')
+  await p.keyboard.press('Escape')
   await p.locator('#system').waitFor({ state: 'hidden' })
   assert.equal((await state(p)).here, 1)
   assert.deepEqual((await state(p)).planets[1].sites, [])
@@ -383,6 +403,7 @@ try {
     ['hub'],
   )
   await click('map')
+  await p.locator('#system:not([inert])').waitFor()
   await click('world-0')
   await p.locator('#system').waitFor({ state: 'hidden' })
   await click('stats')
@@ -555,6 +576,8 @@ try {
   await phone.locator('#system:not([inert])').waitFor()
   await phone.locator('#worlds [data-world="0"]').tap()
   await phone.locator('#system').waitFor({ state: 'hidden' })
+  assert.equal(await phone.locator('#planet.flying').count(), 0)
+  assert.ok(await phone.locator('#hud:not([inert])').isVisible())
   const saved = await state(phone)
   await phone.close()
   console.log('Touch placement, guide, export, reset and restore passed')

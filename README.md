@@ -16,9 +16,9 @@ Every planet starts without industrial buildings or belts. Cottages are part of 
 4. Select **Belt** or press **7**. Draw from the Apiary to the mill and from the pump to the mill. Draw from the mill to the Starport. Reserve crowns for all three belts. Tap the Starport for extra crowns if you run short.
 5. The first silk delivery unlocks **Windmills**. Build one for power. After three silk deliveries, collect dew and raise a wisp in the workshop to learn the **Hatchery**.
 6. Build a Hatchery. Drag from the dew belt to split off a branch to the Hatchery. Redirect the mill’s silk to the Hatchery and draw its output belt to the Starport.
-7. Zoom out past the planet or choose **Star map** to see the Aurora system. Select Lagoon and spend four wisps to settle it. You can fly to any settled planet by selecting it. Your factories keep running while you travel.
+7. Keep zooming out or choose **Star map** to fly out into the Aurora system. Drag to see the orbits from a different angle. Select Lagoon and spend four wisps to settle it. You can fly to any settled planet by selecting it. Your factories keep running while you travel.
 
-Drag to orbit the planet. Scroll or pinch to zoom. From the system view, zoom back in or press **Esc** to return. Press **R** to reset the camera on a planet. Select a building to inspect it, enable vault imports, change its route or upgrade it. The production list locates buildings on the far side.
+Drag to orbit the planet. Scroll or pinch to zoom. Scroll in over a settled world to fly there. Zoom in over empty space or press **Esc** to return to your planet. You can reverse a flight with the scroll wheel. Press **R** to reset the camera on a planet. Select a building to inspect it, enable vault imports, change its route or upgrade it. The production list locates buildings on the far side.
 
 ![Five planets orbiting the sun in the Aurora system](docs/aurora.jpg)
 
@@ -126,9 +126,13 @@ Every push to `main` runs the tests and production build. [The Pages workflow](h
 | `src/terrain.ts`                                 | Terrain and placement requirements                               |
 | `src/orbit.ts`, `src/planet.ts`, `src/models.ts` | Three.js camera, curved routes, models and rendering             |
 | `src/network.ts`                                 | Junctions, prices, routing and cargo paths                       |
-| `src/system.ts`, `src/effects.ts`                | Orbital travel and construction effects                          |
+| `src/system.ts`, `src/flight.ts`, `src/star.ts`   | Interplanetary flight, hit targets, orbits and the sun           |
+| `src/generate.ts`, `src/world.worker.ts`           | Planet generation and background loading                         |
+| `src/distance.ts`, `src/effects.ts`               | Distant 3D detail and construction effects                       |
 | `src/storage.ts`                                 | Save format and backup validation                                |
 | `src/main.ts`, `src/screens.ts`                  | Controls, screen flow and HUD                                    |
+
+The Aurora system draws all visible planets in 3D with a shared WebGL depth buffer. The same perspective camera moves between each planet and the system view. Distant trees and clouds use simpler geometry. The game remembers each planet’s viewing angle for the session.
 
 **High** uses live terrain, oceans, moving clouds and sun shadows. **Low** bakes biome colors at load time. **Auto** also caches the stationary terrain on software WebGL. The factories and cargo remain separate 3D objects in that mode.
 

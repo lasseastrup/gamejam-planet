@@ -53,8 +53,7 @@ main.drag {
 main.build {
   cursor: crosshair;
 }
-canvas,
-#halo {
+canvas {
   position: absolute;
   pointer-events: none;
 }
@@ -65,23 +64,16 @@ canvas,
   height: 100%;
 }
 #planet,
-#still,
-#halo {
+#still {
   left: 50%;
   top: var(--center);
   transform: translate(-50%, -50%);
 }
-#halo {
-  width: calc(var(--diameter) * 1.95);
-  height: calc(var(--diameter) * 1.95);
-  background: radial-gradient(
-    circle,
-    #65edffba 0 34%,
-    #62c4ff7a 36%,
-    #0386ff44 42%,
-    #3289ff17 52%,
-    transparent 68%
-  );
+#planet.flying {
+  inset: 0;
+  transform: none;
+  width: 100%;
+  height: 100%;
 }
 #boot {
   position: fixed;

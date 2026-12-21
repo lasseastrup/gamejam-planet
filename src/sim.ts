@@ -171,10 +171,16 @@ export function handcraft(g: Game, kind: Kind) {
   return true
 }
 
-export function settle(g: Game, id: number) {
-  if (id !== g.planets.length || !realms[id] || id === 0 || !spend(g.bag, { wisp: realms[id].cost }))
+export function settle(g: Game, id: number, world = colony(id)) {
+  if (
+    world.id !== id ||
+    id !== g.planets.length ||
+    !realms[id] ||
+    id === 0 ||
+    !spend(g.bag, { wisp: realms[id].cost })
+  )
     return false
-  g.planets.push(colony(id))
+  g.planets.push(world)
   return true
 }
 

@@ -2,75 +2,25 @@ import './system.css'
 import { Quaternion } from 'three'
 import { art, icon } from './art'
 import { realms } from './catalog'
-import type { Globe } from './planet'
+import { Globe } from './planet'
+import { Flight, layout, smooth, type Layout } from './flight'
+import { Orrery } from './star'
 import { $, btn, item, num, planetName } from './screens'
-import type { Game } from './sim'
-import { glint, halo } from './sky'
+import { colony, type Game } from './sim'
+import type { WorldData } from './generate'
 
-const tau = Math.PI * 2
 const clamp = (t: number) => Math.min(1, Math.max(0, t))
-const smooth = (t: number) => t * t * (3 - 2 * t)
-
-// The first five worlds have deliberately spaced phases so the player can
-// read every name at a glance. Later seeds extend the system outwards.
-function systemScale(count: number) {
-  return 1 / Math.min(1.48, 1 + 0.16 * Math.max(0, count - 5))
-}
-function orbit(i: number, w: number, h: number, count: number) {
-  const portrait = w < h
-  const small = h < 520
-  const phase = portrait ? [3.14, 0.78, -0.84, 2.14, -1.95] : [3.34, 0.4, -0.79, 2.42, -2.14]
-  const fit = systemScale(count)
-  const scale = (i < 5 ? (portrait ? 0.52 + i * 0.115 : 0.36 + i * 0.16) : 1 + 0.16 * (i - 4)) * fit
-  const rx = w * (portrait ? 0.37 : 0.414) * scale
-  const ry = h * (small ? 0.33 : portrait ? 0.34 : 0.37) * scale
-  const angle = phase[i] ?? [0, -1.23, 3.14, 0.91, -2.61, 2.14][(i - 5) % 6]
-  const size = Math.max(
-    39,
-    Math.min(w * (portrait ? 0.18 : 0.117), h * (small ? 0.15 : portrait ? 0.121 : 0.178), 195) *
-      fit *
-      ([1.02, 0.92, 1, 0.88, 0.95][i] ?? 0.8),
-  )
-  return { rx, ry, x: rx * Math.cos(angle), y: ry * Math.sin(angle), size }
-}
-function sun(ctx: CanvasRenderingContext2D, r: number, time: number) {
-  ctx.save()
-  ctx.rotate(time * 0.048)
-  halo(ctx, 0, 0, r * 3.9, '#ff853154')
-  halo(ctx, 0, 0, r * 2.15, '#ff9636cd')
-  for (let i = 0; i < 32; i++) {
-    ctx.rotate(tau / 32)
-    const end = r * (1.17 + 0.08 * Math.sin(time * 1.6 + i * 3.4) + (i % 4 === 0 ? 0.19 : 0))
-    ctx.fillStyle = i % 2 ? '#ff8b38ae' : '#ffce67'
-    ctx.beginPath()
-    ctx.moveTo(-r * 0.13, r * 0.95)
-    ctx.quadraticCurveTo(-r * 0.02, r * 1.08, r * 0.05, end)
-    ctx.lineTo(r * 0.12, r * 0.96)
-    ctx.fill()
-  }
-  const core = ctx.createRadialGradient(-r * 0.26, -r * 0.3, 0, 0, 0, r)
-  core.addColorStop(0, '#ffffe4')
-  core.addColorStop(0.6, '#ffe773')
-  core.addColorStop(0.94, '#ffb42b')
-  core.addColorStop(1, '#ffef9f')
-  ctx.beginPath()
-  ctx.arc(0, 0, r, 0, tau)
-  ctx.fillStyle = core
-  ctx.fill()
-  for (let i = 0; i < 9; i++) {
-    ctx.rotate(2.4)
-    glint(ctx, r * (1.4 + (i % 3) * 0.28), 0, r * (0.06 + 0.05 * Math.sin(i + time * 2)), '#fff2a1')
-  }
-  ctx.restore()
-}
-
 export class StarSystem {
   private root = $('system')
-  private canvas = $('orbits') as HTMLCanvasElement
-  private ctx = this.canvas.getContext('2d')!
-  private world = $('world')
+  private course = new Flight()
+  private orbits = new Orrery()
+  private layout!: Layout
+  private globes = new Map<number, Globe>()
+  private worker?: Worker
   private planets: HTMLElement[] = []
-  private portraits = new WeakMap<Game['planets'][number], HTMLCanvasElement>()
+  private lean = { x: 0, y: 0 }
+  private initial = { x: 0, y: 0 }
+  private closingTo?: Quaternion
   private phase = 0
   private leaving = false
   private focus = 0
@@ -109,6 +59,7 @@ export class StarSystem {
       if (!this.ready) return
       if (!this.touches.size) {
         this.moved = false
+        this.initial = { ...this.lean }
         this.drag = { x: e.clientX, y: e.clientY, left: this.offset.x, top: this.offset.y }
       }
       this.touches.set(e.pointerId, e)
@@ -120,13 +71,24 @@ export class StarSystem {
       if (this.touches.size === 2) {
         this.moved = true
         if (this.span() > this.pinch * 1.2) zoom(null)
-      } else if (this.drag && this.planets.length > 8) {
+      } else if (this.drag) {
         const { x, y, left, top } = this.drag
         if (Math.hypot(e.clientX - x, e.clientY - y) > 6) {
           this.moved = true
           this.root.setPointerCapture(e.pointerId)
-          this.offset.x = left + e.clientX - x
-          this.offset.y = top + e.clientY - y
+          if (this.planets.length > 8) {
+            this.offset.x = left + e.clientX - x
+            this.offset.y = top + e.clientY - y
+          } else {
+            this.lean.x = Math.max(
+              -0.34,
+              Math.min(0.34, this.initial.x - ((e.clientX - x) * 1.5) / innerWidth),
+            )
+            this.lean.y = Math.max(
+              -0.23,
+              Math.min(0.23, this.initial.y - ((e.clientY - y) * 1.3) / innerHeight),
+            )
+          }
         }
       }
     }
@@ -145,29 +107,89 @@ export class StarSystem {
     const [a, b] = this.touches.values()
     return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
   }
+  prime(g: Game) {
+    this.worker?.terminate()
+    for (const body of this.globes.values()) if (body !== this.view) body.dispose()
+    this.globes.clear()
+    this.globes.set(g.here, this.view)
+    // Keep the five primary worlds ready for travel. The worker transfers
+    // generated vertex data, never rendered frames.
+    const build = (id: number, data?: WorldData) => {
+      if (this.globes.has(id)) return
+      const body = new Globe(this.view.canvas, this.view)
+      body.load(g.planets[id] ?? colony(id), this.view.quality, data, true)
+      this.globes.set(id, body)
+    }
+    const ids = Array.from({ length: Math.max(realms.length, g.planets.length) }, (_, id) => id).filter(
+      (i) => i !== g.here,
+    )
+    const fallback = () => {
+      this.worker?.terminate()
+      this.worker = undefined
+      for (const id of ids) build(id)
+    }
+    try {
+      const worker = (this.worker = new Worker(new URL('./world.worker.ts', import.meta.url), {
+        type: 'module',
+      }))
+      worker.onmessage = ({ data: { id, world } }) => {
+        if (this.worker !== worker) return
+        build(id, world)
+        if (id === ids.at(-1)) {
+          worker.terminate()
+          this.worker = undefined
+        }
+      }
+      worker.onerror = () => {
+        if (this.worker === worker) fallback()
+      }
+      for (const id of ids) {
+        const { climate, seed } = g.planets[id] ?? colony(id)
+        worker.postMessage({ id, climate, seed, bake: this.view.quality === 'low' })
+      }
+    } catch {
+      fallback()
+    }
+  }
+  planet(id: number) {
+    return this.globes.get(id)?.colony
+  }
+  resize() {
+    this.view.resize(this.active)
+    if (!this.active) return
+    this.view.flightViewport()
+    this.layout = layout(innerWidth, innerHeight, this.planets.length)
+    this.orbits.arrange(this.layout)
+  }
   open(g: Game) {
     this.view.camera.stop()
+    this.lean = { x: 0, y: 0 }
+    this.closingTo = undefined
     this.angle.copy(this.view.camera.quaternion)
     this.backdrop.copy(this.angle)
     this.focus = g.here
     this.offset = { x: 0, y: 0 }
     if (this.focus > 7) {
-      const orbiting = orbit(this.focus, innerWidth, innerHeight, g.planets.length)
-      this.offset = { x: -orbiting.x, y: -orbiting.y }
+      const map = layout(innerWidth, innerHeight, g.planets.length)
+      const point = map.paths[this.focus].center
+      this.offset = {
+        x: (-point.x * map.focal) / (map.depth - point.z),
+        y: (point.y * map.focal) / (map.depth - point.z),
+      }
     }
     this.leaving = true
     this.selection = undefined
     this.moved = false
     this.touches.clear()
     this.root.hidden = false
-    $('hud').hidden = true
-    this.portraits.set(g.planets[g.here], this.view.portrait())
+    $('hud').inert = true
     this.populate(g)
-    this.draw(g, 0, 0)
+    this.root.inert = true
+    this.root.style.opacity = '0'
   }
   populate(g: Game) {
     $('worlds').innerHTML = Array.from({ length: Math.max(realms.length, g.planets.length) }, (_, id) => {
-      const r = realms[g.planets[id]?.climate ?? id]
+      const r = realms[id]
       const status =
         id === g.here
           ? 'Here'
@@ -185,9 +207,7 @@ export class StarSystem {
         planetName(id) +
         '" class="' +
         (id === g.here ? 'here' : '') +
-        '"><img alt="" src="./worlds/' +
-        r.name +
-        '.webp"><span>' +
+        '"><span>' +
         planetName(id) +
         '<small>' +
         status +
@@ -195,10 +215,7 @@ export class StarSystem {
       )
     }).join('')
     this.planets = Array.from($('worlds').children) as HTMLElement[]
-    for (const [id, world] of g.planets.entries()) {
-      const portrait = this.portraits.get(world)
-      if (portrait) this.planets[id].querySelector('img')!.replaceWith(portrait)
-    }
+    this.resize()
     $('systemBar').innerHTML =
       '<h2>' +
       art('map') +
@@ -224,7 +241,7 @@ export class StarSystem {
       content =
         g.planets.length >= realms.length
           ? btn('garden', 'Grow a planet ' + item('seed', 5), 'primary')
-          : 'Choose a planet to visit or settle'
+          : 'Drag to orbit · Select a planet to visit or settle'
       if (g.planets.length > 8) content = 'Drag to explore · ' + content
     } else {
       const r = realms[id]
@@ -253,97 +270,104 @@ export class StarSystem {
   land(g: Game) {
     this.leaving = false
     this.focus = g.here
-    if (this.focus > 7) {
-      const { x, y } = orbit(this.focus, innerWidth, innerHeight, g.planets.length)
-      if (Math.abs(x + this.offset.x) > innerWidth / 2 || Math.abs(y + this.offset.y) > innerHeight / 2)
-        this.offset = { x: -x, y: -y }
+    this.selection = undefined
+    let body = this.globes.get(g.here)
+    if (!body) {
+      // A freshly grown world is the only one without an orbit yet.
+      body = new Globe(this.view.canvas, this.view)
+      body.load(g.planets[g.here], this.view.quality, undefined, true)
+      this.globes.set(g.here, body)
     }
+    this.view = body
+    this.view.resize(true)
+    this.view.camera.resetZoom()
+    this.closingTo = this.view.camera.quaternion.clone()
     this.touches.clear()
     this.drag = undefined
-    this.view.camera.resetZoom()
     this.root.inert = true
+    return this.view
   }
-  draw(g: Game, t: number, dt: number) {
-    this.phase = clamp(
-      this.phase + ((this.leaving ? 1 : -1) * Math.min(0.11, dt)) / (this.reduced.matches ? 0.12 : 0.92),
-    )
+  redirect(g: Game, outward: boolean) {
+    if (!this.active || this.ready || this.leaving === outward) return
+    this.leaving = outward
+    // A landing commits the destination when it starts. Turning around
+    // midway should show that world's status, even on first settlement.
+    if (outward && this.closingTo) this.populate(g)
+  }
+  draw(g: Game, t: number, dt: number, partial: number) {
+    const step = Math.min(0.12, dt) / (this.reduced.matches ? 0.16 : 1.16)
+    // On a cold start, ease through the first part of the flight while
+    // the worker finishes, before any neighbouring planets enter the frame.
+    if (this.leaving && this.globes.size < this.planets.length)
+      this.phase += (0.34 - this.phase) * (1 - Math.exp(-step / 0.34))
+    else this.phase = clamp(this.phase + (this.leaving ? step : -step))
     if (!this.leaving && !this.phase) {
       this.root.hidden = true
-      this.world.style.removeProperty('transform')
-      this.world.style.removeProperty('opacity')
+      this.view.resize()
+      $('hud').inert = false
       $('hud').hidden = false
+      $('hud').style.removeProperty('opacity')
       return
     }
     const progress = smooth(this.phase)
-    this.backdrop.slerpQuaternions(this.view.camera.quaternion, this.angle, progress)
+    const system = this.layout
+    const outer = system.paths.at(-1)!
+    const bound = (a: number, r: number) => Math.max(-r, Math.min(r, a))
+    this.offset.x = bound(this.offset.x, (outer.rx * system.focal) / system.depth)
+    this.offset.y = bound(this.offset.y, (outer.ry * system.focal) / system.depth)
+    const { camera } = this.course
+    const focal = this.course.frame(
+      system,
+      this.focus,
+      this.view.camera,
+      this.view.center.y,
+      progress,
+      this.lean.x,
+      this.lean.y,
+      this.offset,
+    )
+    this.backdrop.copy(this.angle)
+    if (this.closingTo) this.backdrop.slerp(this.closingTo, 1 - progress)
+    this.backdrop.multiply(camera.quaternion)
+    const guides = smooth(clamp((this.phase - 0.45) / 0.48))
+    const hud = $('hud')
+    if (this.phase >= 0.34) hud.hidden = true
+    else if (!this.leaving) hud.hidden = false
+    hud.style.opacity = String(1 - smooth(clamp(this.phase / 0.34)))
     this.root.inert = !this.ready
-    this.root.style.opacity = String(smooth(clamp((this.phase - 0.2) / 0.72)))
-    const w = innerWidth,
-      h = innerHeight
-    const density = Math.min(2, devicePixelRatio)
-    if (this.canvas.width !== Math.round(w * density) || this.canvas.height !== Math.round(h * density)) {
-      this.canvas.width = Math.round(w * density)
-      this.canvas.height = Math.round(h * density)
-    }
-    const ctx = this.ctx
-    ctx.setTransform(density, 0, 0, density, 0, 0)
-    ctx.clearRect(0, 0, w, h)
-    const outer = orbit(this.planets.length - 1, w, h, this.planets.length)
-    const bounded = (n: number, r: number) => Math.max(-r, Math.min(r, n))
-    this.offset.x = bounded(this.offset.x, outer.rx)
-    this.offset.y = bounded(this.offset.y, outer.ry)
-    const centerX = w / 2 + this.offset.x
-    const centerY = h * 0.476 + this.offset.y
-    ctx.translate(centerX, centerY)
-    const time = this.reduced.matches ? 0 : t
-    const fade = smooth(clamp((this.phase - 0.76) / 0.22))
+    this.root.style.opacity = String(smooth(clamp((this.phase - 0.64) / 0.36)))
+    this.orbits.update(
+      system,
+      this.selection ?? g.here,
+      this.reduced.matches ? 0 : t,
+      guides,
+      this.course.spread,
+    )
+    const renderer = this.view.renderer
+    renderer.autoClear = false
+    renderer.clear()
+    renderer.render(this.orbits.scene, camera)
     for (const [id, b] of this.planets.entries()) {
-      const { x, y, rx, ry, size } = orbit(id, w, h, this.planets.length)
-      const lit = this.selection === id || (this.selection === undefined && id === g.here)
-      ctx.lineWidth = lit ? 1.6 : 1
-      ctx.strokeStyle = lit ? '#94ffdf98' : '#9cbff952'
-      ctx.beginPath()
-      ctx.ellipse(0, 0, rx, ry, 0, 0, tau)
-      ctx.stroke()
-      const a = id * 4.85 + time * (0.17 - 0.016 * Math.min(id, 5))
-      for (let i = 0; i < 14; i++) {
-        ctx.fillStyle = lit ? '#93ffda' : '#bbe3ff'
-        ctx.globalAlpha = 1 - i / 14
-        ctx.beginPath()
-        ctx.arc(rx * Math.cos(a - i * 0.008), ry * Math.sin(a - i * 0.008), i ? 1 : 2.6, 0, tau)
-        ctx.fill()
-      }
-      ctx.globalAlpha = 1
-      // Orbiting pinpoints mark the player's settlements even at a distance.
-      if (g.planets[id]) {
-        const a = time * 0.75 + id * 2.7
-        const sx = x + 0.61 * size * Math.cos(a),
-          sy = y + 0.6 * size * Math.sin(a)
-        halo(ctx, sx, sy, 11, '#4ef4ce')
-        glint(ctx, sx, sy, 5, '#e0fffd')
-      }
-      b.style.width = size + 'px'
-      b.style.left = centerX + x + 'px'
-      b.style.top = centerY + y + 'px'
-      const edge = 64
-      b.style.setProperty(
-        '--shift',
-        Math.max(0, edge - centerX - x) + Math.min(0, w - edge - centerX - x) + 'px',
-      )
-      b.style.opacity = String(id === this.focus ? fade : 1)
-      if (id === this.focus) {
-        const scale = 1 + (size / (2 * this.view.radius) - 1) * progress
-        this.world.style.transform =
-          'translate(' +
-          (centerX + x - this.view.center.x) * progress +
-          'px,' +
-          (centerY + y - this.view.center.y) * progress +
-          'px) scale(' +
-          scale +
-          ')'
-        this.world.style.opacity = String(1 - fade)
-      }
+      const point = this.course.position(system.paths[id].center)
+      const { x, y, radius, depth } = this.course.project(point, system, focal)
+      const visible =
+        depth > 0 &&
+        x > -radius * 2 &&
+        x < system.w + radius * 2 &&
+        y > -radius * 2 &&
+        y < system.h + radius * 2
+      b.hidden = !visible
+      const body = this.globes.get(id)
+      if (!body || !visible) continue
+      const local = this.course.relativeTo(point, body.camera.quaternion)
+      const distant = id !== this.focus || (progress > 0.2 && radius < (body.soft ? 165 : 112))
+      body.draw(t, dt, partial, local, distant, !!g.planets[id])
+      const edge = 68
+      b.style.width = 2 * radius + 'px'
+      b.style.left = x + 'px'
+      b.style.top = y + 'px'
+      b.style.setProperty('--shift', Math.max(0, edge - x) + Math.min(0, system.w - edge - x) + 'px')
     }
-    sun(ctx, Math.min(w * 0.06, h * 0.064, 85) * systemScale(this.planets.length), time)
+    renderer.autoClear = true
   }
 }

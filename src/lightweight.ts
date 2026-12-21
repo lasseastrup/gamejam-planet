@@ -1,11 +1,11 @@
 import * as T from 'three'
 import { colorContext, terrainAlbedo, waterColor } from './tinyplanet/planet/colors'
 import type { PlanetView } from './tinyplanet/render/PlanetView'
-import type { Landscape } from './terrain'
+import type { WorldData } from './generate'
 
 // On software WebGL, move the climate lookup to load time. Retain the same
 // height field, prop instances, animation, lighting direction and hit testing.
-export function bakeSurface(world: PlanetView, land: Landscape) {
+export function surfaceColors(land: WorldData) {
   const mesh = land.terrain.mesh
   const p = land.p
   const ctx = colorContext(p),
@@ -14,9 +14,6 @@ export function bakeSurface(world: PlanetView, land: Landscape) {
   const rgb = new Float32Array(mesh.positions.length)
   const pos = new T.Vector3(),
     normal = new T.Vector3()
-  const geo = world.terrain.geometry
-  const coords = geo.getAttribute('position'),
-    normals = geo.getAttribute('normal')
   for (let i = 0; i < mesh.ao.length; i++) {
     pos.fromArray(mesh.positions, i * 3).normalize()
     normal.fromArray(mesh.normals, i * 3)
@@ -36,12 +33,17 @@ export function bakeSurface(world: PlanetView, land: Landscape) {
       for (let j = 0; j < 3; j++) color[j] = T.MathUtils.lerp(color[j], water[j], Math.max(0.7, water[3]))
       normal.copy(pos)
       pos.multiplyScalar(1 + land.heightScale * p.seaLevel)
-      coords.setXYZ(i, pos.x, pos.y, pos.z)
-      normals.setXYZ(i, normal.x, normal.y, normal.z)
+      pos.toArray(mesh.positions, i * 3)
+      normal.toArray(mesh.normals, i * 3)
     }
     for (let j = 0; j < 3; j++) rgb[3 * i + j] = color[j] * mesh.ao[i]
   }
-  geo.setAttribute('baked', new T.BufferAttribute(rgb, 3))
+  return rgb
+}
+
+export function bakeSurface(world: PlanetView, land: WorldData) {
+  const rgb = land.baked ?? surfaceColors(land)
+  world.terrain.geometry.setAttribute('baked', new T.BufferAttribute(rgb, 3))
   world.ocean.visible = false
   const mat = world.terrain.material as T.ShaderMaterial
   mat.vertexShader = `

@@ -144,8 +144,9 @@ function setup() {
   }
 }
 resizeEffects()
-const view = setup()
+let view = setup()
 const system = new StarSystem(view, chooseWorld)
+system.prime(g)
 const sky = new OrbitSky($('sky') as HTMLCanvasElement)
 enable(g.sound)
 function round(action: string, glyph: Glyph, title: string) {
@@ -493,6 +494,7 @@ function close() {
 function changeWorld() {
   cancel()
   view.load(current(g), g.quality)
+  system.prime(g)
   shownTools = []
   header()
 }
@@ -513,12 +515,14 @@ function chooseWorld(id: number) {
     return
   }
   if (dialog.open) close()
-  if (g.here !== id) {
-    g.here = id
-    changeWorld()
+  const changed = g.here !== id
+  g.here = id
+  view = system.land(g)
+  if (changed) {
+    shownTools = []
+    header()
     persist()
   }
-  system.land(g)
   tone(280, 510)
 }
 function placement(plan: Plan, repeat = false) {
@@ -799,7 +803,7 @@ function act(action: string) {
       chooseWorld(n)
       break
     case 'settle':
-      if (system.ready && settle(g, n)) {
+      if (system.ready && settle(g, n, system.planet(n))) {
         flourish()
         chooseWorld(n)
       } else notify('Raise more wisps first')
@@ -1188,8 +1192,12 @@ stage.oncontextmenu = (e) => {
   cancel()
 }
 stage.onwheel = (e) => {
-  if (system.active || paused) return
+  if (paused) return
   e.preventDefault()
+  if (system.active) {
+    if (e.deltaY) system.redirect(g, e.deltaY > 0)
+    return
+  }
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stage.clientHeight : 1
   if (drawing !== undefined || row?.pointer !== undefined) return
   if (view.camera.dolly(0.95 ** (e.deltaY * unit * 0.009))) openSystem()
@@ -1214,7 +1222,10 @@ document.addEventListener('keydown', (e) => {
   }
   wake()
   if (system.active) {
-    if (e.key === 'Escape') chooseWorld(g.here)
+    if (e.key === 'Escape') {
+      if (system.ready) chooseWorld(g.here)
+      else system.redirect(g, false)
+    }
     return
   }
   if (
@@ -1268,7 +1279,7 @@ document.onmouseover = (e) => {
 window.onresize = () => {
   resizeEffects()
   sky.resize()
-  view.resize()
+  system.resize()
 }
 let last = performance.now()
 document.onvisibilitychange = () => {
@@ -1298,6 +1309,7 @@ function frame(now: number) {
     }
     if (
       !dialog.open &&
+      !system.active &&
       !$('hud').hidden &&
       g.planets.length === 1 &&
       current(g).sites.length > 0 &&
@@ -1319,10 +1331,10 @@ function frame(now: number) {
       hud()
       nextHud = elapsed + 0.24
     }
+    if (system.active) system.draw(g, elapsed, dt, bank)
     sky.draw(system.active ? system.sky : view.camera.quaternion)
-    if (system.active) system.draw(g, elapsed, dt)
+    if (!system.active) view.draw(elapsed, dt, bank)
     if (!system.ready) {
-      view.draw(elapsed, dt, bank)
       paintFX(
         elapsed,
         dt,

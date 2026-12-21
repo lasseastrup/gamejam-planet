@@ -1,67 +1,14 @@
 import * as T from 'three'
-import { generateTerrain } from './tinyplanet/planet/generator'
-import { effectiveHeightScale, shapeParamsOf, type PlanetParams } from './tinyplanet/planet/params'
-import { getPreset } from './tinyplanet/planet/presets'
-import { placeProps, sampleSurface } from './tinyplanet/planet/props'
+import { sampleSurface } from './tinyplanet/planet/props'
+import { generateWorld, type WorldData } from './generate'
 import { dot, type Colony } from './sim.ts'
 import type { Direction, Kind } from './catalog.ts'
 
-const palettes: Partial<PlanetParams>[] = [
-  { seed: 5150, cGrass: '#92d94c', cDeep: '#175dcd', cForest: '#34a43a', cJungle: '#279547' },
-  { preset: 'isle', seed: 777777, seaLevel: 0.25, cDeep: '#1459ae', cShallow: '#43ffe2' },
-  {
-    seed: 188,
-    temperature: 0.18,
-    seaLevel: 0.14,
-    humidity: 0.18,
-    cSky: '#ffa070',
-    cGrass: '#ffb840',
-    cSavanna: '#f19936',
-    cTaiga: '#ae3b24',
-    cForest: '#f56722',
-    cJungle: '#ee502a',
-    cRoof: '#8b3134',
-    cDeep: '#2265ad',
-  },
-  { preset: 'snowglobe', seed: 2412, cDeep: '#2561be' },
-  {
-    seed: 44109,
-    cSky: '#ffa3c2',
-    cJungle: '#dc3b8c',
-    cForest: '#f86b9c',
-    cGrass: '#f6aba0',
-    cTaiga: '#af4888',
-    cSavanna: '#e695b1',
-    cDeep: '#4f4aa0',
-  },
-]
 // Pocket cottages span about 0.04–0.06 planet radii. The platform model
 // is two units across, so a mill occupies roughly one village lot.
 export const sizeOf = (kind: Kind) => (kind === 'hub' ? 0.034 : kind === 'wind' ? 0.022 : 0.025)
 
-function makeLandscape(c: Colony) {
-  const palette = palettes[c.climate]
-  const p = {
-    ...getPreset(palette.preset || 'pocket')!.params,
-    ...palette,
-    sunElevation: 34,
-    sunAzimuth: -31,
-    sunIntensity: 1.42,
-    atmoDensity: 0.96,
-    cloudCoverage: 0.29,
-    cloudAltitude: 0.112,
-    houses: 0.65,
-    trees: 0.92,
-    moons: 0,
-    spinSpeed: 0,
-    axialTilt: 0,
-    aurora: 0,
-  }
-  if (c.seed) p.seed = c.seed
-  const shape = shapeParamsOf(p, 82)
-  const terrain = generateTerrain(shape)
-  const props = placeProps(terrain.mesh, p, 2700)
-  const heightScale = effectiveHeightScale(shape)
+function makeLandscape(c: Colony, { terrain, p, props, heightScale, baked }: WorldData) {
   const surface = { height: 0, radius: 1, nx: 0, ny: 0, nz: 0 }
   const up = new T.Vector3(0, 0, 1)
   const village = props.villages[0]?.dir || [0, 0, 1]
@@ -114,16 +61,16 @@ function makeLandscape(c: Colony) {
     }
     return at
   }
-  return { terrain, p, props, rotation, heightScale, preview, ground, snap }
+  return { terrain, p, props, rotation, heightScale, baked, preview, ground, snap }
 }
 
-export function landscape(c: Colony) {
-  const land = makeLandscape(c)
+export function landscape(c: Colony, data = generateWorld(c)) {
+  const land = makeLandscape(c, data)
   // Generated worlds need a coast where the player can found a settlement.
   // Never move existing buildings or add sites while loading a landscape.
   if (!c.sites.length && c.seed && land.terrain.landFraction < 0.01) {
     c.seed = 0
-    return makeLandscape(c)
+    return makeLandscape(c, generateWorld(c))
   }
   return land
 }

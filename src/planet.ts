@@ -1,5 +1,7 @@
 import type { Lot } from './construction'
 import { beltPath } from './belts'
+import type { WorldData } from './generate'
+import { DistanceDetail } from './distance'
 import { OrbitCamera } from './orbit'
 import { bakeSurface } from './lightweight'
 import * as T from 'three'
@@ -107,7 +109,7 @@ function face(m: T.Object3D, at: Direction, r: number) {
 function atmosphere() {
   const material = new T.ShaderMaterial({
     transparent: true,
-    depthTest: false,
+    depthTest: true,
     depthWrite: false,
     blending: T.AdditiveBlending,
     side: T.BackSide,
@@ -117,10 +119,11 @@ function atmosphere() {
       void main(){
         float d=length(cross(cameraPosition,normalize(wp-cameraPosition)));
         float a=exp(-abs(d-1.0)*17.)*(1.-smoothstep(1.17,1.27,d));
-        gl_FragColor=vec4(.22,.62,1.,a*.36);
+        float glow=exp(-max(0.,d-1.)*6.)*(1.-smoothstep(1.4,1.84,d));
+        gl_FragColor=vec4(.14+.24*a,.52+.26*a,1.,a*.38+glow*.48);
       }`,
   })
-  const m = new T.Mesh(new T.SphereGeometry(1.29, 80, 40), material)
+  const m = new T.Mesh(new T.SphereGeometry(1.86, 56, 32), material)
   m.renderOrder = 10
   return m
 }
@@ -149,14 +152,18 @@ export class Globe {
     depthWrite: false,
   })
   private globe!: PlanetView
+  private detail!: DistanceDetail
   private high = false
-  private soft = false
+  get quality() {
+    return this.high ? 'high' : 'low'
+  }
+  soft = false
   private shadowDirty = true
   private lastLight = 0
   private lastDraw = 0
   // The planet is much more expensive than the machinery under software
   // WebGL. Cache its lit surface only while the camera is stationary.
-  private still = document.createElement('canvas')
+  private still: HTMLCanvasElement
   private surfaceMask = new T.Mesh(
     new T.SphereGeometry(1.007, 56, 36),
     new T.MeshBasicMaterial({ colorWrite: false }),
@@ -171,21 +178,32 @@ export class Globe {
   }
   center = { x: 0, y: 0 }
 
-  constructor(public canvas: HTMLCanvasElement) {
-    this.renderer = new T.WebGLRenderer({
-      canvas,
-      alpha: true,
-      antialias: true,
-      powerPreference: 'high-performance',
-    })
-    const gl = this.renderer.getContext()
-    const ext = gl.getExtension('WEBGL_debug_renderer_info')
-    this.soft = !!ext && /swiftshader|llvmpipe/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
-    this.renderer.setClearColor(0, 0)
-    this.renderer.toneMapping = T.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.04
-    this.still.id = 'still'
-    canvas.before(this.still)
+  constructor(
+    public canvas: HTMLCanvasElement,
+    host?: Globe,
+  ) {
+    // All worlds share one WebGL context, depth buffer and display surface.
+    if (host) {
+      this.renderer = host.renderer
+      this.still = host.still
+      this.soft = host.soft
+    } else {
+      this.still = document.createElement('canvas')
+      this.renderer = new T.WebGLRenderer({
+        canvas,
+        alpha: true,
+        antialias: true,
+        powerPreference: 'high-performance',
+      })
+      const gl = this.renderer.getContext()
+      const ext = gl.getExtension('WEBGL_debug_renderer_info')
+      this.soft = !!ext && /swiftshader|llvmpipe/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+      this.renderer.setClearColor(0, 0)
+      this.renderer.toneMapping = T.ACESFilmicToneMapping
+      this.renderer.toneMappingExposure = 1.04
+      this.still.id = 'still'
+      canvas.before(this.still)
+    }
     this.surfaceMask.renderOrder = -10
     this.surfaceMask.visible = false
     this.scene.add(this.haze, this.orbit, this.surfaceMask)
@@ -208,7 +226,7 @@ export class Globe {
     this.ship.scale.setScalar(0.061)
   }
 
-  resize() {
+  resize(orbiting = false) {
     const w = innerWidth,
       h = innerHeight
     const mobile = w < 760 && (w < h || h > 510)
@@ -218,25 +236,26 @@ export class Globe {
     this.center = { x: w * 0.5, y: (h + top - bottom) / 2 }
     document.documentElement.style.setProperty('--center', this.center.y + 'px')
     const side = (this.side = Math.round(4.25 * r))
+    this.camera.frame(r, side)
+    this.stale = this.shadowDirty = true
+    if (orbiting) return
+    this.canvas.classList.remove('flying')
     this.canvas.style.width = this.canvas.style.height = side + 'px'
     const density = this.soft ? 1 : Math.min(devicePixelRatio, this.high ? 1.8 : 1.25)
     const pixels = Math.min(this.soft && !this.high ? 1040 : 2600, Math.round(side * density))
     this.renderer.setSize(pixels, pixels, false)
     this.still.style.width = this.still.style.height = side + 'px'
-    this.stale = true
-    this.camera.frame(r, side)
     document.documentElement.style.setProperty('--diameter', this.radius * 2 + 'px')
-
-    this.shadowDirty = true
   }
 
-  load(c: Colony, quality: Game['quality']) {
+  load(c: Colony, quality: Game['quality'], data?: WorldData, remote = false) {
     if (this.globe) {
+      this.detail.dispose()
       this.scene.remove(this.globe.root)
       this.globe.dispose()
     }
     this.colony = c
-    this.land = landscape(c)
+    this.land = landscape(c, data)
     const { props, p, rotation, terrain, heightScale } = this.land
     this.high = quality === 'high' || (quality === 'auto' && !this.soft && innerWidth > 720)
     const globe = (this.globe = new PlanetView(qualitySettings(this.high ? 'high' : 'low').defines))
@@ -244,12 +263,13 @@ export class Globe {
     globe.applyParams(p)
     globe.setProps(props)
     if (!this.high) bakeSurface(globe, this.land)
+    this.detail = new DistanceDetail(globe, this.soft || !this.high)
     globe.root.quaternion.copy(rotation)
     globe.uniforms.uAmbient.value.add(new T.Color(0.07, 0.077, 0.15))
     globe.shadowReach = 1.4
     this.scene.add(globe.root)
     this.camera.home(true)
-    this.resize()
+    this.resize(remote)
     this.rebuild()
   }
 
@@ -484,23 +504,44 @@ export class Globe {
     })
   }
 
-  // Read back the next rendered frame before WebGL releases its drawing
-  // buffer. Use the same crop in hardware and cached terrain modes.
-  private snapshot?: HTMLCanvasElement
-  portrait() {
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 384
-    canvas.setAttribute('aria-hidden', 'true')
-    this.snapshot = canvas
-    return canvas
+  flightViewport() {
+    this.still.hidden = true
+    this.canvas.classList.add('flying')
+    this.canvas.style.removeProperty('width')
+    this.canvas.style.removeProperty('height')
+    const density = this.soft ? 1 : Math.min(devicePixelRatio, 1.6, 2560 / Math.max(innerWidth, innerHeight))
+    this.renderer.setSize(Math.round(innerWidth * density), Math.round(innerHeight * density), false)
   }
 
-  draw(t: number, dt: number, partial = 0) {
+  dispose() {
+    this.detail.dispose()
+    this.globe.dispose()
+    for (const route of this.routes.values()) route.mesh.geometry.dispose()
+    for (const group of this.buildings.values())
+      (group.getObjectByName('level') as T.Mesh | undefined)?.geometry.dispose()
+    this.haze.geometry.dispose()
+    this.haze.material.dispose()
+    this.ring.geometry.dispose()
+    this.ring.material.dispose()
+    this.previewMaterial.dispose()
+    this.surfaceMask.geometry.dispose()
+    this.surfaceMask.material.dispose()
+    const line = this.orbit.children[0] as T.LineLoop<T.BufferGeometry, T.LineBasicMaterial>
+    line.geometry.dispose()
+    line.material.dispose()
+  }
+
+  draw(t: number, dt: number, partial = 0, flight?: T.PerspectiveCamera, distant = false, settled = true) {
+    this.orbit.visible = settled
+    if (this.detail.set(distant) && this.high) {
+      this.globe.setQuality(qualitySettings(distant ? 'low' : 'high').defines)
+      this.shadowDirty = true
+    }
     if (
       this.soft &&
       !this.stale &&
       !this.shadowDirty &&
-      !this.snapshot &&
+      !flight &&
       !this.hovering &&
       t - this.lastDraw < (this.high ? 2 : 0.075)
     )
@@ -536,28 +577,20 @@ export class Globe {
     const a = 2.87 + t * 0.092
     this.ship.position.set(Math.cos(a) * 1.71, 0, Math.sin(a) * 1.71)
     this.ship.rotation.set(0, -a, 0.2)
-    if (!this.soft || this.stale || this.high) this.globe.update(t, dt)
-    if (this.shadowDirty || t - this.lastLight > 0.085) {
+    if (flight || !this.soft || this.stale || this.high) this.globe.update(t, dt)
+    if (this.shadowDirty || t - this.lastLight > (distant ? 0.9 : 0.085)) {
       this.globe.renderShadows(this.renderer, this.scene)
       this.lastLight = t
       this.shadowDirty = false
     }
-    if (this.soft && !this.high) this.renderCached()
+    if (flight) {
+      this.stale = true
+      this.renderer.render(this.scene, flight)
+    } else if (this.soft && !this.high) this.renderCached()
     else {
       this.stale = false
       this.still.hidden = true
       this.renderer.render(this.scene, this.camera)
-    }
-    if (this.snapshot) {
-      const ctx = this.snapshot.getContext('2d')!
-      const side = this.canvas.width
-      const crop = (side * 2.6 * this.radius) / this.side
-      const origin = (side - crop) / 2
-      const copy = (layer: HTMLCanvasElement) =>
-        ctx.drawImage(layer, origin, origin, crop, crop, 0, 0, ctx.canvas.width, ctx.canvas.height)
-      if (!this.still.hidden) copy(this.still)
-      copy(this.canvas)
-      this.snapshot = undefined
     }
   }
 
