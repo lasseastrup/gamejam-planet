@@ -79,7 +79,15 @@ export class OrbitCamera extends PerspectiveCamera {
     return leave
   }
 
-  advance(dt: number) {
+  advance(dt: number, follow?: Vector3) {
+    // Following only while steering leaves the camera completely independent
+    // when the player drags the globe or dispatches the ship to a plant.
+    if (follow) {
+      this.yaw = this.pitch = 0
+      this.goal = new Quaternion()
+        .setFromUnitVectors(this.position.clone().normalize(), follow)
+        .multiply(this.quaternion)
+    }
     if (!this.goal && !this.yaw && !this.pitch && this.desiredZoom === this.magnification) return false
     // Tinyplanet applies 7% of the remaining move per frame. Normalize to 60 Hz.
     const f = 1 - 0.93 ** (60 * dt)

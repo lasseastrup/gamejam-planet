@@ -42,13 +42,17 @@ async function waitForStock(page, k, n) {
 }
 async function gather(page, ...recipes) {
   for (const kind of recipes) {
-    const flower = page.locator('[data-gather="' + kind + '"]:visible').first()
+    const flower = page.locator('[data-gather="' + kind + '"]:not([data-resting]):visible').first()
     await flower.waitFor({ timeout: 6000 })
+    const slot = await flower.getAttribute('data-patch')
     const rect = await flower.boundingBox()
     const x = rect.x + rect.width / 2,
       y = rect.y + rect.height / 2
     if (await page.evaluate(() => navigator.maxTouchPoints)) await page.touchscreen.tap(x, y)
     else await page.mouse.click(x, y)
+    await page
+      .locator('[data-patch="' + slot + '"][data-resting]')
+      .waitFor({ state: 'attached', timeout: 15000 })
     assert.equal(await page.locator('dialog[open]').count(), 0)
   }
 }
@@ -70,7 +74,8 @@ async function junctions(p) {
   await gather(p, 'apiary', 'pump')
   const before = await state(p)
   assert.equal(before.bag.nectar, 1)
-  await gather(p, 'mill')
+  await p.locator('[data-gather="mill"]:visible').click()
+  assert.match(await p.locator('#message').textContent(), /Need 1 nectar/)
   assert.deepEqual((await state(p)).bag, before.bag)
   await gather(p, 'apiary', 'mill')
   assert.equal((await state(p)).bag.silk, 1)
@@ -174,7 +179,83 @@ async function construction() {
   await page.close()
   console.log('Row preview, cancellation, cost, terrain checks and parallel alignment after reload passed')
 }
+async function piloting() {
+  const page = await open(1280, 800, true)
+  const ship = page.locator('#saucer')
+  const moving = page.locator('#saucer[data-flying]')
+  const position = async () => (await state(page)).planets[0].pilot
+  const settle = () => moving.waitFor({ state: 'hidden', timeout: 10000 })
+  const reload = async () => {
+    await page.reload()
+    await ship.waitFor()
+  }
+  const start = await position()
+  await page.keyboard.down('w')
+  await moving.waitFor()
+  await page.waitForTimeout(410)
+  await page.keyboard.up('w')
+  await settle()
+  await reload()
+  const afterKeys = await position()
+  assert.ok(afterKeys[1] > start[1] + 0.08)
+  await page.keyboard.press('f')
+  await page.waitForFunction(() => {
+    const box = document.querySelector('#saucer').getBoundingClientRect()
+    return Math.hypot(box.x + 20 - 640, box.y + 20 - 372.5) < 2
+  })
+  const touch = await page.context().newCDPSession(page)
+  const send = (type, x) =>
+    touch.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 373, id: 1 }] : [] })
+  await send('touchStart', 640)
+  await send('touchMove', 715)
+  await moving.waitFor()
+  await page.waitForTimeout(350)
+  await send('touchEnd')
+  await settle()
+  await reload()
+  assert.notDeepEqual(await position(), afterKeys)
+  await page.mouse.click(640, 373)
+  await settle()
+  await reload()
+  assert.ok((await position())[2] > 0.999)
+  await page.mouse.move(300, 373)
+  await page.mouse.down()
+  await page.mouse.move(1027, 373)
+  await page.mouse.up()
+  await page.locator('#saucer.lost').waitFor()
+  await page.locator('#saucer.lost').tap()
+  await page.locator('#saucer:not(.lost)').waitFor()
+  await page.keyboard.press('r')
+  await page.waitForTimeout(1600)
+  await run(page, 'tool-hub')
+  await page.touchscreen.tap(658, 321)
+  await run(page, 'speed')
+  await run(page, 'speed')
+  const flower = page.locator('[data-gather="apiary"]:visible').first()
+  await flower.waitFor()
+  const box = await flower.boundingBox()
+  const x = box.x + 20,
+    y = box.y + 20
+  await page.mouse.click(x, y)
+  await moving.waitFor()
+  assert.equal((await state(page)).bag.nectar, 0)
+  await page.keyboard.press('Escape')
+  await settle()
+  assert.equal((await state(page)).bag.nectar, 0)
+  await page.mouse.click(x, y, { clickCount: 5 })
+  await page.locator('[data-gather="apiary"][data-resting]').waitFor()
+  await page.mouse.click(x, y, { clickCount: 5 })
+  await page.keyboard.press('e')
+  assert.match(await page.locator('#message').textContent(), /Ready in/)
+  assert.equal((await state(page)).bag.nectar, 1)
+  await reload()
+  assert.equal(await page.locator('[data-resting]').count(), 1)
+  assert.equal((await state(page)).bag.nectar, 1)
+  await page.close()
+  console.log('Keyboard and touch steering, free orbit, flight cancellation and one pickup per bloom passed')
+}
 try {
+  await piloting()
   await construction()
   const network = await open(1280, 800)
   await junctions(network)

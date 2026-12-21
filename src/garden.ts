@@ -1,7 +1,8 @@
 import * as T from 'three'
+import { reach } from './pilot'
 import { Parts } from './models'
 import { machines, tint, type Direction, type Item } from './catalog'
-import { afford, craftAvailable, entries, type Colony, type Game } from './sim'
+import { afford, craftAvailable, current, entries, type Colony, type Game } from './sim'
 import type { Landscape } from './terrain'
 import type { Globe } from './planet'
 import { patches, sources, recipeHint, type Source, type Patch } from './forage'
@@ -122,6 +123,7 @@ function sprout(patch: Patch, height: number) {
   const hit = document.createElement('button')
   hit.type = 'button'
   hit.dataset.gather = kind
+  hit.dataset.patch = String(patch.slot)
   const label = sources[kind].action + (recipeHint(kind) ? ' · ' + recipeHint(kind) : '')
   hit.setAttribute('aria-label', label)
   hit.dataset.hint = label
@@ -132,7 +134,8 @@ function sprout(patch: Patch, height: number) {
     swarm,
     hit,
     bud: mesh.children[0],
-    picked: -2,
+    label,
+    wait: 0,
     available: false,
     ready: false,
   }
@@ -176,7 +179,14 @@ export class Garden extends T.Group {
     this.target = goal
     for (const f of this.flowers) {
       f.available = craftAvailable(g, f.kind)
-      f.ready = afford(g.bag, machines[f.kind].needs)
+      f.wait = current(g).regrowth?.[f.slot] ?? 0
+      const title = f.wait ? sources[f.kind].name + ' · Ready in ' + Math.ceil(f.wait) + 's' : f.label
+      if (f.hit.dataset.hint !== title) {
+        f.hit.dataset.hint = title
+        f.hit.ariaLabel = title
+      }
+      f.hit.toggleAttribute('data-resting', !!f.wait)
+      f.ready = !f.wait && afford(g.bag, machines[f.kind].needs)
     }
   }
   indicate(kind: Source, t: number) {
@@ -185,7 +195,7 @@ export class Garden extends T.Group {
   }
   locate(kind: Source, t: number, view: Globe) {
     this.indicate(kind, t)
-    const f = this.flowers.find((f) => f.kind === kind)
+    const f = this.flowers.filter((f) => f.kind === kind).sort((a, b) => a.wait - b.wait)[0]
     if (f) view.camera.focusOn(f.at)
   }
   pick(x: number, y: number, view: Globe) {
@@ -205,7 +215,6 @@ export class Garden extends T.Group {
   }
   harvest(f: Blossom, t: number) {
     if (this.reduced.matches || !this.anchor) return
-    f.picked = t
     this.focus = undefined
     const hub = new T.Vector3(...this.anchor)
     const plant = f.mesh.position
@@ -238,20 +247,28 @@ export class Garden extends T.Group {
         f.hit.style.top = p.y + 'px'
       }
       const focused = this.focus && this.pulse > t
-      const guide = active && f.kind === (focused ? this.focus : this.target)
+      const nearby =
+        !view.pilot.target &&
+        f.ready &&
+        view.pilot.up.dot(f.mesh.position) >= Math.cos(reach) * f.mesh.position.length()
+      const guide = active && !f.wait && (nearby || f.kind === (focused ? this.focus : this.target))
       f.lights.visible = guide
       if (!f.available) continue
       const time = moving ? t : 0
-      const age = t - f.picked
+      const open = 1 - Math.min(1, f.wait / 2)
       const size = flight ? 0.042 : Math.min(0.061, Math.max(0.038, 9 / view.radius))
-      f.mesh.scale.setScalar(size * (active || flight ? 1 : 0.7))
+      f.mesh.scale.setScalar(size * (active || flight ? 1 : 0.7) * (0.63 + 0.37 * open))
+      f.mesh.scale.y *= 0.45 + 0.55 * open
+      f.bud.visible = open > 0
       const lift = f.kind === 'apiary' ? 1 : 0.86
       f.bud.position.y = lift + (moving && f.ready ? 0.14 * Math.sin(time * 3 + i) : 0)
-      f.bud.scale.setScalar((f.ready ? 1 : 0.55) * (age < 0.52 ? 0.24 + 0.76 * Math.sin(age * 3) : 1))
+      f.bud.scale.setScalar((f.ready ? 1 : 0.55) * open)
       f.bud.rotation.y = time * 1.6 + i
       if (guide) {
         f.swarm.rotation.y = time * 2
-        f.swarm.scale.setScalar((size / 0.042) * (1 + 0.12 * Math.sin(time * 5)) * (focused ? 1.32 : 1))
+        f.swarm.scale.setScalar(
+          (size / 0.042) * (1 + 0.12 * Math.sin(time * 5)) * (focused || nearby ? 1.32 : 1),
+        )
       }
     }
     for (let i = this.travel.length - 1; i >= 0; i--) {

@@ -42,6 +42,9 @@ export interface Parcel {
   bends?: Direction[]
 }
 export interface Colony {
+  pilot?: Direction
+  regrowth?: number[]
+  portWait?: number
   id: number
   sites: Building[]
   junctions: Junction[]

@@ -155,6 +155,27 @@ small {
   font-weight: 800;
   color: var(--muted);
 }
+#saucer {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+}
+#saucer:not(.lost) svg {
+  display: none;
+}
+#saucer.lost {
+  background: #0b1533cf;
+  box-shadow: inset 0 0 0 1px #86e3ff75;
+  cursor: pointer;
+}
+#saucer.lost svg {
+  width: 26px;
+  height: 26px;
+}
 #forage button {
   position: absolute;
   width: 40px;

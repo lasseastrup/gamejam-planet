@@ -1,7 +1,7 @@
 import './style.css'
 import { construct, gridSlots, placementAt, planConstruction, type Plan } from './construction'
 import { sampleStroke, smoothBends } from './belts'
-import { nextPick, sourceFor, sources, type Source } from './forage'
+import { collectPort, harvest, inReach, regrow, nextPick, sourceFor, sources, type Source } from './forage'
 import type { Blossom } from './garden'
 import { Globe } from './planet'
 import { art, icon, type Glyph } from './art'
@@ -20,7 +20,6 @@ import {
 } from './catalog'
 import {
   fresh,
-  handcraft,
   craftAvailable,
   entries,
   settle,
@@ -121,6 +120,7 @@ function persist() {
 function returned() {
   const before = g.bag.coin
   away = catchUp(g, Date.now())
+  regrow(g, away)
   earnings = g.bag.coin - before
   past = []
 }
@@ -283,6 +283,8 @@ function hud() {
 }
 
 function cancel() {
+  stopControls()
+  view.pilot.stop()
   row = overlay = undefined
   rowMarkup = ''
   tool = undefined
@@ -461,6 +463,7 @@ function endStroke(x: number, y: number, dragged: boolean) {
 }
 
 function show(id: string, title: string, body: string) {
+  stopControls()
   const scroll = menu === id ? dialog.scrollTop : 0
   if (dialog.contains($('message'))) document.body.append($('message'))
   menu = id
@@ -534,7 +537,13 @@ function placement(plan: Plan, repeat = false) {
   tone(330, 615)
   if (!repeat || k === 'hub') cancel()
   else clearRow()
-  if (grid(current(g)).efficiency < 1)
+  if (k === 'hub' && !g.learned.length)
+    notify(
+      matchMedia('(pointer:coarse)').matches
+        ? 'Drag the saucer to steer · Tap a flower to harvest'
+        : 'Steer with WASD · Tap a flower or press E nearby',
+    )
+  else if (grid(current(g)).efficiency < 1)
     notify(unlockHint(g, 'wind') ? 'Low power · Upgrade your Starport' : 'Low power · Build a Windmill')
   else if (k !== 'hub')
     notify(
@@ -547,13 +556,18 @@ function placement(plan: Plan, repeat = false) {
   hud()
   persist()
 }
-function tapHub(b: Building) {
-  g.bag.coin += b.level
-  g.minted += b.level
-  const p = view.screen(b.at, 0.04)
-  if (p) floating(p.x, p.y - 22, '+' + b.level, '#ffde6e')
-  tone(700, 915)
-  hud()
+function visitPort(b: Building) {
+  const wait = current(g).portWait
+  if (wait) return notify('Next Starport pickup in ' + Math.ceil(wait) + 's')
+  view.pilot.fly({ kind: 'hub', at: b.at })
+}
+function workNearby() {
+  const c = current(g)
+  const flower = view.garden.flowers.find((f) => f.available && inReach(c, f.at))
+  if (flower) return gather(flower)
+  const hub = c.sites[0]
+  if (hub && inReach(c, hub.at)) return visitPort(hub)
+  notify('Drag the saucer to steer · Tap a plant to fly there')
 }
 function locate(kind: Source) {
   if (dialog.open) close()
@@ -572,28 +586,42 @@ function gather(f: Blossom) {
     !view.garden.flowers.includes(f)
   )
     return
-  const p = view.screen(f.at, 0.055)
-  if (!p) return
-  const { output, needs } = machines[f.kind]
-  if (!output) return
-  const first = !g.learned.includes(output)
-  if (!handcraft(g, f.kind)) {
-    const missing = entries(needs)
-      .filter(([k, n]) => n > g.bag[k])
-      .map(([k, n]) => n - g.bag[k] + ' ' + k)
-      .join(' + ')
-    const required = nextPick(g, f.kind)
-    view.garden.indicate(required, elapsed)
-    notify('Need ' + missing + ' · Tap the ' + sources[required].name)
-    tone(260, 175)
-    return
+  if (f.wait) {
+    view.garden.indicate(f.kind, elapsed)
+    return notify('Ready in ' + Math.ceil(f.wait) + 's · ' + name(f.kind) + ' automates this')
   }
+  if (!afford(g.bag, machines[f.kind].needs)) return showMissing(f)
+  if (view.pilot.target === f) return
   cancel()
   $('message').hidden = true
+  view.pilot.fly(f)
+  tone(385, 570, 0, 0.04)
+}
+function showMissing(f: Blossom) {
+  const { needs } = machines[f.kind]
+  const missing = entries(needs)
+    .filter(([k, n]) => n > g.bag[k])
+    .map(([k, n]) => n - g.bag[k] + ' ' + k)
+    .join(' + ')
+  const required = nextPick(g, f.kind)
+  view.garden.indicate(required, elapsed)
+  notify('Need ' + missing + ' · Tap the ' + sources[required].name)
+  tone(260, 175)
+}
+function finishPickup(f: Blossom) {
+  const output = machines[f.kind].output!
+  const first = !g.learned.includes(output)
+  if (!harvest(g, f)) {
+    if (!afford(g.bag, machines[f.kind].needs)) showMissing(f)
+    return
+  }
+  const p = view.screen(f.at, 0.055)
   view.garden.harvest(f, elapsed)
   const label = output === 'wisp' ? 'Wisp' : output === 'seed' ? 'Worldseed' : labels[output]
-  floating(p.x, p.y - 12, '+1 ' + label, tint[output])
-  burst(p.x, p.y, tint[output], 10)
+  if (p) {
+    floating(p.x, p.y - 12, '+1 ' + label, tint[output])
+    burst(p.x, p.y, tint[output], 10)
+  }
   if (first) flourish()
   else tone(520, 730)
   hud()
@@ -641,12 +669,15 @@ function tap(x: number, y: number, repeat: boolean) {
     building = b
     act('remove')
   } else if (b) {
-    if (!b.id) {
-      tapHub(b)
-      burst(x, y)
-    }
+    if (!b.id && view.pilot.target?.kind === 'hub' && building === b) return
     showInspector(b)
-  } else cancel()
+    if (!b.id) visitPort(b)
+  } else {
+    if (touchesShip(x, y)) return workNearby()
+    cancel()
+    const at = view.surfaceAt(x, y, true)
+    if (at) view.pilot.fly({ kind: 'flight', at })
+  }
 }
 function claim() {
   const step = foundingStep(g)
@@ -980,7 +1011,71 @@ dialog.oncancel = (e) => {
   e.preventDefault()
   close()
 }
-type Contact = { x: number; y: number; moved: boolean; port?: Port; from?: Direction }
+const controls = new Set<string>()
+let stick: { pointer: number; x: number; y: number } | undefined
+const shipButton = $('saucer')
+function stopControls() {
+  controls.clear()
+  stick = undefined
+}
+function touchesShip(x: number, y: number) {
+  const p = view.pilotScreen()
+  return p && Math.hypot(p.x - x, p.y - y) < Math.max(19, view.radius * 0.095)
+}
+function findShip() {
+  view.camera.focusOn(view.pilot.up.toArray())
+}
+shipButton.onclick = (event) => {
+  if (!event.detail && !shipButton.hidden) {
+    if (shipButton.classList.contains('lost')) findShip()
+    else workNearby()
+  }
+}
+function positionShipButton() {
+  const p = view.pilotScreen()
+  const lost = !p || p.x < 12 || p.x > innerWidth - 12 || p.y < 12 || p.y > innerHeight - 12
+  const wasLost = shipButton.classList.contains('lost')
+  if (lost !== wasLost || !shipButton.ariaLabel) {
+    shipButton.classList.toggle('lost', lost)
+    shipButton.ariaLabel = shipButton.title = lost ? 'Find saucer (F)' : 'Drag to steer · Harvest nearby (E)'
+  }
+  const x = lost ? Math.min(innerWidth - 24, view.center.x + view.radius + 27) : p.x
+  const y = lost ? view.center.y : p.y
+  shipButton.style.left = x + 'px'
+  shipButton.style.top = y + 'px'
+  shipButton.toggleAttribute('data-flying', !!view.pilot.target || view.pilot.throttle > 0)
+}
+function fly(dt: number) {
+  if (tool || system.active || dialog.open || $('hud').hidden) return false
+  const x = stick?.x ?? +controls.has('KeyD') - +controls.has('KeyA')
+  const y = stick?.y ?? +controls.has('KeyW') - +controls.has('KeyS')
+  const arrived = view.pilot.advance(dt, view.camera.quaternion, x, y)
+  if (arrived?.kind === 'hub' && collectPort(g)) {
+    const port = current(g).sites[0]
+    const p = view.screen(port.at, 0.04)
+    if (p) {
+      floating(p.x, p.y - 22, '+' + port.level, '#ffde6e')
+      burst(p.x, p.y)
+    }
+    tone(700, 915)
+    hud()
+    persist()
+  } else if (arrived) {
+    const f = view.garden.flowers.find((f) => f === arrived)
+    if (f) finishPickup(f)
+  }
+  return !!(x || y) && (!contacts.size || !!stick)
+}
+
+type Contact = {
+  x: number
+  y: number
+  steer?: { x: number; y: number }
+  find?: boolean
+  moved: boolean
+  port?: Port
+  from?: Direction
+}
 const contacts = new Map<number, Contact>()
 let cursor: { x: number; y: number } | undefined
 
@@ -1087,6 +1182,18 @@ stage.onpointerdown = (e) => {
   const x = e.clientX,
     y = e.clientY
   const touch: Contact = { x, y, moved: false }
+  if (!tool && !contacts.size && !$('hud').hidden) {
+    if (e.target === shipButton && shipButton.classList.contains('lost')) touch.find = true
+    else if (touchesShip(x, y)) {
+      // A low pass can project the saucer over a stem. Keep a swipe
+      // starting closer to the plant than the ship a camera gesture.
+      const bloom = view.garden.pick(x, y, view)
+      const petal = bloom && view.screen(bloom.at, 0.04)
+      const pilot = view.pilotScreen()!
+      if (!petal || Math.hypot(x - pilot.x, y - pilot.y) < Math.hypot(x - petal.x, y - petal.y))
+        touch.steer = { x, y }
+    }
+  }
   if (isMachine(tool) && !contacts.size) {
     setAlt(e.altKey)
     touch.from = view.surfaceAt(x, y, true)
@@ -1104,7 +1211,11 @@ stage.onpointerdown = (e) => {
     if (drawing !== undefined) chooseSupplier()
     if (row?.pointer !== undefined) clearRow()
     // Lifting either finger after a pinch must never place a building.
-    for (const point of contacts.values()) point.moved = true
+    stick = undefined
+    for (const point of contacts.values()) {
+      point.moved = true
+      point.steer = undefined
+    }
     cursor = undefined
     previewPlacement()
   }
@@ -1125,6 +1236,18 @@ stage.onpointermove = (e) => {
   const dx = x - point.x,
     dy = y - point.y
   if (!point.moved && Math.hypot(dx, dy) < 4) return
+  if (point.steer && !tool && contacts.size === 1) {
+    if (!point.moved) cancel()
+    point.moved = true
+    point.x = x
+    point.y = y
+    const sx = x - point.steer.x,
+      sy = point.steer.y - y
+    const scale = Math.hypot(sx, sy) < 5 ? 0 : 1 / 50
+    stick = { pointer: e.pointerId, x: sx * scale, y: sy * scale }
+    stage.classList.add('drag')
+    return
+  }
   if (!point.moved && point.from && isMachine(tool)) {
     point.moved = true
     row = { kind: tool, start: point.from, pointer: e.pointerId }
@@ -1181,6 +1304,7 @@ stage.onpointermove = (e) => {
 }
 function release(e: PointerEvent) {
   if (!contacts.delete(e.pointerId)) return
+  if (stick?.pointer === e.pointerId) stick = undefined
   if (row?.pointer === e.pointerId) clearRow()
   if (drawing === e.pointerId) chooseSupplier()
   if (!contacts.size) {
@@ -1206,7 +1330,10 @@ stage.onpointerup = (e) => {
     else chooseSupplier()
   }
   release(e)
-  if (point && !point.moved && !paused) tap(e.clientX, e.clientY, e.shiftKey)
+  if (point && !point.moved && !paused) {
+    if (point.find) findShip()
+    else tap(e.clientX, e.clientY, e.shiftKey)
+  }
 }
 stage.onpointercancel = stage.onlostpointercapture = release
 stage.onpointerleave = () => {
@@ -1228,8 +1355,12 @@ stage.onwheel = (e) => {
   if (drawing !== undefined || row?.pointer !== undefined) return
   if (view.camera.dolly(0.95 ** (e.deltaY * unit * 0.009))) openSystem()
 }
-window.addEventListener('blur', () => setAlt(false))
+window.addEventListener('blur', () => {
+  setAlt(false)
+  stopControls()
+})
 document.addEventListener('keyup', (e) => {
+  controls.delete(e.code)
   if (e.key === 'Alt') setAlt(false)
 })
 document.addEventListener('keydown', (e) => {
@@ -1267,6 +1398,15 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     $('hud').hidden = false
     cancel()
+  }
+  if (!tool && !$('hud').hidden) {
+    if (/^Key[WASD]$/.test(e.code)) {
+      if (building) cancel()
+      controls.add(e.code)
+      return
+    }
+    if (e.code === 'KeyF') return findShip()
+    if (e.code === 'KeyE') return workNearby()
   }
   if (e.key === 'h' || e.key === 'H') act('hide')
   if (e.key === 'r' || e.key === 'R') act('home')
@@ -1314,6 +1454,7 @@ window.onresize = () => {
 let last = performance.now()
 document.onvisibilitychange = () => {
   if (document.hidden) {
+    stopControls()
     persist()
     return
   }
@@ -1329,7 +1470,9 @@ function frame(now: number) {
   const dt = Math.max(0, Math.min(0.8, (now - last) / 1000))
   last = now
   if (!paused && !document.hidden) {
-    if (view.advanceCamera(dt) && (cursor || (isMachine(tool) && !contacts.size))) previewPlacement()
+    regrow(g, dt)
+    const follow = fly(dt)
+    if (view.advanceCamera(dt, follow) && (cursor || (isMachine(tool) && !contacts.size))) previewPlacement()
     elapsed += dt
     bank += dt * speed
     const oldCoins = g.delivered.coin
@@ -1363,9 +1506,12 @@ function frame(now: number) {
     }
     if (system.active) system.draw(g, elapsed, dt, bank)
     sky.draw(system.active ? system.sky : view.camera.quaternion)
+    shipButton.hidden = system.active || !!tool || dialog.open || $('hud').hidden
     if (!system.active) {
+      view.constructing = !!tool
       view.garden.interactive = !tool && !dialog.open && !$('hud').hidden
       view.draw(elapsed, dt, bank)
+      if (!shipButton.hidden) positionShipButton()
     }
     if (!system.ready) {
       paintFX(

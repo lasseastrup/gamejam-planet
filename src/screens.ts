@@ -115,7 +115,7 @@ export function foundingStep(g: Game): { hint: string; gather?: Source } | undef
     const target = sources[gather]
     return {
       hint:
-        'Tap the ' +
+        'Fly to the ' +
         target.name +
         ' to ' +
         target.action.charAt(0).toLowerCase() +
@@ -328,7 +328,7 @@ export function inspect(g: Game, s: Building) {
         (spec.output
           ? 'Upgrade adds 50% of base speed and draws 1 more power.'
           : s.kind === 'hub'
-            ? 'Upgrade adds 4 power and 1 crown per tap.'
+            ? 'Upgrade adds 4 power and 1 crown per pickup.'
             : 'Upgrade adds 6 power.') +
         '</small>'
       : '') +
@@ -430,7 +430,8 @@ export function research(g: Game) {
 export function guide() {
   return (
     '<p>Start each world by placing a free Starport on land. This permanent building powers your first machines and connects your world to the shared vault.</p>' +
-    '<h3>Working by hand</h3><p>Tap golden flowers twice for two nectar, then a blue lily for dew. Tap a pink cocoon to spin them into silk. Tap the task or a resource in the inventory to find a plant. Tap your crowns for production details. Each first harvest unlocks a machine. Handmade goods enter the vault. Only belt deliveries earn crowns and count toward orders.</p>' +
+    '<h3>Flying your saucer</h3><p>Steer with WASD or drag from the saucer. Tap open ground to fly there. Drag anywhere else to look around. Press F or tap the saucer icon when it’s out of view to find it again.</p>' +
+    '<h3>Working by hand</h3><p>Tap a plant to fly there and harvest once, or press E when close. Let the beam finish. Steering or pressing Esc cancels the pickup. Each plant needs time to regrow. Factories run continuously while you explore.</p><p>Visit two different golden flowers for nectar, then a blue lily for dew. Visit a pink cocoon to spin silk. Tap the task or a resource in the inventory to find a plant. Tap your crowns for production details. Each first harvest unlocks a machine. Handmade goods enter the vault. Only belt deliveries earn crowns and count toward orders.</p>' +
     '<p>Deliver three silk by belt to find a wisp nest. Tap the nest with one silk and one dew to raise a wisp. After settling Honeyvale, tap a star blossom with two wisps and three nectar to grow a Worldseed.</p>' +
     '<h3>Building from orbit</h3><p>Drag or use the arrow keys to orbit the planet. Pinch or scroll to zoom. Press R to reset the camera. Pick a tool, then tap a site. Hold Shift to build again. Select a building to upgrade it or change its output.</p>' +
     '<h3>Aligning factories</h3><p>Place one building anywhere it fits. Pick a nearby dot for the second building to set the grid direction. The dots follow the planet as you orbit. Hold Alt or tap Snap on to place freely.</p>' +

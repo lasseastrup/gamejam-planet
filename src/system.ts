@@ -361,7 +361,7 @@ export class StarSystem {
       if (!body || !visible) continue
       const local = this.course.relativeTo(point, body.camera.quaternion)
       const distant = id !== this.focus || (progress > 0.2 && radius < (body.soft ? 165 : 112))
-      body.draw(t, dt, partial, local, distant, !!g.planets[id])
+      body.draw(t, dt, partial, local, distant, id === g.here)
       const edge = 68
       b.style.width = 2 * radius + 'px'
       b.style.left = x + 'px'

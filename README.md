@@ -2,7 +2,7 @@
 
 [Play Pocket Industries on GitHub Pages](https://lasseastrup.github.io/gamejam-planet/)
 
-Grow a garden of factory worlds. Turn nectar and dew into silk, raise wisps and settle four neighboring planets. The twelve field orders lead from one small factory on Bramblewick to the first world you grow yourself.
+Pilot a little saucer through a garden of factory worlds. Turn nectar and dew into silk, raise wisps and settle four neighboring planets. The twelve field orders lead from one small factory on Bramblewick to the first world you grow yourself.
 
 ![A working production line on Bramblewick](docs/pocket-industries.jpg)
 
@@ -11,9 +11,9 @@ Grow a garden of factory worlds. Turn nectar and dew into silk, raise wisps and 
 Every planet starts without industrial buildings or belts. Cottages are part of the scenery. You choose where to found your settlement and draw every connection.
 
 1. Select **Starport** and tap a permanent site on land. The Starport is free and provides four power.
-2. Tap **golden flowers** twice for nectar, a **blue lily** for dew, then a **pink cocoon** to spin silk. Making each item by hand unlocks the machine that automates it. Handmade goods enter your vault. Deliveries by belt earn crowns and count toward delivery orders.
+2. Visit **two separate golden flowers** for nectar, a **blue lily** for dew, then a **pink cocoon** to spin silk. Making each item by hand unlocks the machine that automates it. Handmade goods enter your vault. Deliveries by belt earn crowns and count toward delivery orders.
 3. Build an **Apiary** near trees, a **Dew pump** in shallow water and a **Silk mill** on land. Claim the first field order.
-4. Select **Belt** or press **7**. Draw from the Apiary to the mill and from the pump to the mill. Draw from the mill to the Starport. Reserve crowns for all three belts. Tap the Starport for extra crowns if you run short.
+4. Select **Belt** or press **7**. Draw from the Apiary to the mill and from the pump to the mill. Draw from the mill to the Starport. Reserve crowns for all three belts. Tap the Starport to send your saucer for a crown pickup if you run short. The port recharges in six seconds.
 5. The first silk delivery unlocks **Windmills**. Build one for power. After three silk deliveries, tap a **wisp nest** with one silk and one dew to learn the **Hatchery**.
 6. Build a Hatchery. Drag from the dew belt to split off a branch to the Hatchery. Redirect the mill’s silk to the Hatchery and draw its output belt to the Starport.
 7. Keep zooming out or choose **Star map** to fly out into the Aurora system. Drag to see the orbits from a different angle. Select Lagoon and spend four wisps to settle it. You can fly to any settled planet by selecting it. Your factories keep running while you travel.
@@ -54,15 +54,21 @@ The tray starts with the Starport alone. Place it to reveal harvests on the glob
 | Hatchery   | Deliver 3 silk, then raise a wisp       | 5   |
 | Seed spire | Settle Honeyvale, then grow a Worldseed | 6   |
 
-## Working by hand
+## Flying and working by hand
+
+Use **WASD** or drag from the saucer to steer. Release to brake. The camera follows as you fly, even over the poles. Drag elsewhere to orbit independently. **F** brings the saucer back into view. On touchscreens, tap the little saucer icon that appears when the ship is out of sight.
+
+Tap open ground to fly there, or tap a plant to fly over and harvest once. You can also steer close and press **E** or tap your saucer. Wait for the beam to finish. Steering away, choosing a construction tool or pressing **Esc** cancels the pickup without using ingredients. You can still look around while it works.
 
 Plants grow near your Starport. Sparkles mark the next plant to tap. Follow the short task hint, or tap the hint to center the camera on its target. Tap a resource count to find that plant again. Tap your crowns or the power readout for production details.
 
-Each tap makes one item. The ingredients fly out from the Starport and the result flies home. After settling Honeyvale, tap a **star blossom** with two wisps and three nectar to grow a Worldseed. Plants leave room for your buildings. Finish building or drawing a belt before gathering again.
+One harvest makes one item. A spent plant folds down and loses its glow. Tap it to check the time remaining. Flowers and lilies need 24 seconds to regrow, cocoons need 40, wisp nests need 72 and star blossoms need 150. A connected Apiary produces about eight nectar while two wild flowers regrow. Factories continue working while you fly.
+
+The ingredients fly out from the Starport and the result flies home. After settling Honeyvale, tap a **star blossom** with two wisps and three nectar to grow a Worldseed. Plants leave room for your buildings. Finish building or drawing a belt before gathering again.
 
 The planet name opens the star map. Settings contains the field guide, sound, camera reset and Hide HUD controls.
 
-![A pink cocoon ready to spin silk on Bramblewick](docs/harvest.jpg)
+![The saucer collecting dew from a blue lily on Bramblewick](docs/harvest.jpg)
 
 ## Factory rules
 
@@ -86,19 +92,23 @@ The planet name opens the star map. Settings contains the field guide, sound, ca
 | Preview a row                  | Drag on the planet   |
 | Confirm a row                  | Enter                |
 | Temporarily disable snapping   | Hold Alt             |
+| Steer the saucer               | WASD or drag saucer  |
+| Fly to a spot                  | Tap open ground      |
+| Harvest nearby                 | E or tap saucer      |
+| Find your saucer               | F                    |
 | Orbit the planet               | Drag or arrow keys   |
 | Reset the camera               | R                    |
 | Hide or restore controls       | H                    |
 | Toggle sound                   | M                    |
 | Pause or resume                | Space                |
 | Enter the system view          | Zoom out or Star map |
-| Cancel a tool or close a panel | Esc                  |
+| Cancel flight, tool or panel   | Esc                  |
 
-The speed control cycles between 1×, 2× and 4×.
+The speed control cycles factory production between 1×, 2× and 4×. Flight, pickups and regrowth stay at real speed.
 
 ## Saves
 
-Earlier saves keep their buildings, belts and unlocked machines. Prism lenses levels carry over to Lightweight rails. To start on an empty planet, choose **Settings → New game**. Download a save before confirming if you want to keep your old settlement.
+Each planet remembers the saucer’s last position and the remaining time on its harvests. Earlier saves keep their buildings, belts and unlocked machines. Prism lenses levels carry over to Lightweight rails. To start on an empty planet, choose **Settings → New game**. Download a save before confirming if you want to keep your old settlement.
 
 The game saves to this browser and origin every five seconds and after major changes. Use **Settings → Download save** to move your game to another browser or origin. **Restore from file** validates the version, inventory and belt connections before asking to replace local progress.
 
@@ -133,6 +143,7 @@ Every push to `main` runs the tests and production build. [The Pages workflow](h
 | `src/sim.ts`                                     | Fixed-step factory model, freight, upgrades and offline progress |
 | `src/construction.ts`                            | Local alignment, row previews and purchases                      |
 | `src/belts.ts`                                   | Surface stroke smoothing, belt geometry and travel distance      |
+| `src/pilot.ts`, `src/saucer.ts`                    | Surface flight, steering, saucer model and tractor beam          |
 | `src/forage.ts`, `src/garden.ts`                  | Harvest sites, 3D plants, manual recipes and pickup animation   |
 | `src/terrain.ts`                                 | Terrain and placement requirements                               |
 | `src/orbit.ts`, `src/planet.ts`, `src/models.ts` | Three.js camera, curved routes, models and rendering             |

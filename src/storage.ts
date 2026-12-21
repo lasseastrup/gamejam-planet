@@ -1,3 +1,4 @@
+import { portRecharge, regrowTime, slots } from './forage.ts'
 import { node, validNetwork } from './network.ts'
 import { maxBends } from './belts.ts'
 import { goods, machines, kinds, orders, realms, studies, type Stock } from './catalog.ts'
@@ -32,6 +33,14 @@ export function decode(text: string): Game {
   for (const [id, c] of g.planets.entries()) {
     check(whole(c.climate) && c.climate < realms.length && c.id === id && whole(c.seed) && whole(c.nextId))
     check(Array.isArray(c.sites) && Array.isArray(c.cargo))
+    check(c.pilot === undefined || validDirection(c.pilot))
+    check(c.portWait === undefined || (positive(c.portWait) && c.portWait <= portRecharge))
+    check(
+      c.regrowth === undefined ||
+        (Array.isArray(c.regrowth) &&
+          c.regrowth.length === slots.length &&
+          c.regrowth.every((v, i) => positive(v) && v <= regrowTime[slots[i]])),
+    )
     if (c.junctions === undefined) c.junctions = []
     check(Array.isArray(c.junctions))
     for (const j of c.junctions) {

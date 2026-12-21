@@ -40,7 +40,7 @@ export const machines: Record<Kind, Spec> = {
     draw: -4,
     period: 0,
     needs: {},
-    text: 'All deliveries here earn crowns and enter the shared vault. Tap the port for a bonus.',
+    text: 'All deliveries here earn crowns and enter the shared vault. Tap to send the saucer for a crown pickup. Recharges in 6s.',
   },
   apiary: {
     name: 'Apiary',

@@ -66,21 +66,10 @@ function platform(p: Parts, color: number) {
   }
 }
 
-function model(kind: Kind | 'belt' | 'bulldoze' | 'ship') {
+function model(kind: Kind | 'belt' | 'bulldoze') {
   const group = new T.Group()
   const p = new Parts()
-  if (kind === 'ship') {
-    p.ball(ivory, [0, 0, 0], 0.58, [1, 1, 2.1])
-    p.ball(ink, [0, 0.42, 0.29], 0.38, [1, 1, 1.3])
-    p.ball(cyan, [0, 0.47, 0.3], 0.345, [1, 1, 1.3])
-    for (const k of [-1, 1]) {
-      p.box(orange, [k * 0.62, 0, -0.35], [0.94, 0.18, 0.89], 0.08, [0, k * 0.46, 0])
-      p.tube(red, [k * 0.68, 0, -0.58], 0.24, 1, 0.2, 16, [Math.PI / 2, 0, 0])
-      p.ball(cyan, [k * 0.68, 0, -1.15], 0.145, [0.8, 0.8, 2.4])
-    }
-    p.tube(ink, [0, 0, -0.88], 0.43, 0.44, 0.44, 16, [Math.PI / 2, 0, 0])
-    p.ball(cyan, [0, 0, -1.19], 0.35, [0.8, 0.8, 1.8])
-  } else if (kind === 'belt') {
+  if (kind === 'belt') {
     p.box(ink, [0, 0, 0], [2.65, 0.76, 1.45], 0.22)
     for (const k of [-1, 1]) {
       p.box(gold, [0, 0.28, k * 0.7], [2.6, 0.21, 0.17], 0.07)

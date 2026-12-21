@@ -1,6 +1,7 @@
 import type { Lot } from './construction'
 import { beltPath } from './belts'
 import type { WorldData } from './generate'
+import { Saucer } from './saucer'
 import { Garden } from './garden'
 import { DistanceDetail } from './distance'
 import { OrbitCamera } from './orbit'
@@ -140,8 +141,10 @@ export class Globe {
   private rotors: T.Object3D[] = []
   private parcels = new T.Group()
   private haze = atmosphere()
-  private orbit = new T.Group()
-  private ship = miniature('ship')
+  private saucer = new Saucer()
+  constructing = false
+  private wasFlying = false
+  readonly pilot = this.saucer.pilot
   private ring = new T.Mesh(
     new T.TorusGeometry(1, 0.052, 6, 56),
     new T.MeshBasicMaterial({ color: 0xffe98a }),
@@ -208,24 +211,11 @@ export class Globe {
     }
     this.surfaceMask.renderOrder = -10
     this.surfaceMask.visible = false
-    this.scene.add(this.haze, this.orbit, this.surfaceMask)
+    this.scene.add(this.haze, this.saucer, this.surfaceMask)
     this.scene.add(this.garden, this.factories, this.parcels, this.ring, this.ghosts)
     this.ring.geometry.rotateX(-Math.PI / 2)
     this.ring.visible = this.ghosts.visible = false
     sunshine(this.scene)
-    this.orbit.rotateZ(0.32)
-    this.orbit.rotateX(-0.29)
-    const loop = new T.LineLoop(
-      new T.BufferGeometry().setFromPoints(
-        Array.from({ length: 220 }, (_, i) => {
-          const a = (i / 220) * Math.PI * 2
-          return new V(Math.cos(a) * 1.71, 0, Math.sin(a) * 1.71)
-        }),
-      ),
-      new T.LineBasicMaterial({ color: 0xb6e5ff, transparent: true, opacity: 0.22, depthWrite: false }),
-    )
-    this.orbit.add(loop, this.ship)
-    this.ship.scale.setScalar(0.061)
   }
 
   resize(orbiting = false) {
@@ -257,6 +247,7 @@ export class Globe {
       this.globe.dispose()
     }
     this.colony = c
+    this.pilot.load(c)
     this.land = landscape(c, data)
     const { props, p, rotation, terrain, heightScale } = this.land
     this.high = quality === 'high' || (quality === 'auto' && !this.soft && innerWidth > 720)
@@ -409,13 +400,23 @@ export class Globe {
     }
   }
 
-  advanceCamera(dt: number) {
+  advanceCamera(dt: number, follow = false) {
     const radius = this.radius
-    if (!this.camera.advance(dt)) return false
+    if (!this.camera.advance(dt, follow ? this.pilot.up : undefined)) return false
     this.stale = true
     if (radius !== this.radius)
       document.documentElement.style.setProperty('--diameter', this.radius * 2 + 'px')
     return true
+  }
+  pilotScreen() {
+    // The saucer is high enough to be visible beyond the surface horizon.
+    const ship = this.saucer.ship.position
+    const eye = this.camera.position
+    if (ship.dot(eye) < ship.lengthSq()) {
+      const ray = eye.clone().sub(ship).normalize()
+      if (ship.clone().cross(ray).length() < 1.015) return null
+    }
+    return this.project(ship, true)
   }
   screen(at: Direction, extra: number) {
     const dir = new V(...at)
@@ -425,8 +426,8 @@ export class Globe {
     return path(source.at, dest, this.land, bends).map((p) => this.project(p))
   }
   private projected = new V()
-  private project(point: T.Vector3) {
-    if (point.dot(this.camera.position) < 0.07 * this.camera.position.length()) return null
+  private project(point: T.Vector3, elevated = false) {
+    if (!elevated && point.dot(this.camera.position) < 0.07 * this.camera.position.length()) return null
     const ndc = this.projected.copy(point).project(this.camera)
     const side = this.side
     return { x: this.center.x + (ndc.x * side) / 2, y: this.center.y - (ndc.y * side) / 2 }
@@ -529,14 +530,13 @@ export class Globe {
     this.previewMaterial.dispose()
     this.surfaceMask.geometry.dispose()
     this.surfaceMask.material.dispose()
-    const line = this.orbit.children[0] as T.LineLoop<T.BufferGeometry, T.LineBasicMaterial>
-    line.geometry.dispose()
-    line.material.dispose()
   }
 
-  draw(t: number, dt: number, partial = 0, flight?: T.PerspectiveCamera, distant = false, settled = true) {
+  draw(t: number, dt: number, partial = 0, flight?: T.PerspectiveCamera, distant = false, local = true) {
     this.garden.draw(t, this, this.garden.interactive && !flight, !!flight)
-    this.orbit.visible = settled
+    this.saucer.visible = local && !distant
+    const flying = !!this.pilot.target || this.pilot.throttle > 0
+    if (this.saucer.visible) this.saucer.draw(t, this.land, flight ?? this.camera, !this.constructing)
     if (this.detail.set(distant) && this.high) {
       this.globe.setQuality(qualitySettings(distant ? 'low' : 'high').defines)
       this.shadowDirty = true
@@ -547,9 +547,10 @@ export class Globe {
       !this.shadowDirty &&
       !flight &&
       !this.hovering &&
-      t - this.lastDraw < (this.high ? 2 : 0.075)
+      t - this.lastDraw < (this.high && !this.wasFlying && !flying ? 2 : 0.075)
     )
       return
+    this.wasFlying = flying
     this.lastDraw = t
     if (this.draining) this.refreshBelts()
     this.parcels.clear()
@@ -578,9 +579,6 @@ export class Globe {
       this.parcels.add(m)
     }
     for (const rotor of this.rotors) rotor.rotation.z = -t * 1.7
-    const a = 2.87 + t * 0.092
-    this.ship.position.set(Math.cos(a) * 1.71, 0, Math.sin(a) * 1.71)
-    this.ship.rotation.set(0, -a, 0.2)
     if (flight || !this.soft || this.stale || this.high) this.globe.update(t, dt)
     if (this.shadowDirty || t - this.lastLight > (distant ? 0.9 : 0.085)) {
       this.globe.renderShadows(this.renderer, this.scene)
@@ -602,7 +600,7 @@ export class Globe {
     this.still.hidden = false
     const base = this.globe.root
     if (this.stale) {
-      const layers = [this.garden, this.factories, this.parcels, this.orbit, this.ring, this.ghosts]
+      const layers = [this.garden, this.factories, this.parcels, this.saucer, this.ring, this.ghosts]
       const visibility = layers.map((layer) => layer.visible)
       layers.forEach((layer) => (layer.visible = false))
       this.renderer.render(this.scene, this.camera)

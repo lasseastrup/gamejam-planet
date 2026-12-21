@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
 import { machines, type Item, type Kind, type Direction } from './catalog.ts'
-import { craftAvailable, crafts, dot, entries, type Colony, type Game } from './sim.ts'
+import { craftAvailable, crafts, current, handcraft, dot, entries, type Colony, type Game } from './sim.ts'
+import { reach } from './pilot.ts'
 import type { Landscape } from './terrain.ts'
 
 export const sources = {
@@ -36,7 +37,44 @@ export function recipeHint(kind: Source) {
     .join(' + ')
 }
 
-export type Patch = { kind: Source; at: Direction }
+// Slot order is part of the save format. A displaced plant keeps its timer.
+export const slots = ['apiary', 'pump', 'mill', 'hatchery', 'spire', 'apiary', 'pump'] as const
+export type Patch = { kind: Source; at: Direction; slot: number }
+export const portRecharge = 6
+export const regrowTime = { apiary: 24, pump: 24, mill: 40, hatchery: 72, spire: 150 }
+
+export function regrow(g: Game, seconds: number) {
+  for (const c of g.planets) {
+    if (c.portWait) c.portWait = Math.max(0, c.portWait - seconds)
+    const waits = c.regrowth
+    if (waits) for (let i = 0; i < waits.length; i++) waits[i] = Math.max(0, waits[i] - seconds)
+  }
+}
+
+export function inReach(c: Colony, at: Direction) {
+  return !!c.pilot && dot(c.pilot, at) >= Math.cos(reach)
+}
+
+// Commit once, at the end of the beam. The vault is shared with running
+// machines, so ingredients available at takeoff may have been used.
+export function harvest(g: Game, patch: Patch) {
+  const c = current(g)
+  const { kind, at, slot } = patch
+  if (slots[slot] !== kind || !inReach(c, at) || c.regrowth?.[slot] || !handcraft(g, kind)) return false
+  c.regrowth ??= slots.map(() => 0)
+  c.regrowth[slot] = regrowTime[kind]
+  return true
+}
+export function collectPort(g: Game) {
+  const c = current(g)
+  const hub = c.sites[0]
+  if (!hub || !inReach(c, hub.at) || c.portWait) return false
+  c.portWait = portRecharge
+  g.bag.coin += hub.level
+  g.minted += hub.level
+  return true
+}
+
 // A stable spiral around the player's chosen landing site. Prefer open
 // clearings and put lilies on water where possible. Never reserve a lot.
 export function patches(colony: Colony, land: Pick<Landscape, 'ground' | 'crowded'>): Patch[] {
@@ -62,7 +100,8 @@ export function patches(colony: Colony, land: Pick<Landscape, 'ground' | 'crowde
   // patch, move only that patch and leave the other harvests where they were.
   const result: Patch[] = []
   const occupied = (at: Direction) => colony.sites.some((b) => dot(b.at, at) > 0.99)
-  function place(kind: Source, avoidBuildings: boolean) {
+  function place(slot: number, avoidBuildings: boolean) {
+    const kind = slots[slot]
     let best = Infinity,
       spot: Direction | undefined
     for (const { at, water, cost } of points) {
@@ -72,12 +111,11 @@ export function patches(colony: Colony, land: Pick<Landscape, 'ground' | 'crowde
       best = score
       spot = at
     }
-    if (spot) result.push({ at: spot, kind })
+    if (spot) result.push({ at: spot, kind, slot })
   }
-  for (const kind of ['apiary', 'pump', 'mill', 'hatchery', 'spire', 'apiary', 'pump'] as const)
-    place(kind, false)
+  slots.forEach((_, slot) => place(slot, false))
   const displaced = result.filter((s) => occupied(s.at))
   for (const site of displaced) result.splice(result.indexOf(site), 1)
-  for (const { kind } of displaced) place(kind, true)
+  for (const { slot } of displaced) place(slot, true)
   return result
 }
