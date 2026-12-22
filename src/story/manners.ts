@@ -1,6 +1,6 @@
 /** What everybody does when nothing in particular is going on: ticklish noses, strong opinions, good manners. */
 import * as T from 'three'
-import { mod } from '../core/util'
+import { wrap } from '../core/util'
 import type { FacePart } from '../core/events'
 import { burst } from '../play/effects'
 import type { Part } from '../game'
@@ -38,6 +38,14 @@ const homes = [
   'igloo',
   'theatre',
 ]
+/** What Maureen says when nobody else is saying anything: once something has happened, after this long a silence. */
+const radio: [line: string, since: string, silence: number][] = [
+  ['x4', 'beat', 24],
+  ['x8', 'air', 20],
+  ['x5', 'wake', 40],
+  ['x7', 'lsong', 26],
+  ['x6', 'hsong', 26],
+]
 const v = new T.Vector3(),
   w = new T.Vector3()
 
@@ -47,6 +55,15 @@ export class Manners implements Part {
   private moods = new Map<Place, number>()
   private itch = new Map<Place, number>()
   private counting = 0
+  /** Worth saying, once nobody else is. */
+  private mentions: { id: string; again: number; left: number }[] = []
+  /** Seconds since the last word from Head Office that nobody asked for. */
+  private apart = 0
+  /** Seconds without anybody touching anything. */
+  private still = 0
+  private aside = 0
+  private dry = 0
+  private moon = new T.Vector3()
 
   constructor(readonly d: Director) {
     const g = d.game
@@ -97,6 +114,17 @@ export class Manners implements Part {
       if (place.id === 'lagoon' && d.flag('lagoon')) d.talk.chat('l18', 200)
     })
     g.on('orbit', ({ thing }) => this.rings(thing))
+    g.on('moon', ({ place, held }) => {
+      const m = place.things.find((t) => t.id === 'moon')
+      if (!m || !d.flag('lagoon')) return
+      if (held) this.moon.copy(m.dir)
+      else if (this.moon.angleTo(m.dir) > 0.9) this.mention('l20', 400, 6)
+    })
+  }
+
+  /** Say this in the next lull, if there is one soon. */
+  mention(id: string, again = 9e9, within = 14) {
+    if (!this.mentions.some((m) => m.id === id)) this.mentions.push({ id, again, left: within })
   }
 
   /** Look like this for a while. */
@@ -140,6 +168,8 @@ export class Manners implements Part {
       this.counting = 1
       d.runner.run(this.sheep(p))
     }
+    // There is a moon to go over, too.
+    if (t.id === 'cow' && p.id === 'lagoon') this.mention('x2')
     const cows = p.orbiting.filter((o) => o.id === 'cow')
     if (cows.length === 8 && d.talk.chat('x3', 9e9)) {
       for (let i = 0; i < 60; i++)
@@ -242,7 +272,58 @@ export class Manners implements Part {
       }
     }
     const p = d.game.place
-    if (this.up.has(p.id) && !d.game.rig.travelling) this.sniff(p, dt)
-    void mod
+    this.mentions = this.mentions.filter((m) => (m.left -= dt) > 0 && !d.talk.chat(m.id, m.again))
+    if (this.up.has(p.id) && !d.game.rig.travelling) {
+      this.sniff(p, dt)
+      this.vanity(p, dt)
+    }
+    this.keepCompany(p, dt)
+  }
+
+  /** What somebody minds you noticing. */
+  private vanity(p: Place, dt: number) {
+    const d = this.d,
+      g = d.game
+    const near = g.rig.far < 0.1 && !d.talk.scene
+    if (p.id === 'bram') {
+      // He has been asked not to mention the back.
+      const side =
+        near && !d.asking?.text.includes('round the back') && Math.abs(wrap(g.rig.yaw.x) - 1.7) < 0.6
+      this.aside = side ? this.aside + dt : 0
+      if (this.aside > 1.4) d.talk.chat('b5', 600)
+    }
+    if (p.id === 'lagoon') {
+      const m = p.things.find((t) => t.id === 'moon')
+      this.dry = near && d.flag('lagoon') && m && m.dir.z < -0.5 ? this.dry + dt : 0
+      if (this.dry > 12) d.talk.chat('l22', 900)
+      if (
+        near &&
+        d.flag('whales') &&
+        !g.save.mods.includes('bubble') &&
+        p.things.some((t) => t.id === 'bubble')
+      )
+        d.talk.chat('l19', 240)
+    }
+  }
+
+  /** It is a long shift. */
+  private keepCompany(p: Place, dt: number) {
+    const d = this.d,
+      g = d.game
+    const touched = g.input.down || g.input.turnX || g.input.turnY || g.input.speed.lengthSq() > 1e-6
+    this.still = touched ? 0 : this.still + dt
+    this.apart += dt
+    if (!d.talk.radio || !d.talk.onAir || d.talk.scene || d.flag('hole') || this.apart < 100) return
+    for (const [id, since, silence] of radio) {
+      if (!d.flag(since) || d.flag('heard-' + id) || d.talk.quiet < silence) continue
+      if (id === 'x5' && this.still < 25) continue
+      // Only if they do.
+      if (id === 'x8' && (g.rig.far > 0.1 || !this.up.has(p.id) || Math.abs(wrap(g.rig.yaw.x)) > 0.5))
+        continue
+      if (!d.talk.chat(id)) return
+      d.mark('heard-' + id)
+      this.apart = 0
+      return
+    }
   }
 }

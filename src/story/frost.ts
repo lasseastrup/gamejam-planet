@@ -335,6 +335,7 @@ function* thaw(d: Director, ice: Ice): Beat {
     warm = 0,
     melted = 0,
     hot = 0
+  let pulled = 0
   const goal = new T.Vector3().copy(p.position)
   const wide = { centre: g.rig.wide.centre.clone(), dist: g.rig.wide.dist, pitch: g.rig.wide.pitch }
   g.onHaul = (_, to) => {
@@ -387,6 +388,7 @@ function* thaw(d: Director, ice: Ice): Beat {
     yield (dt) => {
       const speed = v.copy(goal).sub(p.position).length()
       p.position.lerp(goal, ease(pulling ? 2.6 : 1.6, dt))
+      if (pulling && (pulled += dt) > 2) d.talk.chat('f22', 9e9)
       const r = p.position.length()
       const cosy = r > RIGHT[0] && r < RIGHT[1] ? 1 : 0
       ring.on.value = lerp(ring.on.value, g.rig.far > 0.4 && (pulling || r < 60) ? 1 : 0, ease(3, dt))

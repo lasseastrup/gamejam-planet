@@ -12,7 +12,7 @@ import { Title } from '../ui/title'
 import { decal } from '../render/decal'
 import { pilotGeometry } from '../play/saucer'
 import { portrait, type Director } from './director'
-import { over, type Beat } from './runner'
+import { over, race, type Beat } from './runner'
 
 const v = new T.Vector3(),
   w = new T.Vector3()
@@ -247,6 +247,8 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
   }
   const crateLine = d.say('o8')
   yield (dt) => crateLine(dt) || !!drill
+  yield race(14, () => !!drill)
+  if (!drill) yield race(d.say('o12'), () => !!drill)
   yield () => !!drill
   off()
   d.asking = null
@@ -277,11 +279,13 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
     },
   }
   const place = d.say('o10')
-  let nagged = 0
+  let nagged = 0,
+    dither = 0
   yield (dt) => place(dt) || down
   while (!down) {
-    if (missed > nagged && !d.talk.now) {
+    if ((missed > nagged || (dither += 0.1) > 18) && !d.talk.now) {
       nagged = missed + 1
+      dither = 0
       const nag = d.say('o13')
       yield (dt) => nag(dt) || down
     } else yield 0.1
