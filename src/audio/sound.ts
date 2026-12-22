@@ -78,6 +78,7 @@ export class Sound implements Part {
   /** Underwater, or inside a coat. */
   muffle = 0
   private muffler: BiquadFilterNode
+  private tape: DelayNode
   private talking = 0
   /** What the pull of the beam is dragging along. */
   strain = 0
@@ -89,10 +90,13 @@ export class Sound implements Part {
     this.muffler = e.ctx.createBiquadFilter()
     this.muffler.type = 'lowpass'
     this.muffler.frequency.value = 20000
+    this.tape = e.ctx.createDelay(2)
+    this.tape.delayTime.value = 0
     for (const b of ['music', 'things'] as const) {
       e.duck[b].disconnect()
-      e.duck[b].connect(this.muffler)
+      e.duck[b].connect(b === 'music' ? this.tape : this.muffler)
     }
+    this.tape.connect(this.muffler)
     this.muffler.connect(e.out)
     this.volumes()
     game.parts.push(this)
@@ -221,6 +225,79 @@ export class Sound implements Part {
     if (mood === 'ow') say(1100, 380, 0.24, 0)
     if (mood === 'ooh') say(420, 900, 0.34, 0)
     this.game.saucer.singing = 0.3
+  }
+  /** Somebody has pulled the plug out of the record player. */
+  windDown(seconds = 1.15) {
+    const n = 64,
+      now = this.engine.now
+    const curve = new Float32Array(n).map((_, i) => ((i / (n - 1)) ** 2 * seconds) / 2)
+    const d = this.tape.delayTime
+    d.cancelScheduledValues(now)
+    d.setValueCurveAtTime(curve, now, seconds)
+    this.score.style = 'silence'
+    const g = this.engine.duck.music.gain
+    g.setTargetAtTime(0, now + seconds * 0.62, seconds * 0.13)
+    setTimeout(() => {
+      const t = this.engine.now
+      d.cancelScheduledValues(t)
+      d.setValueAtTime(0, t)
+      this.engine.lean('music', 1, 0.05)
+    }, seconds * 1000 + 700)
+  }
+  /** Company property. */
+  drill(on: boolean) {
+    const c = this.engine.ctx,
+      t = this.engine.now
+    if (!on) {
+      const m = this.motor
+      if (!m) return
+      this.motor = null
+      m.osc.frequency.cancelScheduledValues(t)
+      m.osc.frequency.setTargetAtTime(24, t, 0.16)
+      m.gain.gain.setTargetAtTime(0, t + 0.12, 0.09)
+      setTimeout(() => (m.osc.stop(), m.lfo.stop(), m.noise.stop()), 1200)
+      return
+    }
+    if (this.motor || !this.ready) return
+    const osc = c.createOscillator(),
+      lfo = c.createOscillator(),
+      depth = c.createGain(),
+      gain = c.createGain(),
+      f = c.createBiquadFilter()
+    osc.type = 'sawtooth'
+    osc.frequency.setValueAtTime(28, t)
+    osc.frequency.exponentialRampToValueAtTime(92, t + 0.7)
+    lfo.frequency.value = 23
+    depth.gain.value = 0.35
+    f.type = 'lowpass'
+    f.frequency.value = 1300
+    gain.gain.setValueAtTime(0, t)
+    gain.gain.linearRampToValueAtTime(0.2, t + 0.1)
+    lfo.connect(depth).connect(gain.gain)
+    const noise = c.createBufferSource()
+    noise.buffer = this.engine.noise
+    noise.loop = true
+    const nf = c.createBiquadFilter(),
+      ng = c.createGain()
+    nf.type = 'bandpass'
+    nf.frequency.value = 1900
+    ng.gain.value = 0.5
+    noise.connect(nf).connect(ng).connect(gain)
+    osc.connect(f).connect(gain).connect(this.engine.bus.effects)
+    osc.start()
+    lfo.start()
+    noise.start()
+    this.motor = { osc, lfo, noise, gain }
+  }
+  private motor: { osc: OscillatorNode; lfo: OscillatorNode; noise: AudioBufferSourceNode; gain: GainNode } | null = null
+  /** The loudest thing that happens in this game. */
+  choo() {
+    const e = this.engine
+    e.play('boom', { gain: 1.5, bus: 'effects', room: 0.7 })
+    e.play('thunder', { gain: 0.9, bus: 'effects', room: 0.6 })
+    e.whoosh({ from: 2600, to: 130, time: 1.9, gain: 1.1, attack: 0.012, q: 0.5, room: 0.8 })
+    e.tone({ from: 120, to: 30, time: 1, gain: 0.8 })
+    for (let i = 0; i < 9; i++) e.play(['smash', 'bells', 'cowbell', 'dink', 'wood', 'spoons', 'triangle'][i % 7], { at: e.now + 0.12 + i * 0.13 + Math.random() * 0.1, gain: 0.3 * (1 - i * 0.07), rate: 0.8 + Math.random() * 0.9, pan: Math.random() * 1.8 - 0.9, bus: 'effects', room: 0.6 })
   }
   /** A light tick for buttons. */
   tick(kind: 'over' | 'press' | 'open' | 'close' = 'press') {

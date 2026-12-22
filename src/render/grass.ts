@@ -18,6 +18,7 @@ attribute vec4 aNor;
 attribute vec4 aCol;
 uniform vec2 uBlade;      // width, height
 uniform vec4 uPress;      // where the saucer hovers (planet space), how hard
+uniform vec4 uGust;       // where the air is going, how fast
 uniform sampler2D uRain;
 uniform float uRainOn, uDry;
 centroid varying vec3 vCol;
@@ -59,6 +60,10 @@ void main() {
   float pd = length(rel - n * dot(rel, n));
   float press = uPress.w * exp(-pd * pd * 240.0);
   bend += normalize(rel + 1e-4) * press * (1.6 + 0.5 * sin(uTime * 23.0 + pd * 90.0));
+  if (uGust.w != 0.0) {
+    vec3 gd = uGust.xyz - root;
+    bend += normalize(gd - n * dot(gd, n) + 1e-5) * uGust.w * exp(-dot(gd, gd) * 1.1) * (1.5 + 0.3 * sin(uTime * 41.0 + rnd * 40.0));
+  }
   float w = uBlade.x * (1.0 - y * y * 0.85) * step(0.001, tall) * clamp(dist * 0.42, 0.75, 3.0);
   vec3 p = root + side * position.x * w + (n * y + bend * y * y) * hgt / (1.0 + press * 0.9) - n * 0.002;
   vec4 wp = modelMatrix * vec4(p, 1.0);

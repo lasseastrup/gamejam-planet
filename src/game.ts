@@ -175,7 +175,8 @@ export class Game {
     const L = p.living
     if (p.hold !== null) {
       const gap = (((p.hold - L.phase) % 1) + 1) % 1
-      if (gap < 0.985) L.phase += Math.min(gap, (gap * 2 + 0.03) * dt)
+      // A little late is as good as on time; nobody wants to sit through another night.
+      if (gap < 0.93) L.phase += Math.min(gap, (gap * 2 + 0.03) * dt)
       return
     }
     const want = FIRST_LIGHT + this.song.position / LOOP + p.dayOffset

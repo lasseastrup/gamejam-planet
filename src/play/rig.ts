@@ -61,6 +61,8 @@ export class Rig {
   readonly aperture = new Spring(0.22, 10, 1)
   /** The story has the camera; hands off. */
   locked = false
+  /** You may look round a little, but not wander off. */
+  tether: { yaw: number; pitch: number; reach: number } | null = null
   /** 0 beside somebody, 1 looking at the whole neighbourhood. */
   far = 0
   wide = { centre: new T.Vector3(-3, 0, -9), dist: 92, pitch: 0.62 }
@@ -118,7 +120,8 @@ export class Rig {
   /** Give it back to the player, from wherever it is now. */
   free() {
     this.locked = false
-    this.frame({ aim: [0, 0, 0], fov: 42, roll: 0, shift: [0, 0], aperture: 0.22 })
+    this.tether = null
+    this.frame({ aim: [0, 0, 0], fov: 42, roll: 0, shift: [0, 0.05], aperture: 0.22 })
     for (const q of [this.yaw, this.pitch]) {
       q.k = 46
       q.c = 2 * Math.sqrt(46)
@@ -134,8 +137,11 @@ export class Rig {
   turn(dx: number, dy: number) {
     if (this.locked) return
     const k = lerp(1, 0.6, this.far)
-    this.spinX = lerp(this.spinX, dx * k, 0.6)
-    this.spinY = lerp(this.spinY, dy * k, 0.6)
+    // Up is wherever the picture says it is.
+    const c = Math.cos(this.roll.x),
+      s = Math.sin(this.roll.x)
+    this.spinX = lerp(this.spinX, (dx * c - dy * s) * k, 0.6)
+    this.spinY = lerp(this.spinY, (dx * s + dy * c) * k, 0.6)
   }
   pinch(amount: number) {
     if (this.locked || this.trip) return
@@ -174,7 +180,7 @@ export class Rig {
     if (to !== this.place) this.game.emit('leave', { place: this.place })
     this.place = to
     this.lastA = to.living.angle
-    this.cut({ yaw: 0, pitch: 0.08, dist: 3.6, aim: [0, 0, 0], shift: [0, 0], fov: 42, roll: 0, ...s })
+    this.cut({ yaw: 0, pitch: 0.08, dist: 3.6, aim: [0, 0, 0], shift: [0, 0.05], fov: 42, roll: 0, ...s })
     const gap = from.centre.distanceTo(to.position)
     this.trip = { from, t: 0, time: s.pace ? 2.6 / s.pace : 1.9 + Math.min(1.6, gap * 0.022), delta: NaN, arc: Math.min(9, gap * 0.16), done }
   }
@@ -198,6 +204,11 @@ export class Rig {
     if (!this.locked) {
       this.yaw.to += this.spinX * dt
       this.pitch.to = clamp(this.pitch.to + this.spinY * dt, lerp(-1.35, 0.12, this.far), 1.4)
+      const l = this.tether
+      if (l) {
+        this.yaw.to = l.yaw + clamp(this.yaw.to - l.yaw, -l.reach, l.reach)
+        this.pitch.to = l.pitch + clamp(this.pitch.to - l.pitch, -l.reach, l.reach)
+      }
     }
     for (const q of [this.yaw, this.pitch, this.zoom, this.aimX, this.aimY, this.aimZ, this.roll, this.shiftX, this.shiftY, this.aperture]) q.step(dt)
     const fov = this.fov.step(dt)

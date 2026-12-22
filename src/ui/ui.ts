@@ -1,0 +1,183 @@
+/** What is written on the screen. After the sneeze there is very little of it, and all of it is sewn on. */
+import type { Game, Part } from '../game'
+import type { Through } from '../audio/engine'
+import type { Sound } from '../audio/sound'
+import { clamp } from '../core/util'
+import { items, products, type Mod } from '../play/catalog'
+import { colours, names, type Line } from '../story/lines'
+import { Studio } from '../render/studio'
+import { again, h, icon } from './dom'
+
+export interface Card {
+  kicker: string
+  title: string
+  text: string
+  id: string
+}
+
+export class UI implements Part {
+  readonly root = h('div', { id: 'ui' })
+  private speech = h('div', { id: 'speech', 'aria-live': 'polite' })
+  private chip = h('span', { class: 'who label' })
+  private said = h('p', { class: 'said' })
+  private spans: HTMLSpanElement[] = []
+  private shown = 0
+  private fading = 0
+  private wishBox = h('div', { id: 'wish', class: 'label', role: 'status' })
+  private pips: HTMLElement[] = []
+  private wished = ''
+  private cards: Card[] = []
+  private cardBox = h('div', { id: 'card', class: 'patch-card' })
+  private cardFor = 0
+  private titleBox = h('div', { id: 'place' })
+  private titleFor = 0
+  private hintBox = h('div', { id: 'hint' })
+  readonly corner = h('nav', { id: 'corner', 'aria-label': 'Menu' })
+  readonly buttons: Record<string, HTMLButtonElement> = {}
+  private studioMade: Studio | null = null
+  sound: Sound | null = null
+  /** Nothing on screen at all. */
+  private veiled = false
+
+  constructor(readonly game: Game) {
+    this.speech.append(this.chip, this.said)
+    this.root.append(this.titleBox, this.wishBox, this.speech, this.cardBox, this.hintBox, this.corner)
+    document.body.append(this.root)
+    for (const [k, glyph, title] of [
+      ['map', 'Map', 'Neighbourhood (M)'],
+      ['guide', 'BookOpen', 'Field guide (G)'],
+      ['photo', 'Camera', 'Postcard (P)'],
+      ['options', 'Settings', 'Settings (Esc)'],
+    ] as const) {
+      const b = h('button', { class: 'round', title, 'aria-label': title, hidden: true, onclick: () => (game.input.onAction(k), b.blur()), onpointerenter: () => this.sound?.tick('over') }, icon(glyph))
+      this.buttons[k] = b
+      this.corner.append(b)
+    }
+    this.options()
+    game.parts.push(this)
+  }
+  /** Whatever was chosen in the settings. */
+  options() {
+    const o = this.game.save.options
+    document.documentElement.classList.toggle('big', o.big)
+    document.documentElement.classList.toggle('calm', o.calm)
+    document.documentElement.style.setProperty('--badge', this.game.save.colour)
+  }
+  get studio() {
+    return (this.studioMade ??= new Studio(320))
+  }
+  veil(on: boolean) {
+    this.veiled = on
+    this.root.classList.toggle('veiled', on)
+  }
+
+  // ---------------------------------------------------------------- speech
+
+  speak(line: Line, through: Through) {
+    const big = line.who === 'G'
+    this.speech.className = `${line.who === 'M' && through === 'radio' ? 'radio' : ''} ${big ? 'giant' : ''} ${line.who === 'F' ? 'deep' : ''}`
+    this.speech.style.setProperty('--who', colours[line.who])
+    this.chip.textContent = names[line.who]
+    this.chip.hidden = !names[line.who]
+    this.spans = line.words.map((w) => h('span', { class: /[A-Z]{3}/.test(w) ? 'loud' : '' }, w))
+    this.said.replaceChildren(...this.spans.flatMap((s) => [s, document.createTextNode(' ')]))
+    this.shown = 0
+    this.fading = 0
+    this.speech.classList.add('on')
+    this.speech.classList.toggle('off', !this.game.save.options.subtitles)
+  }
+  words(t: number, line: Line) {
+    while (this.shown < this.spans.length && line.at[this.shown] <= t + 0.04) this.spans[this.shown++].classList.add('in')
+  }
+  hush() {
+    this.fading = 0.35
+  }
+
+  // ---------------------------------------------------------------- what somebody would like
+
+  /** A wish, with a button to sew on for each part of it. */
+  wish(text: string | null, o: { who?: string; colour?: string; of?: number } = {}) {
+    if (text === null) {
+      if (!this.wished) return
+      this.wished = ''
+      this.wishBox.classList.remove('on', 'nudge')
+      return
+    }
+    if (this.wished === text) return
+    this.wished = text
+    this.pips = Array.from({ length: o.of ?? 0 }, () => h('i', { class: 'pip' }))
+    this.wishBox.replaceChildren(
+      o.who ? h('small', null, o.who) : '',
+      h('b', null, text),
+      this.pips.length ? h('span', { class: 'pips', 'aria-hidden': 'true' }, ...this.pips) : '',
+    )
+    this.wishBox.style.setProperty('--thread', o.colour ?? '#d9543a')
+    this.wishBox.classList.remove('done')
+    again(this.wishBox, 'on')
+    this.game.emit('wish', { text })
+  }
+  progress(n: number) {
+    this.pips.forEach((p, i) => {
+      if (i < n && !p.classList.contains('sewn')) {
+        p.classList.add('sewn')
+        this.sound?.engine.play('marimba', { note: 74 + [0, 4, 7, 12, 16, 19, 24, 28][i % 8], gain: 0.4, bus: 'effects', room: 0.3 })
+      } else if (i >= n) p.classList.remove('sewn')
+    })
+  }
+  /** Granted. */
+  granted() {
+    if (!this.wished) return
+    this.progress(this.pips.length)
+    this.wishBox.classList.add('done')
+    this.wished = ''
+    setTimeout(() => !this.wished && this.wishBox.classList.remove('on'), 900)
+  }
+  nudge() {
+    again(this.wishBox, 'nudge')
+  }
+  /** How to do it, for anyone still wondering. */
+  hint(text: string | null) {
+    this.hintBox.textContent = text ?? ''
+    this.hintBox.classList.toggle('on', !!text)
+  }
+
+  // ---------------------------------------------------------------- something new
+
+  discovered(id: string) {
+    const it = items[id]
+    if (it) this.cards.push({ kicker: 'New', title: it.name, text: it.joke, id })
+  }
+  given(mod: Mod) {
+    const p = products[mod]
+    this.cards.push({ kicker: 'New trick', title: `${p.prefix}`, text: p.joke, id: mod === 'electric' ? 'thunder' : mod })
+  }
+  private next() {
+    const c = this.cards.shift()
+    if (!c) return
+    this.cardFor = this.cards.length > 2 ? 2.2 : 4.2
+    this.cardBox.replaceChildren(h('img', { src: this.studio.portrait(c.id), alt: '' }), h('div', null, h('small', null, c.kicker), h('b', null, c.title), h('p', null, c.text)))
+    this.cardBox.classList.add('on')
+    again(this.cardBox, 'pop')
+  }
+
+  /** The name of wherever you have just arrived. */
+  arrive(name: string, sub: string, colour: string) {
+    this.titleBox.style.setProperty('--who', colour)
+    this.titleBox.replaceChildren(h('h2', null, ...[...name].map((c, i) => h('span', { style: { '--i': String(i) } }, c === ' ' ? '\u00a0' : c))), h('p', null, sub))
+    again(this.titleBox, 'on')
+    this.titleFor = 4.4
+  }
+
+  update(dt: number) {
+    if (this.fading > 0 && (this.fading -= dt) <= 0) this.speech.classList.remove('on')
+    if (this.cardFor > 0) {
+      this.cardFor -= dt
+      if (this.cardFor <= 0) this.cardBox.classList.remove('on')
+    } else if (this.cards.length && !this.veiled && (this.cardFor -= dt) < -0.35) this.next()
+    if (this.titleFor > 0 && (this.titleFor -= dt) <= 0) this.titleBox.classList.remove('on')
+  }
+  show(...which: string[]) {
+    for (const k of which) this.buttons[k].hidden = false
+  }
+  static clamp = clamp
+}

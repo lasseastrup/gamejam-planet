@@ -13,6 +13,7 @@ attribute vec3 aTint2;
 #endif
 uniform float uTime;
 uniform float uWind;
+uniform vec4 uGust;
 varying vec3 vWorldPos;
 varying vec3 vNormal;
 varying float vPart;
@@ -32,7 +33,18 @@ void main() {
   gust *= 0.6 + 0.4 * sin(t * 0.35 + phase * 0.1);
   pos.xz += gust * aSway * uWind;
 
-  vec4 wp = modelMatrix * instanceMatrix * vec4(pos, 1.0);
+  vec4 local = instanceMatrix * vec4(pos, 1.0);
+  if (uGust.w != 0.0) {
+    // Everything with roots leans in, or gets flattened.
+    vec3 d = uGust.xyz - ip;
+    float near = uGust.w * exp(-dot(d, d) * 1.1);
+    vec3 n = normalize(ip);
+    vec3 along = normalize(d - n * dot(d, n) + 1e-5);
+    float tall = max(position.y, 0.0);
+    float bend = tall * tall * length(instanceMatrix[1].xyz) * (1.0 + 0.22 * sin(t * 37.0 + phase));
+    local.xyz += (along * near - n * min(abs(near), 1.0) * 0.38) * bend;
+  }
+  vec4 wp = modelMatrix * local;
   vWorldPos = wp.xyz;
   vNormal = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
   vPart = aPart;

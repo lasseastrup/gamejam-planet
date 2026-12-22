@@ -4,7 +4,7 @@ import { clamp, ease, lerp, smooth } from '../core/util'
 import type { FacePart } from '../core/events'
 import { reticle, lane } from '../render/fx'
 import type { Game } from '../game'
-import { bald, giver, type Place, type Scenery } from './place'
+import { giver, type Place, type Scenery } from './place'
 import type { Thing } from './thing'
 
 export type Target =
@@ -41,6 +41,8 @@ export class Hand {
   allow: ((t: Target) => boolean) | null = null
   /** Which kinds of heavy lifting the beam can do. */
   enabled = true
+  /** Where to wait during a conversation, in screen units from the middle, instead of following the pointer. */
+  post: [number, number] | null = null
   private fresh = false
   private wasDown = false
   private vel = new T.Vector3()
@@ -207,7 +209,7 @@ export class Hand {
     if (found) return { kind: 'thing', thing: found }
     if (this.miss > 1.04) return { kind: 'space' }
     const s = place.scenery(this.dir, 0.05)
-    if (s && !(bald(s.dir) < 0.9 && false)) return { kind: 'scenery', scenery: s }
+    if (s) return { kind: 'scenery', scenery: s }
     const part = place.facePart(this.dir)
     if (part && part !== 'skin') return { kind: 'face', part }
     return { kind: 'ground' }
@@ -276,7 +278,7 @@ export class Hand {
     if (this.tow) this.haul(this.tow, dt)
     const t = this.held
     const scale = lerp(L.size, rig.reach / 3.6, Math.max(rig.far, rig.travelling ? Math.sin(Math.PI * clamp(rig.trip!.t)) : 0))
-    if (t) this.carry(t, dt, time, outward, scale)
+    if (t) this.carry(t, dt, time, outward)
     this.guides(t, place, dt, time)
 
     // The saucer keeps out of the way, a little above and a little nearer.
@@ -291,6 +293,14 @@ export class Hand {
       .addScaledVector(outward, gap * 0.34)
       .addScaledVector(toCam, (t || this.tow ? tall * 0.25 + s.radius * 0.6 : s.radius * 0.9))
     const upright = vc.copy(camUp).lerp(outward, 0.35).normalize()
+    if (this.post && !t && !this.tow && !rig.travelling) {
+      // Off to one side, listening.
+      const far = rig.reach - L.size * 0.8
+      vb.set(this.post[0], this.post[1], 0.5).unproject(cam).sub(cam.position).normalize()
+      vb.multiplyScalar(far).add(cam.position)
+      upright.copy(camUp)
+      toCam.lerp(this.beamEnd.copy(L.position).sub(vb).normalize(), 0.62).normalize()
+    }
     const facing = va.copy(toCam).addScaledVector(upright, -toCam.dot(upright)).normalize()
     s.pullTo = t || this.tow ? 1 : g.input.down && this.enabled ? 0.5 : 0
     let to: T.Vector3 | null = null
@@ -303,11 +313,11 @@ export class Hand {
       to = this.beamEnd.copy(this.tow.position)
       width = this.tow.living.size * 1.05
     } else if (s.pull > 0.01) to = this.beamEnd.lerp(this.spot, 0.3)
-    if (!s.away) s.update(dt, time, vb, upright, facing, to, width, rig.travelling || rig.far > 0.02 ? 24 : 17)
+    if (!s.away) s.update(dt, time, vb, upright, facing, to, width, this.post ? 4 : rig.travelling || rig.far > 0.02 ? 24 : 17)
   }
   private beamEnd = new T.Vector3()
 
-  private carry(t: Thing, dt: number, time: number, outward: T.Vector3, scale: number) {
+  private carry(t: Thing, dt: number, time: number, outward: T.Vector3) {
     const g = this.game,
       place = t.place,
       ground = place.living.ground
@@ -323,7 +333,6 @@ export class Hand {
         goal.setLength(Math.max(goal.length(), place.floor(this.dir)) + lift)
       }
     }
-    void scale
     const before = vc.copy(t.pos)
     t.pos.lerp(goal, ease(t.leash ? 7 : 20, dt))
     this.vel.lerp(before.sub(t.pos).multiplyScalar(-1 / Math.max(dt, 1e-3)), ease(14, dt))
@@ -348,11 +357,9 @@ export class Hand {
   private goal = new T.Vector3()
 
   private haul(p: Place, dt: number) {
-    const L = p.living
     this.last.lerp(this.spot, ease(5, dt))
     if (this.fresh && this.game.input.down === false) return
     this.game.haul(p, this.last, dt)
-    void L
   }
 
   /** The circle where it will land, the lane it would fly. */
@@ -380,7 +387,7 @@ export class Hand {
         }
       }
       on = 1
-    } else if (!t && low && this.hover.kind === 'ground' && this.miss < 1) on = 0.32
+    } else if (!t && low && !this.allow && this.hover.kind === 'ground' && this.miss < 1) on = 0.32
     for (const o of place.things) if (o !== this.partner && o.state === 'ground' && o.leanZ.to) o.leanZ.to = 0
     u.uOn.value = lerp(u.uOn.value, on, ease(14, dt))
     u.uWish.value = lerp(u.uWish.value, this.partner ? 1 : 0, ease(14, dt))

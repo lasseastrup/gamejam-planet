@@ -65,6 +65,8 @@ export class Thing {
   fixed = false
   /** May not be combined, but can be carried. */
   solo = false
+  /** Has nothing to contribute to the music. */
+  mute = false
   /** Held at a fixed distance from the middle, and stays wherever it is left. Moons do this. */
   leash = 0
   /** How strong a beam it takes. */

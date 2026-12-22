@@ -334,6 +334,8 @@ export class Face {
   open = 0
   /** Extra expression on top of the mood, e.g. a wink. */
   extra: Partial<Expression> = {}
+  /** Something standing on it, whatever the mood. */
+  private load: Partial<Expression> = {}
 
   constructor(who: CastMember, view: PlanetView, mesh: { positions: Float32Array; normals: Float32Array; data: Float32Array; frequency?: number }, heightScale: number, sea: number, climate: { temp: number; moist: number }, quality: QualityDefines) {
     this.who = who
@@ -573,10 +575,14 @@ export class Face {
     this.express(mood)
     for (const k of Object.keys(zero) as Key[]) this.springs[k].set(this.target[k])
   }
+  burden(load: Partial<Expression>) {
+    this.load = load
+    this.retarget()
+  }
   private retarget() {
     const m: Partial<Expression> = moods[this.mood]
     for (const k of Object.keys(zero) as Key[]) {
-      let v = (m[k] ?? zero[k]) + (this.extra[k] ?? 0)
+      let v = (m[k] ?? zero[k]) + (this.extra[k] ?? 0) + (this.load[k] ?? 0)
       if (k === 'lid') v += this.who.face.eye.rest
       this.target[k] = v
       this.springs[k].to = v
@@ -910,6 +916,14 @@ export class Face {
   point(lon: number, lat: number, lift = 0, target = new T.Vector3()) {
     const [l, s] = this.warp(lon, lat)
     return this.group.localToWorld(target.set(...fromLonLat(lon, l)).multiplyScalar(this.ground(lon, lat) + s + lift))
+  }
+
+  /** Somewhere to stand on an upper eyelid, in the world. */
+  lid(side: -1 | 1, above = 0.55, target = new T.Vector3(), across = 0) {
+    const eye = this.eyes[side < 0 ? 0 : 1]
+    eye.upper.updateWorldMatrix(true, false)
+    const c = Math.cos(above)
+    return eye.upper.localToWorld(target.set(Math.sin(across) * c, Math.sin(above), Math.cos(across) * c).multiplyScalar(this.who.face.eye.r * 1.075))
   }
 
   dispose() {

@@ -103,11 +103,17 @@ export class Score {
     this.energy = lerp(this.energy, this.want, ease(0.7, dt))
     this.level = lerp(this.level, this.wantLevel, ease(1.6, dt))
     const pos = this.clock.position
-    const ahead = 0.24
+    const leap = this.clock.leap
     const first = Math.ceil((pos + 0.02) / S16)
-    if (this.next < first || this.next > first + 8) this.next = first
-    while (this.next * S16 < pos + ahead) this.tick(this.next++)
-    this.voices(pos)
+    const leapt = leap && this.next * S16 >= leap.to - 0.01
+    if (!leapt && (this.next < first || this.next > first + 8)) this.next = first
+    const end = this.clock.ahead(0.24)
+    for (let i = 0; i < 8 && this.next * S16 < end; i++) {
+      if (leap && this.next * S16 >= leap.at - 0.01 && this.next * S16 < leap.to - 0.01) this.next = Math.round(leap.to / S16)
+      if (this.next * S16 < end) this.tick(this.next++)
+    }
+    // Seen from the far side of a leap, if there is one coming.
+    this.voices(leap && leap.at - pos < 1.6 ? leap.to - (leap.at - pos) : pos)
   }
 
   // ---------------------------------------------------------------- voices

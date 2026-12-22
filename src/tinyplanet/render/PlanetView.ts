@@ -66,6 +66,8 @@ export interface SharedUniforms {
   uDawn: THREE.IUniform<THREE.Vector4>;
   /** Brightness of the musical staff drawn on the ground. */
   uStaff: THREE.IUniform<number>;
+  /** Somewhere air rushes to (w > 0) or from (w < 0), planet space. */
+  uGust: THREE.IUniform<THREE.Vector4>;
   uSlant: THREE.IUniform<number>;
 }
 
@@ -114,6 +116,7 @@ export function createSharedUniforms(): SharedUniforms {
     uTide: { value: new THREE.Vector4(0, 0, 1, 0) },
     uDawn: { value: new THREE.Vector4(0, 1, 0, 0) },
     uStaff: { value: 0 },
+    uGust: { value: new THREE.Vector4(0, 0, 1, 0) },
     uSlant: { value: 0 },
   };
 }

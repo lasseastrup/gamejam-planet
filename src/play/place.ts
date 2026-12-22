@@ -493,7 +493,7 @@ export class Place {
         const at = song + (s - day) / speed
         const k = mod(s, STEPS)
         for (const t of this.things) {
-          if (t.state !== 'ground' || !t.awake) continue
+          if (t.state !== 'ground' || !t.awake || t.mute) continue
           if (t.step === k) this.cue(t, at, 'dawn')
           else if (t.dusk === k) this.cue(t, at, 'dusk')
         }
@@ -504,7 +504,7 @@ export class Place {
     if (Number.isNaN(this.lapScheduled) || Math.abs(this.lapScheduled - beat) > 4) this.lapScheduled = beat
     const to = beat + ahead / STEP
     for (let s = Math.floor(this.lapScheduled) + 1; s <= to; s++)
-      for (const t of this.things) if (t.state === 'orbit' && t.ring && mod(s - t.ring.slot, t.ring.bars * 8) === 0) this.cue(t, s * STEP, 'lap')
+      for (const t of this.things) if (t.state === 'orbit' && t.ring && !t.mute && mod(s - t.ring.slot, t.ring.bars * 8) === 0) this.cue(t, s * STEP, 'lap')
     this.lapScheduled = Math.max(this.lapScheduled, to)
 
     for (let i = this.queue.length - 1; i >= 0; i--) {

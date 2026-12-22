@@ -17,6 +17,22 @@ export class Transport {
   /** Audio clock, once there is one. */
   source: (() => number) | null = null
   private base = 0
+  /** At the end of this phrase, go straight to another. Always forwards. */
+  leap: { at: number; to: number } | null = null
+
+  /** Skip to a bar of the tune at the next place where nobody will notice, and say how long that is. */
+  skipTo(bar: number, every = 4, margin = 0.9) {
+    const here = Math.ceil((this.position + margin) / (BAR * every)) * BAR * every
+    let to = Math.floor(here / LOOP) * LOOP + bar * BAR
+    while (to < here - 1e-6) to += LOOP
+    this.leap = to - here > 1e-3 ? { at: here, to } : null
+    return here - this.position
+  }
+  /** A position a little way ahead, allowing for a leap in between. */
+  ahead(by: number) {
+    const p = this.position + by
+    return this.leap && p > this.leap.at ? p + this.leap.to - this.leap.at : p
+  }
 
   /** Let the audio hardware lead, without the tune jumping. */
   follow(source: (() => number) | null) {
@@ -32,10 +48,18 @@ export class Transport {
       this.position =
         Math.abs(t - guess) > 0.12 ? Math.max(before, t) : Math.max(before, guess + (t - guess) * 0.12)
     } else this.position += dt
+    const l = this.leap
+    if (l && this.position >= l.at) {
+      this.leap = null
+      this.position += l.to - l.at
+      this.base += l.to - l.at
+    }
     return this.position - before
   }
   /** What the audio clock will read at a song position. */
   at(position: number) {
+    // Nothing really happens in between, so anything later must be after the leap.
+    if (this.leap && position > this.leap.at + 1e-6) position -= this.leap.to - this.leap.at
     return this.source ? position - this.base : position
   }
   get bar() {

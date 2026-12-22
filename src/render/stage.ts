@@ -220,8 +220,8 @@ void main() {
 const FINAL = /* glsl */ `
 ${DEPTH_GLSL}
 uniform sampler2D uMap, uBloom, uShafts, uSoft, uAO;
-uniform float uBloomAmount, uShaftAmount, uSoftOn, uAoOn, uTime, uExposure, uFlash, uFade, uIris, uAspect, uSat, uGrain, uWarmth, uHeat;
-uniform vec2 uIrisAt, uTexel;
+uniform float uBloomAmount, uShaftAmount, uSoftOn, uAoOn, uTime, uExposure, uFlash, uFade, uIris, uAspect, uSat, uGrain, uWarmth;
+uniform vec2 uIrisAt;
 uniform vec3 uSunScreen, uFadeColor, uFlashColor;
 uniform vec2 uShock; uniform vec2 uShockAt;
 varying vec2 vUv;
@@ -290,6 +290,8 @@ void main() {
   }
 
   col *= uExposure;
+  // Too much light for the lens, rather than a white sheet over it.
+  col = col * (1.0 + 7.0 * uFlash) + uFlashColor * uFlash * uFlash * uFlash;
   col = film(col);
   // Grade: warm light, cool shade, a little more colour than life.
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -298,7 +300,6 @@ void main() {
   col = mix(col, col * vec3(1.06, 0.98, 0.88) + vec3(0.02, 0.008, 0.0), uWarmth);
   float vig = 1.0 - smoothstep(0.30, 1.25, r2 * 1.6) * 0.42;
   col *= vig;
-  col = mix(col, uFlashColor, clamp(uFlash, 0.0, 1.0));
   if (uIris < 1.5) {
     float d = length((vUv - uIrisAt) * vec2(uAspect, 1.0));
     col = mix(uFadeColor, col, 1.0 - smoothstep(uIris - 0.004, uIris + 0.004, d));
@@ -364,7 +365,6 @@ export class Stage {
   private cssW = 1
   private cssH = 1
   private flareNow = 0
-  private readonly pixel = new Float32Array(4)
 
   constructor(canvas: HTMLCanvasElement, tier: Tier) {
     this.tier = tier
@@ -394,7 +394,7 @@ export class Stage {
         ...depth, uMap: { value: null }, uBloom: { value: null }, uShafts: { value: null }, uSoft: { value: null }, uAO: { value: null },
         uBloomAmount: { value: 0.6 }, uShaftAmount: { value: 0.5 }, uSoftOn: { value: 0 }, uAoOn: { value: 0 }, uTime: { value: 0 },
         uExposure: { value: 1 }, uFlash: { value: 0 }, uFade: { value: 0 }, uIris: { value: 2 }, uIrisAt: { value: this.irisAt }, uAspect: { value: 1 },
-        uSat: { value: 1.1 }, uGrain: { value: 0.02 }, uWarmth: { value: 0 }, uHeat: { value: 0 }, uTexel: { value: new T.Vector2() },
+        uSat: { value: 1.1 }, uGrain: { value: 0.02 }, uWarmth: { value: 0 },
         uSunScreen: { value: new T.Vector3() }, uFadeColor: { value: this.fadeColor }, uFlashColor: { value: this.flashColor },
         uShock: { value: new T.Vector2(9, 0) }, uShockAt: { value: this.shockAt },
       }),
@@ -581,7 +581,7 @@ export class Stage {
       p.smear.uniforms.uSpan.value = 0.32
       this.draw(p.smear, this.shaftA)
     }
-    // How much of the disc is actually showing: read one tiny pixel of the glow chain's middle.
+    // How much of the disc is actually showing.
     this.flareNow += ((inShot > 0 && edge < 0.55 ? this.sunOpen(s) : 0) - this.flareNow) * Math.min(1, dt * 9)
 
     const dof = this.tier.dof > 0 && this.aperture > 0.01
@@ -632,7 +632,6 @@ export class Stage {
       const miss = Math.sqrt(Math.max(0, oc.lengthSq() - t * t))
       open *= clamp((miss - c.radius * 0.96) / (c.radius * 0.12 + 0.02))
     }
-    void this.pixel
     return open
   }
 }
