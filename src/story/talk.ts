@@ -60,10 +60,20 @@ export class Talk implements Part {
     this.end(false)
     const line = lines[id]
     if (!line) throw new Error('No such line: ' + id)
-    const now: Speaking = { line, time: 0, voice: null, patience: 1.2, tail: how.tail ?? 0.32, loud: !!this.sound?.ready }
+    const now: Speaking = {
+      line,
+      time: 0,
+      voice: null,
+      patience: 1.2,
+      tail: how.tail ?? 0.32,
+      loud: !!this.sound?.ready,
+    }
     this.now = now
     this.heard.set(id, this.time)
-    const through = how.through ?? this.special[line.who] ?? (line.who === 'M' && this.radio ? 'radio' : line.who === 'G' ? 'giant' : 'plain')
+    const through =
+      how.through ??
+      this.special[line.who] ??
+      (line.who === 'M' && this.radio ? 'radio' : line.who === 'G' ? 'giant' : 'plain')
     if (now.loud) {
       this.sound!.hush(true)
       void this.sound!.engine.say(id, through, how.gain ?? 1).then((v) => {

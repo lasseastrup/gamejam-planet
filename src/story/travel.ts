@@ -6,7 +6,12 @@ import type { Who } from './lines'
 import { race, type Beat } from './runner'
 
 /** Open the map, and wait for the player to turn up somewhere. */
-export function* travel(d: Director, c: Company, to: PlanetId, o: { who: Who; text: string; first?: boolean; hints?: string[] }): Beat {
+export function* travel(
+  d: Director,
+  c: Company,
+  to: PlanetId,
+  o: { who: Who; text: string; first?: boolean; hints?: string[] },
+): Beat {
   const g = d.game
   void c
   // They may still be putting themselves together.
@@ -33,7 +38,10 @@ export function* travel(d: Director, c: Company, to: PlanetId, o: { who: Who; te
       who: o.who,
       text: o.text,
       done: () => g.place === p,
-      hints: o.hints ?? ['Scroll out, or press M, to see the neighbourhood.', `Then point at ${p.living.who.title}, and click.`],
+      hints: o.hints ?? [
+        'Scroll out, or press M, to see the neighbourhood.',
+        `Then point at ${p.living.who.title}, and click.`,
+      ],
       spot: () => (g.rig.far > 0.5 ? p.position.clone() : null),
       solve: () => {
         if (!g.rig.isWide && !g.rig.travelling) g.rig.stepBack()

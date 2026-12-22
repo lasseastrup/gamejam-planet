@@ -5,7 +5,20 @@ import { LIT_GLSL, type BigLight } from './big'
 import { Kit } from './kit'
 import type { Tier } from './tiers'
 
-const coats = ['#ff5a3c', '#ffb02e', '#ffd84a', '#8bd450', '#35c79a', '#38b6e8', '#4d7bf3', '#8c62e8', '#e463c4', '#ff7fa1', '#f2efe6', '#8a93a8']
+const coats = [
+  '#ff5a3c',
+  '#ffb02e',
+  '#ffd84a',
+  '#8bd450',
+  '#35c79a',
+  '#38b6e8',
+  '#4d7bf3',
+  '#8c62e8',
+  '#e463c4',
+  '#ff7fa1',
+  '#f2efe6',
+  '#8a93a8',
+]
 
 /** `glow` marks lamps, `sway` marks paint. */
 function geometry() {
@@ -16,7 +29,14 @@ function geometry() {
   k.lathe('#fff3cf', [0, 0, 0], [[0.93, 0.06], [0.7, 0.18], [0.5, 0.2], [0, 0.2]], [0, 0, 0], { gloss: 0.5 }, 14) // prettier-ignore
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU
-    k.box(i % 3 ? '#7ffcff' : '#ffd95c', [Math.sin(a) * 0.79, 0.16, Math.cos(a) * 0.79], [0.13, 0.07, 0.13], 0, [0, a, 0], { glow: 1 })
+    k.box(
+      i % 3 ? '#7ffcff' : '#ffd95c',
+      [Math.sin(a) * 0.79, 0.16, Math.cos(a) * 0.79],
+      [0.13, 0.07, 0.13],
+      0,
+      [0, a, 0],
+      { glow: 1 },
+    )
   }
   k.cone('#ffffff', [0, 0.38, 0], 0.27, 0.5, [0, 0, 0], { soft: 0.7, sway: 1 }, 9)
   k.ball('#ffe9cf', [0, 0.66, 0.02], 0.2, [1, 0.95, 1], { soft: 0.7 }, 0.55)
@@ -113,6 +133,8 @@ export class Fleet {
           vec3 V = normalize(cameraPosition - vW);
           vec3 col = lit(vW, normalize(vN), V, vC * 0.8, vF.w, vF.y, 1.0);
           float on = max(uLit * smoothstep(vId * 0.8, vId * 0.8 + 0.2, uLit), vUp);
+          // They hear it, in their sleep.
+          on += exp(-pow((distance(uPing.xyz, vW) - uPing.w) * 0.5, 2.0)) * uPinged * 0.6;
           col += vC * vF.x * (on * (3.2 + 1.6 * sin(uTime * 3.0 + vId * 60.0)) + 0.012);
           gl_FragColor = vec4(col, 1.0);
         }`,

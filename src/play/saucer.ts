@@ -200,6 +200,22 @@ export class Saucer {
     for (const k of Object.keys(this.light)) this.light[k].value = from[k].value
   }
 
+  /** A long way from anybody: no sky, and not much sun. */
+  alone = false
+  private own: SharedUniforms | null = null
+  outside(awake: number) {
+    const o = (this.own ??= createSharedUniforms())
+    for (const k of Object.keys(this.light)) if (k !== 'uTime') this.light[k].value = o[k].value
+    const d = this.position.length()
+    o.uSunDir.value.copy(this.position).divideScalar(-Math.max(d, 1e-3))
+    o.uPlanetCenter.value.copy(this.position).addScaledVector(o.uSunDir.value, -10)
+    o.uPlanetRadius.value = 10
+    o.uAtmoOn.value = 0
+    o.uSunColor.value.setRGB(1, 0.72, 0.45).multiplyScalar((2.6 * awake) / (1 + (d * d) / 1500))
+    o.uSkyLight.value.setRGB(0.1, 0.13, 0.22)
+    o.uAmbient.value.setRGB(0.05, 0.06, 0.09)
+  }
+
   /** Fly towards a spot, leaning into it. `upright` is which way is up for the saucer. */
   update(dt: number, time: number, goal: T.Vector3, upright: T.Vector3, facing: T.Vector3, target: T.Vector3 | null, width: number, snappy = 16) {
     va.copy(this.position)

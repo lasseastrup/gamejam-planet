@@ -6,7 +6,8 @@ import type { Game, Part } from '../game'
 import type { Sound } from '../audio/sound'
 import type { Style } from '../audio/score'
 import type { Place } from '../play/place'
-import type { Shot } from '../play/rig'
+import { film, type Shot } from '../play/rig'
+import { Crane } from '../play/track'
 import type { Thing } from '../play/thing'
 import type { UI } from '../ui/ui'
 import type { PlanetId } from '../world/cast'
@@ -31,11 +32,21 @@ export interface Ask {
   solve?: () => void
   /** Leave the label up afterwards, because the next beat replaces it. */
   keep?: boolean
+  /** An instruction, not a wish. */
+  order?: boolean
 }
 
 const v = new T.Vector3()
 /** Face to face, with room underneath for the words. */
-export const portrait: Shot = { yaw: 0, pitch: 0.05, dist: 3.3, aim: [0, 0, 0], fov: 38, roll: 0, shift: [0, 0.16] }
+export const portrait: Shot = {
+  yaw: 0,
+  pitch: 0.05,
+  dist: 3.3,
+  aim: [0, 0, 0],
+  fov: 38,
+  roll: 0,
+  shift: [0, 0.16],
+}
 
 export class Director implements Part {
   readonly runner = new Runner()
@@ -112,7 +123,12 @@ export class Director implements Part {
     return () => g.place.id === id && !g.rig.travelling && g.rig.far < 0.25
   }
   /** Take the camera, hold the sun still, and let nobody interrupt. */
-  *scene(p: Place, shot: Shot, b: Beat, o: { light?: number; free?: boolean; hands?: boolean; post?: [number, number] } = {}): Beat {
+  *scene(
+    p: Place,
+    shot: Shot,
+    b: Beat,
+    o: { light?: number; free?: boolean; hands?: boolean; post?: [number, number] } = {},
+  ): Beat {
     const g = this.game
     this.talk.scene++
     g.rig.locked = true
@@ -134,6 +150,39 @@ export class Director implements Part {
         p.hold = null
         g.rig.free()
       }
+    }
+  }
+  /** No hands at all: a crane, and everybody as big as they are on the map. */
+  *film(b: (crane: Crane) => Beat, o: { saucer?: boolean } = {}): Beat {
+    const g = this.game
+    this.talk.scene++
+    g.rig.locked = true
+    g.hand.enabled = false
+    if (g.hand.held) g.hand.drop()
+    const f = film()
+    f.at.copy(g.stage.camera.position)
+    f.to.copy(g.rig.centre)
+    f.fov = g.stage.camera.fov
+    g.rig.film = f
+    g.grand = 1
+    g.saucer.away = true
+    g.saucer.group.visible = !!o.saucer
+    g.saucer.beam.visible = false
+    const crane = new Crane(f)
+    crane.cut({ at: f.at.clone(), to: f.to.clone(), fov: f.fov })
+    const running = this.runner.run((dt) => (crane.update(dt), false))
+    try {
+      yield b(crane)
+    } finally {
+      running.stop()
+      if (g.rig.film === f) g.rig.film = null
+      this.choir.front = null
+      this.talk.scene--
+      g.rig.locked = false
+      g.hand.enabled = true
+      g.saucer.away = false
+      g.saucer.group.visible = true
+      g.saucer.snap = true
     }
   }
   /** Somebody else entirely, between one frame and the next. */
@@ -178,7 +227,11 @@ export class Director implements Part {
     this.stuck = 0
     this.hinted = 0
     this.had = a.have?.() ?? 0
-    this.ui?.wish(a.text, { who: `${names[a.who]}${a.who === 'M' ? '' : ' would like'}`, colour: thread[a.who], of: a.of })
+    this.ui?.wish(a.text, {
+      who: `${names[a.who]}${a.order ? '' : ' would like'}`,
+      colour: thread[a.who],
+      of: a.of,
+    })
     this.ui?.progress(this.had)
     yield (dt) => {
       const n = a.have?.() ?? 0
@@ -215,7 +268,15 @@ export class Director implements Part {
     const p = this.game.place
     p.living.ground.worldToLocal(v.copy(s))
     p.sparks.emit({ at: v, kind: 'ring', colour: '#fff1a8', size: 0.13, life: 0.9, power: 1 })
-    for (let i = 0; i < 5; i++) p.sparks.emit({ at: v, vel: dir.randomDirection().multiplyScalar(0.12).addScaledVector(v, 0.12), kind: 'sparkle', colour: '#fff1a8', size: 0.02, life: 0.9 })
+    for (let i = 0; i < 5; i++)
+      p.sparks.emit({
+        at: v,
+        vel: dir.randomDirection().multiplyScalar(0.12).addScaledVector(v, 0.12),
+        kind: 'sparkle',
+        colour: '#fff1a8',
+        size: 0.02,
+        life: 0.9,
+      })
   }
   /** Asked for help. */
   hint() {
@@ -249,7 +310,7 @@ export class Director implements Part {
     yield (dt) => {
       t += dt / seconds_
       const k = clamp(t)
-      p.living.phase = from + (k * k * (3 - 2 * k))
+      p.living.phase = from + k * k * (3 - 2 * k)
       p.hold = mod(p.living.phase, 1)
       return t >= 1
     }
@@ -260,19 +321,22 @@ export class Director implements Part {
   energy(e: number) {
     if (this.sound) this.sound.score.want = e
   }
-  /** Skip the tune to a bar at the end of this phrase, and wait for it to come round. */
+  /** Skip the tune to a bar at the end of this phrase, and wait until `early` seconds before it. */
   *cue(bar: number, early = 0, every = 4): Beat {
     const song = this.game.song
-    song.skipTo(bar, every, 0.8 + early)
-    let last = song.position
-    yield () => {
-      const left = mod(bar * BAR - song.position, LOOP)
-      const come = left <= early || (song.position - last > BAR && left < BAR * 2)
-      // Straight after a leap there is nothing left to wait for.
-      const there = mod(song.position - bar * BAR, LOOP) < 0.4
-      last = song.position
-      return there || (come && left <= early)
-    }
+    this.cued = song.position + song.skipTo(bar, every, 0.8 + early)
+    if (song.leap) this.cued = song.leap.to
+    yield () => this.sofar >= -early
+  }
+  private cued = 0
+  /** Seconds since the bar that was last asked for; less than nothing if it is still to come. */
+  get sofar() {
+    const s = this.game.song
+    return (s.leap ? s.leap.to - s.leap.at : 0) + s.position - this.cued
+  }
+  /** Wait for a bar, counting from the one that was last asked for. */
+  bar(n: number): Wait {
+    return () => this.sofar >= n * BAR
   }
   /** Wait for a bar line, or a beat. */
   beat(every: number, margin = 0): Wait {
@@ -298,4 +362,13 @@ const gap = (a: number, b: number) => {
   const d = mod(a - b, 1)
   return Math.min(d, 1 - d)
 }
-const thread: Record<Who, string> = { M: '#c9743a', B: '#4f9e34', L: '#1b9aa3', H: '#d98a12', F: '#4a86bd', R: '#d8467f', A: '#e0a010', G: '#8a7050' }
+const thread: Record<Who, string> = {
+  M: '#c9743a',
+  B: '#4f9e34',
+  L: '#1b9aa3',
+  H: '#d98a12',
+  F: '#4a86bd',
+  R: '#d8467f',
+  A: '#e0a010',
+  G: '#8a7050',
+}

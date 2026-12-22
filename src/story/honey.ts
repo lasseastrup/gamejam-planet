@@ -45,7 +45,11 @@ export function* honey(d: Director, c: Company): Beat {
       who: 'H',
       text: 'water. Now',
       done: () => had > 2.4,
-      hints: ['There are clouds round at Bram’s.', 'Pick up a cloud, scroll out with it, and let go over Honey.', 'Hold the cloud over her mouth, and leave it there.'],
+      hints: [
+        'There are clouds round at Bram’s.',
+        'Pick up a cloud, scroll out with it, and let go over Honey.',
+        'Hold the cloud over her mouth, and leave it there.',
+      ],
       spot: () => (g.place === p ? spotOn(p, 0, mouth.y, 0.02) : null),
       solve: () => {
         if (!p.things.some((t) => t.id === 'cloud')) put(p, 'cloud', mouth)
@@ -59,7 +63,15 @@ export function* honey(d: Director, c: Company): Beat {
             if (Math.floor(had * 2.6) !== Math.floor((had - 1 / 60) * 2.6)) {
               d.sound?.engine.tone({ from: 190, to: 320, time: 0.09, gain: 0.32 })
               p.living.squash.kick(0.5)
-              burst(p, v.copy(mouth).multiplyScalar(p.living.radiusAt(mouth) + 0.02), { kind: 'drop', n: 5, colour: '#bfeaff', size: 0.014, speed: 0.4, up: 0.4, weight: 2 })
+              burst(p, v.copy(mouth).multiplyScalar(p.living.radiusAt(mouth) + 0.02), {
+                kind: 'drop',
+                n: 5,
+                colour: '#bfeaff',
+                size: 0.014,
+                speed: 0.4,
+                up: 0.4,
+                weight: 2,
+              })
             }
           } else f.burden({ open: 0.42, wide: 0.05 })
           return 0
@@ -103,7 +115,11 @@ export function* honey(d: Director, c: Company): Beat {
         of: 6,
         have: () => Math.floor(clamp(rain.cover / goal) * 6),
         done: () => rain.cover >= goal,
-        hints: ['Carry the cloud about. It rains wherever you hold it.', 'Round the back as well.', 'Two clouds make a thundercloud. That is a lot of rain.'],
+        hints: [
+          'Carry the cloud about. It rains wherever you hold it.',
+          'Round the back as well.',
+          'Two clouds make a thundercloud. That is a lot of rain.',
+        ],
         spot: () => {
           const dry = rain.driest()
           return dry && p.living.ground.localToWorld(new T.Vector3().copy(dry).multiplyScalar(1.05))
@@ -120,7 +136,12 @@ export function* honey(d: Director, c: Company): Beat {
             nagged = true
             yield d.say('d8')
           }
-          if (!flowers && rain.cover > goal * 0.6 && p.count((t) => t.id === 'flower' || t.id === 'bloom') > 2 && !d.talk.now) {
+          if (
+            !flowers &&
+            rain.cover > goal * 0.6 &&
+            p.count((t) => t.id === 'flower' || t.id === 'bloom') > 2 &&
+            !d.talk.now
+          ) {
             flowers = true
             f.express('delight')
             yield d.say('d9')
@@ -143,7 +164,17 @@ export function* honey(d: Director, c: Company): Beat {
               r = Math.sqrt(Math.max(0, 1 - y * y))
             v.set(Math.cos(a) * r, y, Math.sin(a) * r)
             if (Math.sin(v.x * 5 + 1) + Math.sin(v.y * 6 + v.z * 3) > -0.9) rain.pour(v, 0.2, 0.7)
-            if (i < 2) burst(p, w.copy(v).multiplyScalar(1.06), { kind: ['petal', 'leaf', 'sparkle'], n: 2, colour: ['#ffd84a', '#9be15d', '#ff9fc6'], size: 0.028, speed: 0.4, up: 0.6, weight: 0.5, spin: 5 })
+            if (i < 2)
+              burst(p, w.copy(v).multiplyScalar(1.06), {
+                kind: ['petal', 'leaf', 'sparkle'],
+                n: 2,
+                colour: ['#ffd84a', '#9be15d', '#ff9fc6'],
+                size: 0.028,
+                speed: 0.4,
+                up: 0.6,
+                weight: 0.5,
+                spin: 5,
+              })
           }
         })
         for (let i = 0; i < 9; i++) c.life.bloom(p)
@@ -175,7 +206,11 @@ export function* honey(d: Director, c: Company): Beat {
     const big = (t: Thing) => t.mods.has('big') && t.state === 'ground'
     const jelly = () => p.things.find((t) => t.id === 'big')
     const feed = () => {
-      const t = p.spawn(['flower', 'cactus', 'rock', 'mushroom'][p.count(big) % 4], p.dry(Math.random() * 2.4 - 1.2, 0.5 + Math.random() * 0.3), { awake: true })
+      const t = p.spawn(
+        ['flower', 'cactus', 'rock', 'mushroom'][p.count(big) % 4],
+        p.dry(Math.random() * 2.4 - 1.2, 0.5 + Math.random() * 0.3),
+        { awake: true },
+      )
       t.give('big')
     }
     yield d.ask({
@@ -210,7 +245,12 @@ export function* honey(d: Director, c: Company): Beat {
         f.express('curious')
         for (const [i, t] of band.slice(0, 4).entries()) {
           t.hum(0.5)
-          d.sound?.engine.play(['trombones', 'trumpets', 'tuba', 'trumpets'][i], { note: [50, 69, 38, 74][i], gain: 0.5, bus: 'things', room: 0.3 })
+          d.sound?.engine.play(['trombones', 'trumpets', 'tuba', 'trumpets'][i], {
+            note: [50, 69, 38, 74][i],
+            gain: 0.5,
+            bus: 'things',
+            room: 0.3,
+          })
           yield 0.3125
         }
         yield 0.7
@@ -242,7 +282,18 @@ export function* honey(d: Director, c: Company): Beat {
         yield BAR * 0.6
         joins(d, 'honey', 1)
         d.energy(0.95)
-        for (let i = 0; i < 24; i++) burst(p, v.set(Math.sin(i), 0.75, 0.7).normalize().multiplyScalar(1.15), { kind: ['star', 'paper', 'notes'], n: 2, colour: party, size: 0.03, speed: 1, up: 0.8, weight: 0.8, spin: 6, life: 1.8 })
+        for (let i = 0; i < 24; i++)
+          burst(p, v.set(Math.sin(i), 0.75, 0.7).normalize().multiplyScalar(1.15), {
+            kind: ['star', 'paper', 'notes'],
+            n: 2,
+            colour: party,
+            size: 0.03,
+            speed: 1,
+            up: 0.8,
+            weight: 0.8,
+            spin: 6,
+            life: 1.8,
+          })
         yield BAR * 2 + 0.3
         d.energy(0.6)
         yield d.say('d15')

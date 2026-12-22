@@ -17,7 +17,15 @@ import { over, type Beat } from './runner'
 const v = new T.Vector3(),
   w = new T.Vector3()
 /** Where we stand while it still looks like any old planet: upside down. */
-export const survey = { yaw: 0.42, pitch: 0.02, roll: 2.3, dist: 3.75, fov: 38, aim: [0, 0, 0] as [number, number, number], aperture: 0.05 }
+export const survey = {
+  yaw: 0.42,
+  pitch: 0.02,
+  roll: 2.3,
+  dist: 3.75,
+  fov: 38,
+  aim: [0, 0, 0] as [number, number, number],
+  aperture: 0.05,
+}
 
 /** A sheep has been standing on his eyelid for some centuries. */
 export function perch(d: Director) {
@@ -36,7 +44,10 @@ export function perch(d: Director) {
     }
     p.living.ground.worldToLocal(f.lid(-1, 0.62, sheep.pos))
     sheep.dir.copy(sheep.pos).normalize()
-    sheep.up.copy(sheep.dir).lerp(w.set(0, 1, 0), 0.55).normalize()
+    sheep.up
+      .copy(sheep.dir)
+      .lerp(w.set(0, 1, 0), 0.55)
+      .normalize()
   }
   sheep.behave(0, 0)
   return sheep
@@ -54,7 +65,10 @@ function overgrow(p: Place) {
       const above = 0.5 + Math.sin(a) * r * 0.85,
         across = Math.cos(a) * r * 1.15
       if (side < 0 && Math.hypot(above - 0.62, across) < 0.34) continue
-      const t = p.spawn(['tree', 'pine', 'tree', 'bush'][i % 4] === 'bush' ? 'flower' : ['tree', 'pine', 'tree'][i % 3], c.set(0, 0, 1))
+      const t = p.spawn(
+        ['tree', 'pine', 'tree', 'bush'][i % 4] === 'bush' ? 'flower' : ['tree', 'pine', 'tree'][i % 3],
+        c.set(0, 0, 1),
+      )
       t.fixed = t.solo = t.mute = true
       t.state = 'hung'
       t.grow.set(0.42 + 0.3 * hash(i + side * 40))
@@ -78,12 +92,24 @@ function overgrow(p: Place) {
         continue
       }
       t.state = 'air'
-      t.vel.copy(t.up).multiplyScalar(0.75 + Math.random() * 0.5).add(w.randomDirection().multiplyScalar(0.35))
+      t.vel
+        .copy(t.up)
+        .multiplyScalar(0.75 + Math.random() * 0.5)
+        .add(w.randomDirection().multiplyScalar(0.35))
       t.vel.y += 0.25
       t.grow.to = 0
       t.grow.k = 24
       t.leanZ.kick(9)
-      burst(p, t.pos, { kind: ['leaf', 'puff'], n: 5, colour: ['#8fce54', '#d9b98a', '#5fae4a'], size: 0.018, speed: 0.4, up: 0.5, weight: 1.2, spin: 6 })
+      burst(p, t.pos, {
+        kind: ['leaf', 'puff'],
+        n: 5,
+        colour: ['#8fce54', '#d9b98a', '#5fae4a'],
+        size: 0.018,
+        speed: 0.4,
+        up: 0.5,
+        weight: 1.2,
+        spin: 6,
+      })
       setTimeout(() => p.things.includes(t) && p.remove(t), 1500)
     }
     yield 0.05
@@ -122,7 +148,8 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
   let colour = ''
   const shots = new Map<string, string>()
   const photo = (c: string) => {
-    if (!shots.has(c)) shots.set(c, d.ui!.studio.pose(pilotGeometry(c), 0.32, 0.1).toDataURL('image/webp', 0.9))
+    if (!shots.has(c))
+      shots.set(c, d.ui!.studio.pose(pilotGeometry(c), 0.32, 0.1).toDataURL('image/webp', 0.9))
     return shots.get(c)!
   }
   if (d.ui) {
@@ -133,7 +160,12 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
       sound?.engine.play('tom', { gain: 0.8, bus: 'effects' })
     })
   } else colour = g.save.colour
-  d.asking = { who: 'M', text: 'badge', done: () => !!colour, solve: () => document.querySelectorAll<HTMLButtonElement>('#old .swatches button')[1]?.click() }
+  d.asking = {
+    who: 'M',
+    text: 'badge',
+    done: () => !!colour,
+    solve: () => document.querySelectorAll<HTMLButtonElement>('#old .swatches button')[1]?.click(),
+  }
   const said = d.say('o2')
   yield (dt) => said(dt) || !!colour
   if (!colour) {
@@ -195,7 +227,16 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
     drill.grow.x = 0.3
     drill.grow.to = 1.25
     g.hand.take(drill, false)
-    burst(p, at, { kind: ['puff', 'paper'], n: 26, colour: ['#d79a5e', '#a9713f', '#f3dcb5'], size: 0.03, speed: 0.8, up: 0.5, weight: 1.6, spin: 6 })
+    burst(p, at, {
+      kind: ['puff', 'paper'],
+      n: 26,
+      colour: ['#d79a5e', '#a9713f', '#f3dcb5'],
+      size: 0.03,
+      speed: 0.8,
+      up: 0.5,
+      weight: 1.6,
+      spin: 6,
+    })
     sound?.engine.play('smash', { gain: 0.35, rate: 0.6, bus: 'effects' })
   })
   d.asking = {
@@ -269,7 +310,17 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
     dr.lift.x = Math.abs(Math.sin(time * 57)) * 0.12 * spin
     if ((dig -= dt) < 0) {
       dig = 0.05
-      burst(p, dr.pos, { kind: ['puff', 'leaf'], n: 2, colour: ['#a98254', '#8fce54', '#d9b98a'], size: 0.018, speed: 0.4, up: 0.45, weight: 2.2, spin: 6, life: 0.6 })
+      burst(p, dr.pos, {
+        kind: ['puff', 'leaf'],
+        n: 2,
+        colour: ['#a98254', '#8fce54', '#d9b98a'],
+        size: 0.018,
+        speed: 0.4,
+        up: 0.45,
+        weight: 2.2,
+        spin: 6,
+        life: 0.6,
+      })
     }
     if ((paid -= dt) < 0) {
       paid = 0.19
@@ -290,7 +341,16 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
   yield 0.35
   yield d.say('ow1', { tail: 1.6 })
   // Come round to the front, slowly, in case it goes away.
-  g.rig.frame({ yaw: 0, pitch: 0.08, roll: 0, dist: 3.3, fov: 36, shift: [0, 0.27], pace: 0.42, aperture: 0.2 })
+  g.rig.frame({
+    yaw: 0,
+    pitch: 0.08,
+    roll: 0,
+    dist: 3.3,
+    fov: 36,
+    shift: [0, 0.27],
+    pace: 0.42,
+    aperture: 0.2,
+  })
   f.express('asleep', { brow: 0.35, browTilt: 0.5 })
   yield d.say('ow2', { tail: 0.7 })
   yield 0.8
@@ -335,7 +395,18 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
     for (let i = 0; i < 3; i++)
       if (Math.random() < pull) {
         v.copy(breath).multiplyScalar(1.5).add(w.randomDirection().multiplyScalar(0.75))
-        if (v.length() > 1.08) p.sparks.emit({ at: v, vel: w.copy(breath).sub(v).multiplyScalar(2.4), kind: ['leaf', 'petal', 'puff'][i] as 'leaf', colour: ['#8fce54', '#ffe27a', '#fff6e2'][i], size: 0.02, life: 0.38, spin: 5, weight: 0, drag: 0 })
+        if (v.length() > 1.08)
+          p.sparks.emit({
+            at: v,
+            vel: w.copy(breath).sub(v).multiplyScalar(2.4),
+            kind: ['leaf', 'petal', 'puff'][i] as 'leaf',
+            colour: ['#8fce54', '#ffe27a', '#fff6e2'][i],
+            size: 0.02,
+            life: 0.38,
+            spin: 5,
+            weight: 0,
+            drag: 0,
+          })
       }
   }
   yield (dt) => {
@@ -373,7 +444,12 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
   const side = new T.Vector3(1, 0, 0).applyQuaternion(cam.quaternion)
   const above = new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion)
   p.remove(dr)
-  flotsam.throw(geometryOf('drill'), from, forward.clone().multiplyScalar(4.6).addScaledVector(side, 0.62).addScaledVector(above, 0.28), { size: 0.17, spin: 9, life: 22 })
+  flotsam.throw(
+    geometryOf('drill'),
+    from,
+    forward.clone().multiplyScalar(4.6).addScaledVector(side, 0.62).addScaledVector(above, 0.28),
+    { size: 0.17, spin: 9, life: 22 },
+  )
   s.velocity.copy(forward).multiplyScalar(5.4).addScaledVector(side, -1.5).addScaledVector(above, 1.25)
   s.tumbling = 3.4
   x.removeFromParent()
@@ -382,7 +458,10 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
   let puffed = 0,
     blown = 0
   // Straight at you.
-  const jet = p.living.ground.worldToLocal(cam.position.clone().addScaledVector(above, -0.12)).sub(breath).normalize()
+  const jet = p.living.ground
+    .worldToLocal(cam.position.clone().addScaledVector(above, -0.12))
+    .sub(breath)
+    .normalize()
   yield over(0.62, (t, dt) => {
     st.flash = (1 - t) ** 2
     st.shock = t * 1.9
@@ -395,7 +474,10 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
       v.copy(breath).add(w.randomDirection().multiplyScalar(0.05))
       p.sparks.emit({
         at: v,
-        vel: w.randomDirection().multiplyScalar(0.5 + Math.random() * 0.9).addScaledVector(jet, 2.4 + Math.random() * 3.8),
+        vel: w
+          .randomDirection()
+          .multiplyScalar(0.5 + Math.random() * 0.9)
+          .addScaledVector(jet, 2.4 + Math.random() * 3.8),
         kind: (['puff', 'leaf', 'petal', 'leaf', 'puff', 'paper'] as const)[i],
         colour: ['#fff6e2', '#8fce54', '#f7e3a0', '#cfeaa0', '#e9d9b6', '#ffffff'][i],
         size: (0.02 + Math.random() * 0.035) * (i % 4 ? 1 : 1.9),

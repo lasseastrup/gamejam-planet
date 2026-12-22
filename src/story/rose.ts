@@ -93,7 +93,14 @@ export function* rose(d: Director, c: Company): Beat {
   yield d.once('gifts', function* () {
     yield 0.5
     yield d.say('r24')
-    if (d.sound) for (let i = 0; i < 7; i++) d.sound.engine.play('wood', { at: d.sound.engine.now + i * 0.13, gain: 0.25, rate: 1.6 + 0.13 * ((i * 5) % 7), bus: 'effects' })
+    if (d.sound)
+      for (let i = 0; i < 7; i++)
+        d.sound.engine.play('wood', {
+          at: d.sound.engine.now + i * 0.13,
+          gain: 0.25,
+          rate: 1.6 + 0.13 * ((i * 5) % 7),
+          bus: 'effects',
+        })
     yield 1
     yield post(d, c)
     yield d.scene(
@@ -240,7 +247,16 @@ function* snore(d: Director, p: Place): Beat {
     d.sound?.engine.whoosh({ from: 260, to: 120, time: 0.8, gain: 0.11, q: 3, attack: 0.3 })
     for (let i = 0; i < 3; i++) {
       v.set(...fromLonLat(0.05, f.y)).multiplyScalar(1.12)
-      p.sparks.emit({ at: v, vel: w.set(0.16 + i * 0.05, 0.2 + i * 0.07, 0.16), kind: 'z', colour: '#ffd7ea', size: 0.05 + i * 0.018, life: 2.4, delay: i * 0.28, drag: 0.5 })
+      p.sparks.emit({
+        at: v,
+        vel: w.set(0.16 + i * 0.05, 0.2 + i * 0.07, 0.16),
+        kind: 'z',
+        colour: '#ffd7ea',
+        size: 0.05 + i * 0.018,
+        life: 2.4,
+        delay: i * 0.28,
+        drag: 0.5,
+      })
     }
   }
 }
@@ -274,7 +290,11 @@ function* peek(d: Director, p: Place): Beat {
       who: 'R',
       text: 'it known that she is asleep',
       done: () => caught,
-      hints: ['Turn away from her: drag the dark, or use the arrow keys.', 'Go round far enough and she opens her eyes to see where you went.', 'Turn away, wait, and then turn back quickly.'],
+      hints: [
+        'Turn away from her: drag the dark, or use the arrow keys.',
+        'Go round far enough and she opens her eyes to see where you went.',
+        'Turn away, wait, and then turn back quickly.',
+      ],
       solve: () => {
         // Round the side, and back.
         robot++
@@ -292,7 +312,13 @@ function* peek(d: Director, p: Place): Beat {
           f.express('curious')
           f.jolt('lidL', 2)
           d.sound?.engine.play('pizz', { note: 86, gain: 0.16, bus: 'effects', room: 0.6 })
-          d.sound?.engine.play('pizz', { note: 90, gain: 0.13, bus: 'effects', room: 0.6, at: d.sound.engine.now + 0.13 })
+          d.sound?.engine.play('pizz', {
+            note: 90,
+            gain: 0.13,
+            bus: 'effects',
+            room: 0.6,
+            at: d.sound.engine.now + 0.13,
+          })
         }
         return false
       }
@@ -324,10 +350,39 @@ interface Parcel {
   size?: number
 }
 const parcels: Parcel[] = [
-  { from: 'bram', shout: 'r25', shot: { yaw: -0.22, dist: 2.7, pitch: 0.02 }, id: 'sheep', mods: [], thanks: 'r14' },
-  { from: 'lagoon', shout: 'r26', shot: { yaw: 0.25, dist: 2.8, pitch: 0.06 }, id: 'shell', mods: ['bubble'], thanks: 'r15' },
-  { from: 'honey', shout: 'r27', shot: { yaw: -0.18, dist: 2.7, pitch: -0.05 }, id: 'cactus', mods: ['big'], thanks: 'r16' },
-  { from: 'frost', shout: 'r28', shot: { yaw: 0.2, dist: 2.9, pitch: 0.03 }, id: 'ice', mods: [], thanks: 'r17', size: 0.13 },
+  {
+    from: 'bram',
+    shout: 'r25',
+    shot: { yaw: -0.22, dist: 2.7, pitch: 0.02 },
+    id: 'sheep',
+    mods: [],
+    thanks: 'r14',
+  },
+  {
+    from: 'lagoon',
+    shout: 'r26',
+    shot: { yaw: 0.25, dist: 2.8, pitch: 0.06 },
+    id: 'shell',
+    mods: ['bubble'],
+    thanks: 'r15',
+  },
+  {
+    from: 'honey',
+    shout: 'r27',
+    shot: { yaw: -0.18, dist: 2.7, pitch: -0.05 },
+    id: 'cactus',
+    mods: ['big'],
+    thanks: 'r16',
+  },
+  {
+    from: 'frost',
+    shout: 'r28',
+    shot: { yaw: 0.2, dist: 2.9, pitch: 0.03 },
+    id: 'ice',
+    mods: [],
+    thanks: 'r17',
+    size: 0.13,
+  },
 ]
 
 /** Things from friends, by air. */
@@ -366,18 +421,41 @@ function* post(d: Director, c: Company): Beat {
       F.jolt('open', 14)
       q.living.squash.kick(a.mods.includes('big') ? -5 : -3)
       const e = d.sound?.engine
-      e?.play(a.from === 'honey' ? 'trombones' : 'tuba', { note: a.from === 'frost' ? 45 : 50, gain: 0.5, len: 0.3, bus: 'effects' })
+      e?.play(a.from === 'honey' ? 'trombones' : 'tuba', {
+        note: a.from === 'frost' ? 45 : 50,
+        gain: 0.5,
+        len: 0.3,
+        bus: 'effects',
+      })
       e?.whoosh({ from: 500, to: 2400, time: 0.8, gain: 0.4, attack: 0.05 })
-      burst(q, v.set(...fromLonLat(0, m.y)).multiplyScalar(1.12), { kind: ['puff', 'drop', 'star'], n: 26, colour: ['#ffffff', q.living.who.colour, '#ffe27a'], size: 0.04, speed: 1.3, up: 1.3, drag: 2, life: 0.9 })
-      const from = v.set(...fromLonLat(0.02, m.y)).multiplyScalar(q.living.radiusAt(v) + 0.05).clone()
-      const pass = q.eye.clone().add(w.crossVectors(q.above, q.gaze).multiplyScalar(0.34)).addScaledVector(q.above, 0.12)
+      burst(q, v.set(...fromLonLat(0, m.y)).multiplyScalar(1.12), {
+        kind: ['puff', 'drop', 'star'],
+        n: 26,
+        colour: ['#ffffff', q.living.who.colour, '#ffe27a'],
+        size: 0.04,
+        speed: 1.3,
+        up: 1.3,
+        drag: 2,
+        life: 0.9,
+      })
+      const from = v
+        .set(...fromLonLat(0.02, m.y))
+        .multiplyScalar(q.living.radiusAt(v) + 0.05)
+        .clone()
+      const pass = q.eye
+        .clone()
+        .add(w.crossVectors(q.above, q.gaze).multiplyScalar(0.34))
+        .addScaledVector(q.above, 0.12)
       yield over(a.from === 'frost' ? 1.2 : 0.75, (k) => {
         t.pos.lerpVectors(from, pass, k * k * 1.12)
         t.leanZ.x = k * (a.from === 'frost' ? 0 : 9)
       })
       q.remove(t)
       q.hold = was.hold
-      F.express(d.talk.rest[a.from === 'bram' ? 'B' : a.from === 'lagoon' ? 'L' : a.from === 'honey' ? 'H' : 'F'] ?? 'happy')
+      F.express(
+        d.talk.rest[a.from === 'bram' ? 'B' : a.from === 'lagoon' ? 'L' : a.from === 'honey' ? 'H' : 'F'] ??
+          'happy',
+      )
 
       // Here it comes.
       d.cut(p, { yaw: 0, dist: 3.7, pitch: 0.1, fov: 42, shift: [0, 0.04] }, 0.44)
@@ -406,7 +484,15 @@ function* post(d: Director, c: Company): Beat {
           g.saucer.jolt.kick(big ? 9 : 4)
           e?.play(big ? 'boom' : 'clap', { gain: 0.6, bus: 'effects' })
           d.sound?.score.flourish('small')
-          burst(p, parcel.pos, { kind: ['star', 'sparkle'], n: big ? 30 : 14, colour: party, size: 0.03, speed: 0.9, up: 0.3, life: 0.9 })
+          burst(p, parcel.pos, {
+            kind: ['star', 'sparkle'],
+            n: big ? 30 : 14,
+            colour: party,
+            size: 0.03,
+            speed: 0.9,
+            up: 0.3,
+            life: 0.9,
+          })
           f.express('surprise')
           g.rig.locked = false
         }
@@ -421,7 +507,14 @@ function* post(d: Director, c: Company): Beat {
       p.tune(parcel)
       c.life.fell.set(parcel, 0)
       g.rig.locked = true
-      g.rig.frame({ dist: 3.1, yaw: clamp(g.rig.yaw.x, -0.5, 0.5), pitch: 0.06, fov: 38, shift: [0, 0.14], pace: 0.9 })
+      g.rig.frame({
+        dist: 3.1,
+        yaw: clamp(g.rig.yaw.x, -0.5, 0.5),
+        pitch: 0.06,
+        fov: 38,
+        shift: [0, 0.14],
+        pace: 0.9,
+      })
       p.hold = 0.44
       yield 0.55
       yield d.say(a.thanks)
@@ -441,7 +534,12 @@ function* post(d: Director, c: Company): Beat {
       have: () => landed,
       done: () => landed >= 4,
       hints: ['Catch it! Point at it, and hold.', 'Then put it down on Rose. Anywhere will do.'],
-      spot: () => (here && here.state !== 'held' && here.state !== 'ground' ? L.ground.localToWorld(new T.Vector3().copy(here.pos)) : here?.state === 'held' ? spotOn(p, 0.8, 0.1) : null),
+      spot: () =>
+        here && here.state !== 'held' && here.state !== 'ground'
+          ? L.ground.localToWorld(new T.Vector3().copy(here.pos))
+          : here?.state === 'held'
+            ? spotOn(p, 0.8, 0.1)
+            : null,
       solve: () => {
         if (!here) return
         if (here.state === 'held') {
@@ -466,7 +564,16 @@ function fly(d: Director, t: Thing, straight: boolean) {
   const spot = straight ? p.dry(0.62, 0.3) : null
   let time = 0
   const e = d.sound?.engine
-  e?.tone({ from: straight ? 700 : 1500, to: straight ? 500 : 620, time: straight ? 3 : 2, type: 'sine', gain: 0.12, attack: 0.5, wobble: [6, 14], room: 0.5 })
+  e?.tone({
+    from: straight ? 700 : 1500,
+    to: straight ? 500 : 620,
+    time: straight ? 3 : 2,
+    type: 'sine',
+    gain: 0.12,
+    attack: 0.5,
+    wobble: [6, 14],
+    room: 0.5,
+  })
   t.behave = (dt) => {
     if (t.state !== 'hung') return
     time += dt
@@ -499,7 +606,17 @@ function fly(d: Director, t: Thing, straight: boolean) {
       }
       t.leanZ.x = Math.sin(time * 2.2) * 0.5 * (1 - k * 0.6)
     }
-    if (Math.random() < dt * 40) p.sparks.emit({ at: v.copy(t.pos), vel: w.randomDirection().multiplyScalar(0.08), kind: Math.random() < 0.5 ? 'star' : 'sparkle', colour: party[Math.floor(Math.random() * party.length)], size: 0.035, life: 1.1, drag: 1, spin: 4 })
+    if (Math.random() < dt * 40)
+      p.sparks.emit({
+        at: v.copy(t.pos),
+        vel: w.randomDirection().multiplyScalar(0.08),
+        kind: Math.random() < 0.5 ? 'star' : 'sparkle',
+        colour: party[Math.floor(Math.random() * party.length)],
+        size: 0.035,
+        life: 1.1,
+        drag: 1,
+        spin: 4,
+      })
   }
   t.dir.copy(start).normalize()
   t.pos.copy(start)
@@ -510,7 +627,16 @@ function* tears(p: Place): Beat {
   for (let i = 0; i < 10; i++) {
     for (const s of [-1, 1]) {
       v.set(...fromLonLat(s * (e.x + 0.06), e.y - e.r * 0.72)).multiplyScalar(1.1)
-      p.sparks.emit({ at: v, vel: w.set(s * 0.05, -0.02, 0.1), kind: 'drop', colour: '#dff3ff', size: 0.024, life: 1.3, weight: 0.35, drag: 0.4 })
+      p.sparks.emit({
+        at: v,
+        vel: w.set(s * 0.05, -0.02, 0.1),
+        kind: 'drop',
+        colour: '#dff3ff',
+        size: 0.024,
+        life: 1.3,
+        weight: 0.35,
+        drag: 0.4,
+      })
     }
     yield 0.42
   }
@@ -562,10 +688,26 @@ function* high(d: Director, p: Place): Beat {
     const near = d.choir.seats.has('rose') ? smooth(6.5 * BAR, 10 * BAR, mod(g.song.position, 16 * BAR)) : 0
     fear = lerp(fear, did ? 0 : holding() ? 0.12 : 0.35 + near, ease(5, dt))
     lift = lerp(lift, holding() ? 0.16 + 0.3 * near : 0, ease(2.4, dt))
-    p.position.copy(home).add(w.set(Math.sin(d.time * 61), Math.sin(d.time * 53 + 1), Math.sin(d.time * 47 + 2)).multiplyScalar(0.0045 * fear)).addScaledVector(v.set(0, 1, 0), lift)
+    p.position
+      .copy(home)
+      .add(
+        w
+          .set(Math.sin(d.time * 61), Math.sin(d.time * 53 + 1), Math.sin(d.time * 47 + 2))
+          .multiplyScalar(0.0045 * fear),
+      )
+      .addScaledVector(v.set(0, 1, 0), lift)
     if (holding() && Math.random() < dt * (14 + 50 * near)) {
       const a = Math.random() * 6.28
-      p.sparks.emit({ at: v.set(Math.cos(a) * 1.15, -0.7 + Math.random() * 0.4, Math.sin(a) * 1.15), vel: w.set(-Math.sin(a) * 0.5, 0.75, Math.cos(a) * 0.5), kind: 'petal', colour: ['#ff9fc6', '#ffd7ea', '#ff6d9c'][Math.floor(Math.random() * 3)], size: 0.04, life: 2, drag: 0.2, spin: 4 })
+      p.sparks.emit({
+        at: v.set(Math.cos(a) * 1.15, -0.7 + Math.random() * 0.4, Math.sin(a) * 1.15),
+        vel: w.set(-Math.sin(a) * 0.5, 0.75, Math.cos(a) * 0.5),
+        kind: 'petal',
+        colour: ['#ff9fc6', '#ffd7ea', '#ff6d9c'][Math.floor(Math.random() * 3)],
+        size: 0.04,
+        life: 2,
+        drag: 0.2,
+        spin: 4,
+      })
     }
     return false
   })
@@ -642,7 +784,21 @@ function* high(d: Director, p: Place): Beat {
         const a = Math.random() * 6.28,
           r = Math.sqrt(Math.max(0.02, 1 - Math.min(1, y * y)))
         v.set(Math.cos(a) * r, clamp(y, -1, 1), Math.sin(a) * r).normalize()
-        p.sparks.emit({ at: v.multiplyScalar(1.05), vel: w.copy(v).multiplyScalar(0.7 + Math.random() * 0.7).add(tmp.set(-v.z, 0.4, v.x).multiplyScalar(0.6)), kind: i % 4 ? 'petal' : 'sparkle', colour: ['#ff9fc6', '#ffd7ea', '#ff5f97', '#fff1f7'][i % 4], size: 0.06, life: 3, drag: 0.6, spin: 5, weight: 0.05, power: i % 4 ? 1 : 2 })
+        p.sparks.emit({
+          at: v.multiplyScalar(1.05),
+          vel: w
+            .copy(v)
+            .multiplyScalar(0.7 + Math.random() * 0.7)
+            .add(tmp.set(-v.z, 0.4, v.x).multiplyScalar(0.6)),
+          kind: i % 4 ? 'petal' : 'sparkle',
+          colour: ['#ff9fc6', '#ffd7ea', '#ff5f97', '#fff1f7'][i % 4],
+          size: 0.06,
+          life: 3,
+          drag: 0.6,
+          spin: 5,
+          weight: 0.05,
+          power: i % 4 ? 1 : 2,
+        })
       }
     }),
   )

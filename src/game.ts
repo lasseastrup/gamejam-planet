@@ -4,6 +4,7 @@ import { FIRST_LIGHT, LOOP, Transport } from './core/clock'
 import { Bus, type Happenings } from './core/events'
 import { readSave, writeSave, type Save } from './core/save'
 import { clamp, ease, lerp, smooth } from './core/util'
+import { Album } from './play/album'
 import { effects } from './play/effects'
 import { Hand } from './play/hand'
 import { Input } from './play/input'
@@ -66,9 +67,10 @@ export class Game {
   /** How awake the sun is. */
   readonly aurora = { is: 0.28, to: 0.28 }
   towable = new Set<PlanetId>()
-  onHaul: ((p: Place, to: T.Vector3) => void) | null = null
+  onHaul: ((p: Place, to: T.Vector3, dt: number) => void) | null = null
   /** Worlds that would rather not have visitors yet. */
   mayVisit: (p: Place) => boolean = () => true
+  readonly album: Album
   readonly stars: ReturnType<typeof starField>
   /** Everything that is further out than anybody goes. */
   pocket: Pocket | null = null
@@ -96,6 +98,7 @@ export class Game {
     this.stars = starField(600, [3000, 5000, 7000, 9000, 12000][big])
     this.stage.scene.add(this.stars, this.sun, this.saucer.group, this.saucer.beam)
     this.stage.sun.set(0, 0, 0)
+    this.album = new Album(this)
     this.resize()
     addEventListener('resize', () => this.resize())
   }
@@ -174,8 +177,7 @@ export class Game {
     return this.power >= 3 && this.towable.has(p.id)
   }
   haul(p: Place, to: T.Vector3, dt: number) {
-    void dt
-    if (this.onHaul) this.onHaul(p, to)
+    if (this.onHaul) this.onHaul(p, to, dt)
     else {
       p.position.x = lerp(p.position.x, to.x, ease(6, dt))
       p.position.z = lerp(p.position.z, to.z, ease(6, dt))
@@ -217,12 +219,17 @@ export class Game {
     for (const p of this.places.values()) {
       const L = p.living
       this.advance(p, dt)
-      L.mag = lerp(1, MAP, wide)
+      // Somebody who has not come home yet is only ever as big as she is, except on the map.
+      L.mag = lerp(1, MAP, p.secret ? rig.far : wide)
       L.light = lerp(0.78, 1.12, a.is)
       L.focus = p === rig.place
       L.turn()
       L.view.root.updateMatrixWorld()
-      if (L.grass) L.grass.visible = (p === rig.place && rig.far < 0.75) || (rig.travelling && p.position.distanceTo(this.stage.camera.position) < 14 * L.size)
+      const near = p.position.distanceTo(this.stage.camera.position) / L.size
+      if (L.grass)
+        L.grass.visible = rig.film
+          ? near < 7
+          : (p === rig.place && rig.far < 0.75) || (rig.travelling && near < 14)
     }
     this.stage.occluders.forEach((o, i) => (o.radius = [...this.places.values()][i].living.size))
     rig.update(dt)
@@ -248,15 +255,31 @@ export class Game {
       pk.motesSize(this.stage.height)
       pk.update(dt, this.time)
     }
-    this.saucer.daylight(rig.place.living.view.uniforms)
+    if (this.saucer.alone) this.saucer.outside(a.is)
+    else this.saucer.daylight(rig.place.living.view.uniforms)
     for (const p of this.parts) p.update(dt, this.time)
   }
 
   draw(real: number) {
-    const L = this.place.living
-    for (const p of this.places.values()) if (p.living !== L || this.rig.far >= 0.9) p.living.view.restShadows()
-    if (this.rig.far < 0.9) L.view.renderShadows(this.stage.renderer, this.stage.scene)
+    const p = this.star
+    for (const q of this.places.values()) if (q !== p) q.living.view.restShadows()
+    p?.living.view.renderShadows(this.stage.renderer, this.stage.scene)
     this.stage.render(this.time, real)
+    this.album.after(this.stage.renderer.domElement)
+  }
+  /** Whoever fills the picture, if anybody does. */
+  get star(): Place | null {
+    if (!this.rig.film) return this.rig.far < 0.9 ? this.place : null
+    let best: Place | null = null,
+      near = 9
+    for (const p of this.places.values()) {
+      const d = p.position.distanceTo(this.rig.film.at) / p.living.size
+      if (d < near && p.living.view.root.visible) {
+        near = d
+        best = p
+      }
+    }
+    return best
   }
 
   /** Keep the frame rate by trading a little sharpness for it. */
@@ -293,9 +316,27 @@ export class Game {
     const bright = kind === 'dawn'
     const hue = ((t.note * 5) % 12) / 12
     const c = tint.setHSL(hue, 0.85, bright ? 0.68 : 0.55)
-    p.sparks.emit({ at, vel: tmp2.copy(up).multiplyScalar(0.2).add(tmp3.randomDirection().multiplyScalar(0.05)), life: bright ? 1.5 : 1.1, size: bright ? 0.034 : 0.022, kind: Math.random() < 0.6 ? 'note' : 'notes', colour: c, drag: 1.6 })
+    p.sparks.emit({
+      at,
+      vel: tmp2.copy(up).multiplyScalar(0.2).add(tmp3.randomDirection().multiplyScalar(0.05)),
+      life: bright ? 1.5 : 1.1,
+      size: bright ? 0.034 : 0.022,
+      kind: Math.random() < 0.6 ? 'note' : 'notes',
+      colour: c,
+      drag: 1.6,
+    })
     if (!bright) return
-    for (let i = 0; i < 4; i++) p.sparks.emit({ at, vel: tmp2.copy(up).multiplyScalar(0.12).add(tmp3.randomDirection().multiplyScalar(0.16)), life: 0.5 + Math.random() * 0.5, size: 0.012 + Math.random() * 0.016, kind: 'sparkle', colour: '#ffe9a8', power: 1.5, drag: 3 })
+    for (let i = 0; i < 4; i++)
+      p.sparks.emit({
+        at,
+        vel: tmp2.copy(up).multiplyScalar(0.12).add(tmp3.randomDirection().multiplyScalar(0.16)),
+        life: 0.5 + Math.random() * 0.5,
+        size: 0.012 + Math.random() * 0.016,
+        kind: 'sparkle',
+        colour: '#ffe9a8',
+        power: 1.5,
+        drag: 3,
+      })
   }
 
   keep() {

@@ -26,7 +26,12 @@ export const lipsFor = (p: Phrase): LipTrack => {
     const [open, wide] = shapes[n.syllable] ?? [0.5, 0]
     const at = n.at * BEAT,
       len = n.len * BEAT
-    out.push([at - 0.06, 0.1, wide], [at + 0.06, open, wide], [at + len * 0.72, open * 0.86, wide], [at + len * 0.94, 0.12, wide * 0.5])
+    out.push(
+      [at - 0.06, 0.1, wide],
+      [at + 0.06, open, wide],
+      [at + len * 0.72, open * 0.86, wide],
+      [at + len * 0.94, 0.12, wide * 0.5],
+    )
   }
   out.push([out[out.length - 1][0] + 0.15, 0, 0])
   return out
@@ -41,6 +46,8 @@ export class Choir implements Part {
   readonly seats = new Map<Singer, number>()
   /** Everybody comes in on the last line. */
   together = false
+  /** The camera is on them, wherever they are. */
+  front: Singer | 'all' | null = null
   /** Somebody would rather not just now. */
   readonly resting = new Set<Singer>()
   private busy = new Map<Singer, { phrase: Phrase; start: number; note: number }>()
@@ -80,8 +87,8 @@ export class Choir implements Part {
     const map = g.rig.far
     for (const [who, gain] of this.seats) {
       const p = g.places.get(who)
-      const near = p === g.place
-      const loud = gain * (near ? 1 - 0.3 * map : 0.3 + 0.4 * map)
+      const near = this.front ? this.front === who || this.front === 'all' : p === g.place
+      const loud = gain * (this.front ? (near ? 1 : 0.55) : near ? 1 - 0.3 * map : 0.3 + 0.4 * map)
       if (score) {
         const part = score.singers.get(who)
         if (part) {
@@ -137,11 +144,22 @@ export class Choir implements Part {
     L.squash.kick(-0.35)
     const m = L.who.face.mouth
     v.set(...fromLonLat((Math.random() - 0.5) * 0.12, m.y + 0.02)).multiplyScalar(L.radiusAt(v) + 0.05)
-    const far = this.game.rig.far
+    const far = this.front ? 0 : this.game.rig.far
     const n = far > 0.5 ? 1 : Math.round(2 + len)
     for (let i = 0; i < n; i++) {
-      w.set((Math.random() - 0.5) * 1.1, 0.35 + Math.random() * 0.5, 0.75).normalize().multiplyScalar(0.55 + Math.random() * 0.35)
-      p.sparks.emit({ at: v, vel: w, kind: i % 2 ? 'notes' : 'note', colour: tint.setHSL(mod(note * 5, 12) / 12, 0.85, 0.7), size: far > 0.5 ? 0.16 : 0.045 + 0.012 * clamp(len, 0, 3), life: 1.5 + 0.3 * len, drag: 0.9, weight: -0.1 })
+      w.set((Math.random() - 0.5) * 1.1, 0.35 + Math.random() * 0.5, 0.75)
+        .normalize()
+        .multiplyScalar(0.55 + Math.random() * 0.35)
+      p.sparks.emit({
+        at: v,
+        vel: w,
+        kind: i % 2 ? 'notes' : 'note',
+        colour: tint.setHSL(mod(note * 5, 12) / 12, 0.85, 0.7),
+        size: far > 0.5 ? 0.16 : 0.045 + 0.012 * clamp(len, 0, 3),
+        life: 1.5 + 0.3 * len,
+        drag: 0.9,
+        weight: -0.1,
+      })
     }
   }
 }

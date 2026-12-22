@@ -1,4 +1,5 @@
 /** What is remembered between visits. Everything here may fail (private windows do), and that is fine. */
+import type { Snap } from '../play/album'
 import type { Mod } from '../play/catalog'
 import type { PlanetId } from '../world/cast'
 import type { TierName } from '../render/tiers'
@@ -33,6 +34,8 @@ export interface Save {
   played: number
   /** Where it has rained on Honey. */
   rain?: string
+  /** Pictures of all this. */
+  album?: Snap[]
   /** Where somebody left Lagoon's moon. */
   moon?: [number, number, number]
 }

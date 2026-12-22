@@ -6,10 +6,18 @@ import { Life } from '../play/life'
 import type { Place } from '../play/place'
 import { Rain } from '../play/rain'
 import { Tide } from '../play/tide'
+import { Fleet } from '../render/fleet'
+import { Office } from '../render/office'
 import type { Old } from '../ui/old'
-import { PLANETS } from '../world/cast'
+import { Vector3 } from 'three'
+import { cast, PLANETS } from '../world/cast'
 import type { Director } from './director'
+import { PROPER, wear } from './frost'
+import type { Row } from './line'
 import { Manners } from './manners'
+
+const v = new Vector3(),
+  w = new Vector3()
 
 export class Company {
   old: Old | null = null
@@ -19,6 +27,9 @@ export class Company {
   readonly manners: Manners
   tide!: Tide
   rain!: Rain
+  office!: Office
+  row: Row | null = null
+  private boats: Fleet | null = null
 
   constructor(
     readonly game: Game,
@@ -67,6 +78,7 @@ export class Company {
       if (flag('warm')) {
         this.manners.up.add('frost')
         this.life.stocked.add('frost')
+        if (flag('bighat')) wear(p, PROPER, true)
       } else {
         f.snap('cross')
         f.asleep = true
@@ -83,7 +95,32 @@ export class Company {
       }
       if (flag('gifts')) this.life.stocked.add('rose')
     }
+    if (p.id === 'mo') {
+      this.office = new Office(p.living, this.game.tier)
+      this.game.parts.push({ update: (_, time) => this.office.update(time) })
+      p.living.view.root.visible = false
+      p.hold = 0.42
+      p.living.phase = 0.42
+      f.snap('sleepy')
+    }
     this.folk.settle(p)
+  }
+  /** Everybody who was ever sent, parked behind Head Office. */
+  get fleet() {
+    if (this.boats) return this.boats
+    const at = v.set(...cast.mo.home)
+    const back = at.clone().normalize()
+    this.boats = new Fleet(
+      this.game.sew().light,
+      this.game.tier,
+      at
+        .clone()
+        .addScaledVector(back, 2.1)
+        .add(w.set(0, -0.85, 0)),
+      back,
+    )
+    this.game.stage.scene.add(this.boats.mesh)
+    return this.boats
   }
 
   private coming: Promise<void> | null = null

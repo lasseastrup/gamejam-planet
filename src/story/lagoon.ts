@@ -53,7 +53,11 @@ export function* lagoon(d: Director, c: Company): Beat {
       who: 'L',
       text: 'blbl bl blblbl. Blbl!',
       done: () => tide.under < 0.12,
-      hints: ['The sea goes wherever the moon goes.', 'Hold on to the moon, and drag it away from her face.', 'Drag the moon right round to one side.'],
+      hints: [
+        'The sea goes wherever the moon goes.',
+        'Hold on to the moon, and drag it away from her face.',
+        'Drag the moon right round to one side.',
+      ],
       spot: () => p.living.ground.localToWorld(v.copy(moon.pos)).clone(),
       solve: () => {
         moon.awake = true
@@ -151,7 +155,16 @@ export function* lagoon(d: Director, c: Company): Beat {
       { dist: 3, pitch: 0.05 },
       (function* () {
         f.express('worried')
-        d.sound?.engine.play('bow', { note: 40, gain: 0.5, len: 2.4, attack: 0.5, release: 0.9, room: 0.8, bus: 'effects', dark: 500 })
+        d.sound?.engine.play('bow', {
+          note: 40,
+          gain: 0.5,
+          len: 2.4,
+          attack: 0.5,
+          release: 0.9,
+          room: 0.8,
+          bus: 'effects',
+          dark: 500,
+        })
         yield 1.4
         yield d.say('l11')
       })(),
@@ -162,7 +175,11 @@ export function* lagoon(d: Director, c: Company): Beat {
       of: 3,
       have: () => tide.afloat,
       done: () => tide.afloat >= 3,
-      hints: ['Drag to look round the other side of her.', 'Bring the moon round to the whales. The sea will come too.', 'Hold the moon above the three whales.'],
+      hints: [
+        'Drag to look round the other side of her.',
+        'Bring the moon round to the whales. The sea will come too.',
+        'Hold the moon above the three whales.',
+      ],
       spot: () => spotOn(p, Math.PI + 0.08, -0.08, 0.1),
       solve: () => moon.dir.set(-0.1, 0, -1).normalize(),
     })
@@ -178,7 +195,15 @@ export function* lagoon(d: Director, c: Company): Beat {
         for (const [i, w] of tide.whales.entries()) {
           w.lift.kick(9)
           w.squash.kick(-6)
-          d.sound?.engine.play('bow', { note: [38, 45, 50][i], gain: 0.6, len: 2.6, attack: 0.25, release: 1, room: 0.9, bus: 'effects' })
+          d.sound?.engine.play('bow', {
+            note: [38, 45, 50][i],
+            gain: 0.6,
+            len: 2.6,
+            attack: 0.25,
+            release: 1,
+            room: 0.9,
+            bus: 'effects',
+          })
           yield 0.45
         }
         yield 1.5
@@ -208,7 +233,11 @@ export function* lagoon(d: Director, c: Company): Beat {
       who: 'L',
       text: 'a light left on',
       done: () => !!lit(),
-      hints: ['That fish was very bright.', 'What if the fish had something to stand on?', 'Drop a lamp fish on a rock.'],
+      hints: [
+        'That fish was very bright.',
+        'What if the fish had something to stand on?',
+        'Drop a lamp fish on a rock.',
+      ],
       spot: () => {
         const fish = p.things.find((t) => t.id === 'fish' && t.state === 'ground')
         return fish ? over_(fish) : nearestWild(p, ['rock'], 0.6, 0.3)

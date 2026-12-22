@@ -20,8 +20,12 @@ const va = new T.Vector3(),
   vb = new T.Vector3(),
   vc = new T.Vector3()
 
-const height = (t: number) => (t < 0.44 ? lerp(MID, LOW, Math.cos(((t / 0.44) * Math.PI) / 2)) : lerp(MID, TOP, (t - 0.44) / 0.56))
-const level = (y: number) => (y < MID ? (Math.acos(clamp((y - MID) / (LOW - MID))) / Math.PI) * 2 * 0.44 : 0.44 + ((y - MID) / (TOP - MID)) * 0.56)
+const height = (t: number) =>
+  t < 0.44 ? lerp(MID, LOW, Math.cos(((t / 0.44) * Math.PI) / 2)) : lerp(MID, TOP, (t - 0.44) / 0.56)
+const level = (y: number) =>
+  y < MID
+    ? (Math.acos(clamp((y - MID) / (LOW - MID))) / Math.PI) * 2 * 0.44
+    : 0.44 + ((y - MID) / (TOP - MID)) * 0.56
 /** Gathers and creases, in units towards the middle. */
 const folds = (u: number, t: number) => {
   const top = smooth(0.5, 1, t),
@@ -93,12 +97,17 @@ function clothGeometry(around: number, up: number) {
     for (let i = 0; i <= around; i++, k++) {
       const t = (j / up) ** 0.9,
         u = (i / around) * TAU
-      for (const [open, P, N] of [[0, pos, nor], [1, pos2, nor2]] as [number, Float32Array, Float32Array][]) {
+      for (const [open, P, N] of [
+        [0, pos, nor],
+        [1, pos2, nor2],
+      ] as [number, Float32Array, Float32Array][]) {
         lining(u, t, open, va).toArray(P, k * 3)
         const q = Math.max(t, 0.004)
         lining(u + e, q, open, vb).sub(lining(u - e, q, open, vc))
         const du = vb.clone()
-        const dt = lining(u, Math.min(1, q + e), open, vb).clone().sub(lining(u, q - e, open, vc))
+        const dt = lining(u, Math.min(1, q + e), open, vb)
+          .clone()
+          .sub(lining(u, q - e, open, vc))
         vb.crossVectors(du, dt).normalize()
         // Facing in.
         if (vb.dot(va.lengthSq() > 1 ? va.clone().setY(va.y - MID) : va) > 0) vb.negate()
@@ -146,7 +155,8 @@ function biscuitGeometry(R: number, H: number) {
   // Profile, from the middle of the top, over the edge, to the middle of the bottom.
   const line: [number, number][] = []
   for (let i = 0; i <= 14; i++) line.push([(i / 14) * 0.9, 0.5 + 0.03 * Math.sin((i / 14) * 3)])
-  for (let i = 1; i <= 7; i++) line.push([0.9 + 0.1 * Math.sin((i / 8) * Math.PI), 0.5 * Math.cos((i / 8) * Math.PI)])
+  for (let i = 1; i <= 7; i++)
+    line.push([0.9 + 0.1 * Math.sin((i / 8) * Math.PI), 0.5 * Math.cos((i / 8) * Math.PI)])
   for (let i = 14; i >= 0; i--) line.push([(i / 14) * 0.9, -0.5])
   const N = 220
   const pos: number[] = [],
@@ -180,7 +190,15 @@ function biscuitGeometry(R: number, H: number) {
       r = Math.sqrt(hash(i + 50)) * R * 0.86
     if (r > edge(a) * 0.93) continue
     const s = i % 2 ? 1 : -1
-    k.lump('#3a1d12', [Math.cos(a) * r, Math.sin(a) * r, s * H * 0.51], R * (0.045 + 0.05 * hash(i + 99)), [1, 1, 0.62], 0.035, { gloss: 0.5 }, 3)
+    k.lump(
+      '#3a1d12',
+      [Math.cos(a) * r, Math.sin(a) * r, s * H * 0.51],
+      R * (0.045 + 0.05 * hash(i + 99)),
+      [1, 1, 0.62],
+      0.035,
+      { gloss: 0.5 },
+      3,
+    )
   }
   return mergeGeometries([g.toNonIndexed(), k.geometry()])!
 }
@@ -194,7 +212,15 @@ function plain(g: T.BufferGeometry, l: { glow?: number; gloss?: number; sway?: n
   return g
 }
 /** A sheet with thickness enough to have two sides, bent by whoever asks. */
-function sheetGeometry(w: number, h: number, nx: number, ny: number, bend: (x: number, y: number, o: T.Vector3) => void, colour: string, look: Parameters<typeof plain>[1]) {
+function sheetGeometry(
+  w: number,
+  h: number,
+  nx: number,
+  ny: number,
+  bend: (x: number, y: number, o: T.Vector3) => void,
+  colour: string,
+  look: Parameters<typeof plain>[1],
+) {
   const g = new T.PlaneGeometry(w, h, nx, ny)
   const flat = g.getAttribute('position').clone()
   const p = g.getAttribute('position')
@@ -233,7 +259,10 @@ function sweetGeometry() {
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
     const n = new Float32Array(pos.length)
-    for (let i = 0; i < pos.length; i += 3) va.set(pos[i] / 8.9 ** 2, pos[i + 1] / 7.4 ** 2, pos[i + 2] / 7.4 ** 2).normalize().toArray(n, i)
+    for (let i = 0; i < pos.length; i += 3)
+      va.set(pos[i] / 8.9 ** 2, pos[i + 1] / 7.4 ** 2, pos[i + 2] / 7.4 ** 2)
+        .normalize()
+        .toArray(n, i)
     g.setAttribute('normal', new T.BufferAttribute(n, 3))
     k.add(g, colour, [0, 0, 0], [0, 0, 0], { gloss: 0.78, soft: 0.3 })
   }
@@ -251,7 +280,11 @@ function sweetGeometry() {
         const q = i / M,
           b = (j / N) * TAU
         const r = (1.1 + 6.2 * q ** 1.15) * (1 + (0.1 + 0.16 * q) * Math.sin(b * 11 + q * 1.4))
-        pos.push(s * (8.3 + 6.4 * q + 0.5 * Math.sin(b * 11 + 1.5) * q), Math.sin(b + q * 0.5) * r, Math.cos(b + q * 0.5) * r)
+        pos.push(
+          s * (8.3 + 6.4 * q + 0.5 * Math.sin(b * 11 + 1.5) * q),
+          Math.sin(b + q * 0.5) * r,
+          Math.cos(b + q * 0.5) * r,
+        )
         const c = new T.Color(Math.sin(b * 6) > 0 ? pink : cream)
         cols.push(c.r, c.g, c.b)
         if (i && j) {
@@ -278,7 +311,11 @@ function fluffGeometry() {
   const line: XYZ[] = []
   for (let i = 0; i <= 9; i++) {
     const a = i * 0.72
-    line.push([i * 0.17 - 0.76 + 0.32 * Math.cos(a), 0.42 * Math.sin(a), 0.3 * Math.sin(a * 0.6 + 1) + 0.1 * Math.cos(a * 1.7)])
+    line.push([
+      i * 0.17 - 0.76 + 0.32 * Math.cos(a),
+      0.42 * Math.sin(a),
+      0.3 * Math.sin(a * 0.6 + 1) + 0.1 * Math.cos(a * 1.7),
+    ])
   }
   k.rope('#ffffff', line, 0.011, 0.007, { soft: 1 }, 30, 4)
   return k.geometry()
@@ -300,8 +337,14 @@ export class Yarn {
     this.n = segments
     const count = (segments + 1) * (this.m + 1)
     const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.BufferAttribute(new Float32Array(count * 3), 3).setUsage(T.DynamicDrawUsage))
-    g.setAttribute('normal', new T.BufferAttribute(new Float32Array(count * 3), 3).setUsage(T.DynamicDrawUsage))
+    g.setAttribute(
+      'position',
+      new T.BufferAttribute(new Float32Array(count * 3), 3).setUsage(T.DynamicDrawUsage),
+    )
+    g.setAttribute(
+      'normal',
+      new T.BufferAttribute(new Float32Array(count * 3), 3).setUsage(T.DynamicDrawUsage),
+    )
     const col = new Float32Array(count * 3)
     const c = new T.Color(colour)
     for (let i = 0; i < count; i++) c.toArray(col, i * 3)
@@ -334,7 +377,9 @@ export class Yarn {
       side.addScaledVector(t0, -side.dot(t0)).normalize()
       if (side.lengthSq() < 0.5) side.set(0, 0, 1).addScaledVector(t0, -t0.z).normalize()
       up.crossVectors(t0, side)
-      const hum = Math.sin(k * Math.PI) * (this.shiver * Math.sin(time * 34 + k * 9) + 0.25 * Math.sin(time * 0.7 + k * 5))
+      const hum =
+        Math.sin(k * Math.PI) *
+        (this.shiver * Math.sin(time * 34 + k * 9) + 0.25 * Math.sin(time * 0.7 + k * 5))
       va.addScaledVector(side, hum)
       const twist = (k * len) / (this.thick * 5.5)
       for (let j = 0; j <= this.m; j++) {
@@ -453,7 +498,10 @@ export class Pocket {
     // Where the two halves of the night are sewn together.
     const ribbon = bigMaterial(L, { kind: 'cloth', grain: 1.1, reveal: true, both: true, pale: 0.8 })
     const band = this.band()
-    this.seam.add(new T.Mesh(band.cloth, ribbon), new T.Mesh(band.thread, bigMaterial(L, { reveal: true, pale: 0.5 })))
+    this.seam.add(
+      new T.Mesh(band.cloth, ribbon),
+      new T.Mesh(band.thread, bigMaterial(L, { reveal: true, pale: 0.5 })),
+    )
     this.hangLabel()
 
     // Pins and needles: every star is a hole, and the holes are in the cloth.
@@ -496,7 +544,19 @@ export class Pocket {
     this.yarn = new Yarn(L, '#fff0c9', 0.34)
     this.yarn.mesh.visible = false
     this.motes = dust(L, Math.round(2600 * rich))
-    this.group.add(this.cloth, this.seam, this.label, this.coin, this.biscuit, this.crumbs, this.sweet, this.note, this.fluff, this.yarn.mesh, this.motes)
+    this.group.add(
+      this.cloth,
+      this.seam,
+      this.label,
+      this.coin,
+      this.biscuit,
+      this.crumbs,
+      this.sweet,
+      this.note,
+      this.fluff,
+      this.yarn.mesh,
+      this.motes,
+    )
     this.far(false)
   }
 
@@ -518,7 +578,15 @@ export class Pocket {
       mid.push(va.clone().multiplyScalar(r * 0.985))
     }
     // Knock the wobble off.
-    for (let pass = 0; pass < 5; pass++) for (let i = 1; i < n; i++) mid[i].lerp(va.copy(mid[i - 1]).add(mid[i + 1]).multiplyScalar(0.5), 0.5)
+    for (let pass = 0; pass < 5; pass++)
+      for (let i = 1; i < n; i++)
+        mid[i].lerp(
+          va
+            .copy(mid[i - 1])
+            .add(mid[i + 1])
+            .multiplyScalar(0.5),
+          0.5,
+        )
     const across = [-6, -5.4, -3.2, 0, 3.2, 5.4, 6],
       lift = [0, 1.1, 1.5, 0.9, 1.5, 1.1, 0]
     const pos: number[] = [],
@@ -529,7 +597,11 @@ export class Pocket {
     let since = 0
     for (let i = 0; i <= n; i++) {
       const p = mid[i],
-        t = va.copy(mid[Math.min(n, i + 1)]).sub(mid[Math.max(0, i - 1)]).normalize().clone()
+        t = va
+          .copy(mid[Math.min(n, i + 1)])
+          .sub(mid[Math.max(0, i - 1)])
+          .normalize()
+          .clone()
       const inward = p.clone().normalize().negate()
       inward.addScaledVector(t, -inward.dot(t)).normalize()
       const side = new T.Vector3().crossVectors(t, inward)
@@ -549,8 +621,13 @@ export class Pocket {
       const basis = new T.Matrix4().makeBasis(t, side, inward)
       const e = new T.Euler().setFromRotationMatrix(basis)
       for (const s of [-1, 1]) {
-        const at = p.clone().addScaledVector(side, s * 3.1).addScaledVector(inward, 1.75)
-        k.at(at.toArray() as XYZ, [e.x, e.y, e.z], 1, () => k.ball('#f6b651', [0, 0, 0], 0.9, [2.5, 0.8, 0.8], { soft: 0.6, gloss: 0.15 }, 0.7))
+        const at = p
+          .clone()
+          .addScaledVector(side, s * 3.1)
+          .addScaledVector(inward, 1.75)
+        k.at(at.toArray() as XYZ, [e.x, e.y, e.z], 1, () =>
+          k.ball('#f6b651', [0, 0, 0], 0.9, [2.5, 0.8, 0.8], { soft: 0.6, gloss: 0.15 }, 0.7),
+        )
       }
     }
     const g = new T.BufferGeometry()
@@ -565,7 +642,15 @@ export class Pocket {
     const W = 66,
       H = W * (1280 / 2048)
     const art = labelArt()
-    const mat = bigMaterial(this.light, { kind: 'paper', grain: 2.2, art, at: [0, -H / 2, W, H], reveal: true, both: true, pale: 0.4 })
+    const mat = bigMaterial(this.light, {
+      kind: 'paper',
+      grain: 2.2,
+      art,
+      at: [0, -H / 2, W, H],
+      reveal: true,
+      both: true,
+      pale: 0.4,
+    })
     const g = sheetGeometry(W, H, 40, 24, (x, y, o) => {
       // Held along the top, free along the bottom.
       const k = 0.5 - y / H
@@ -574,9 +659,14 @@ export class Pocket {
     const k = new Kit(6)
     for (let i = 0; i < 25; i++) {
       const x = (i / 24 - 0.5) * (W - 3)
-      k.at([x, -1.7, 0.85], [0, 0, 0.5 + 0.1 * Math.sin(i * 3)], 1, () => k.ball('#d5402f', [0, 0, 0], 0.5, [0.8, 3, 0.8], { soft: 0.6 }, 0.6))
+      k.at([x, -1.7, 0.85], [0, 0, 0.5 + 0.1 * Math.sin(i * 3)], 1, () =>
+        k.ball('#d5402f', [0, 0, 0], 0.5, [0.8, 3, 0.8], { soft: 0.6 }, 0.6),
+      )
     }
-    this.label.add(new T.Mesh(g, mat), new T.Mesh(k.geometry(), bigMaterial(this.light, { reveal: true, pale: 0.5 })))
+    this.label.add(
+      new T.Mesh(g, mat),
+      new T.Mesh(k.geometry(), bigMaterial(this.light, { reveal: true, pale: 0.5 })),
+    )
     const at = labelDir.clone().multiplyScalar(wall(labelDir) * 0.965)
     this.label.position.copy(at)
     // Square to whoever is standing in the middle, near enough.
@@ -592,7 +682,9 @@ export class Pocket {
     k.lathe('#e9a13b', [0, 0, 0], [[0, -0.9], [R * 0.9, -0.9], [R * 0.935, -1.35], [R * 0.985, -1.35], [R, -1.1], [R, 1.1], [R * 0.985, 1.35], [R * 0.935, 1.35], [R * 0.9, 0.9], [0, 0.9]], [Math.PI / 2, 0, 0], { gloss: 0.9 }, 160) // prettier-ignore
     for (let i = 0; i < 90; i++) {
       const a = (i / 90) * TAU
-      k.box('#e9a13b', [Math.cos(a) * R, Math.sin(a) * R, 0], [0.36, 0.5, 2.1], 0.1, [0, 0, a], { gloss: 0.9 })
+      k.box('#e9a13b', [Math.cos(a) * R, Math.sin(a) * R, 0], [0.36, 0.5, 2.1], 0.1, [0, 0, a], {
+        gloss: 0.9,
+      })
     }
     this.coin.geometry = k.geometry()
     this.coin.position.set(-55, 1, -92)
@@ -608,12 +700,29 @@ export class Pocket {
     this.note.lookAt(10, 10, 0)
     this.note.rotateZ(0.12)
     void inks().then(() => {
-      this.coin.material = bigMaterial(L, { kind: 'metal', grain: 1.1, art: coinArt(), at: [0, 0, R * 1.86, R * 1.86], back: true, pale: 0.42 })
-      this.note.material = bigMaterial(L, { kind: 'paper', grain: 1.2, art: noteArt(), at: [0, 0, W, H], both: true, pale: 0.34 })
+      this.coin.material = bigMaterial(L, {
+        kind: 'metal',
+        grain: 1.1,
+        art: coinArt(),
+        at: [0, 0, R * 1.86, R * 1.86],
+        back: true,
+        pale: 0.42,
+      })
+      const n = (this.note.material = bigMaterial(L, {
+        kind: 'paper',
+        grain: 1.2,
+        art: noteArt(),
+        at: [0, 0, W, H],
+        both: true,
+        pale: 0.34,
+      }))
+      // Nobody has ever noticed it. It is only a place with no stars.
+      ;(n.uniforms as Record<string, T.IUniform>).uLamp = { value: new T.Vector4() }
+      ;(n.uniforms as Record<string, T.IUniform>).uPinged = { value: 0 }
       this.ready = true
     })
     this.coin.material = bigMaterial(L, { kind: 'metal', grain: 1.1 })
-    this.note.material = bigMaterial(L, { kind: 'paper', grain: 1.2, both: true })
+    this.note.material = bigMaterial(L, { kind: 'paper', grain: 1.2, both: true, pale: 0.01 })
   }
   ready = false
 
@@ -651,8 +760,13 @@ export class Pocket {
       for (let i = 0; i < n; i++) {
         const r = 17 + hash(i) * 21,
           a = hash(i + 0.3) * TAU + time * (0.012 + 0.02 * hash(i + 7))
-        va.set(Math.cos(a) * r, (hash(i + 3) - 0.5) * (4 + 15 * hash(i + 11)), Math.sin(a) * r).applyAxisAngle(tiltAxis, 0.5).add(this.biscuit.position)
-        qa.setFromAxisAngle(vb.set(hash(i + 21) - 0.5, hash(i + 22) - 0.5, hash(i + 23) - 0.5).normalize(), time * (0.2 + hash(i + 5)) + i)
+        va.set(Math.cos(a) * r, (hash(i + 3) - 0.5) * (4 + 15 * hash(i + 11)), Math.sin(a) * r)
+          .applyAxisAngle(tiltAxis, 0.5)
+          .add(this.biscuit.position)
+        qa.setFromAxisAngle(
+          vb.set(hash(i + 21) - 0.5, hash(i + 22) - 0.5, hash(i + 23) - 0.5).normalize(),
+          time * (0.2 + hash(i + 5)) + i,
+        )
         m4.compose(va, qa, vc.setScalar(0.16 + 0.95 * hash(i + 31) ** 3))
         this.crumbs.setMatrixAt(i, m4)
       }

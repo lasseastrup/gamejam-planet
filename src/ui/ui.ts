@@ -186,7 +186,7 @@ export class UI implements Part {
   readonly known = new Set<PlanetId>(['bram'])
   private label() {
     const g = this.game
-    const on = g.rig.far > 0.55 && !this.veiled
+    const on = g.rig.far > 0.55 && !this.veiled && !g.rig.film
     for (const [id, p] of g.places) {
       let t = this.tags.get(id)
       const show = on && !p.secret && p.living.view.root.visible

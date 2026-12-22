@@ -45,6 +45,8 @@ export class Hand {
   post: [number, number] | null = null
   /** Somebody who has asked to be held on to. */
   grip: Place | null = null
+  /** Told about every tap, whatever it was on. */
+  onTap: (() => void) | null = null
   private fresh = false
   private wasDown = false
   private vel = new T.Vector3()
@@ -96,6 +98,7 @@ export class Hand {
     }
   }
   private release(tap: boolean) {
+    if (tap) this.onTap?.()
     if (!this.wasDown) return
     this.wasDown = false
     const g = this.game
@@ -150,7 +153,8 @@ export class Hand {
     this.held = null
     this.partner = null
     const speed = this.vel.length()
-    const flick = speed > 1.5 && !t.solo ? va.copy(this.vel).multiplyScalar(Math.min(0.55, 1.5 / speed)) : null
+    const flick =
+      speed > 1.5 && !t.solo ? va.copy(this.vel).multiplyScalar(Math.min(0.55, 1.5 / speed)) : null
     if (t.leash) {
       t.state = 'hung'
       t.dir.copy(t.pos).normalize()
@@ -208,7 +212,9 @@ export class Hand {
       const s = g.stage.project(world, vc)
       if (s.z < 0) continue
       const r = (h * place.living.size) / (depth * view)
-      const d = Math.hypot((s.x * 2 - 1 - this.at.x) * aspect, s.y * 2 - 1 - this.at.y) / (r * 1.15 + (g.input.touch ? 0.05 : 0.022))
+      const d =
+        Math.hypot((s.x * 2 - 1 - this.at.x) * aspect, s.y * 2 - 1 - this.at.y) /
+        (r * 1.15 + (g.input.touch ? 0.05 : 0.022))
       if (d < near) {
         near = d
         found = t
@@ -285,21 +291,33 @@ export class Hand {
 
     if (this.tow) this.haul(this.tow, dt)
     const t = this.held
-    const scale = lerp(L.size, rig.reach / 3.6, Math.max(rig.far, rig.travelling ? Math.sin(Math.PI * clamp(rig.trip!.t)) : 0))
+    const scale = lerp(
+      L.size,
+      rig.reach / 3.6,
+      Math.max(rig.far, rig.travelling ? Math.sin(Math.PI * clamp(rig.trip!.t)) : 0),
+    )
     if (t) this.carry(t, dt, time, outward)
     this.guides(t, place, dt, time)
 
     // The saucer keeps out of the way, a little above and a little nearer.
     const s = g.saucer
     const zoomed = rig.reach / (3.6 * L.size)
-    s.radius = lerp(0.082 * L.size * clamp(zoomed, 0.35, 3) ** 0.7, 0.026 * rig.reach, Math.max(rig.far, rig.travelling ? 1 : 0))
-    if (rig.travelling) s.radius = lerp(0.082 * L.size, 0.026 * rig.reach, Math.sin(Math.PI * clamp(rig.trip!.t)))
+    s.radius = lerp(
+      0.082 * L.size * clamp(zoomed, 0.35, 3) ** 0.7,
+      0.026 * rig.reach,
+      Math.max(rig.far, rig.travelling ? 1 : 0),
+    )
+    if (rig.travelling)
+      s.radius = lerp(0.082 * L.size, 0.026 * rig.reach, Math.sin(Math.PI * clamp(rig.trip!.t)))
     const tall = t ? t.size * (t.leash ? 0.5 : 0.95) * scale : this.tow ? this.tow.living.size * 1.75 : 0
     const gap = tall + s.radius * (t || this.tow ? 1.25 : 1.9)
     vb.copy(this.tow ? this.tow.position : this.spot)
       .addScaledVector(camUp, gap * (this.tow ? 1 : 0.86))
       .addScaledVector(outward, this.tow ? 0 : gap * 0.34)
-      .addScaledVector(toCam, this.tow ? this.tow.living.size * 0.2 : t ? tall * 0.25 + s.radius * 0.6 : s.radius * 0.9)
+      .addScaledVector(
+        toCam,
+        this.tow ? this.tow.living.size * 0.2 : t ? tall * 0.25 + s.radius * 0.6 : s.radius * 0.9,
+      )
     const upright = vc.copy(camUp).lerp(outward, 0.35).normalize()
     if (this.post && !t && !this.tow && !rig.travelling) {
       // Off to one side, listening.
@@ -322,7 +340,17 @@ export class Hand {
       to = this.beamEnd.copy(this.tow.position).addScaledVector(camUp, -0.55 * this.tow.living.size)
       width = this.tow.living.size * 1.75
     } else if (s.pull > 0.01) to = this.beamEnd.lerp(this.spot, 0.3)
-    if (!s.away) s.update(dt, time, vb, upright, facing, to, width, this.post ? 4 : rig.travelling || rig.far > 0.02 ? 24 : 17)
+    if (!s.away)
+      s.update(
+        dt,
+        time,
+        vb,
+        upright,
+        facing,
+        to,
+        width,
+        this.post ? 4 : rig.travelling || rig.far > 0.02 ? 24 : 17,
+      )
   }
   private beamEnd = new T.Vector3()
 
@@ -395,7 +423,14 @@ export class Hand {
             this.wishedAt = 0.55
             vb.copy(other.dir).multiplyScalar(other.pos.length() + other.size * 1.1)
             const kind = giver(t.id) || giver(other.id) ? 'star' : 'ask'
-            place.sparks.emit({ at: vb, vel: vc.copy(other.dir).multiplyScalar(0.14), life: 0.9, size: 0.034, kind, colour: '#ffe27a' })
+            place.sparks.emit({
+              at: vb,
+              vel: vc.copy(other.dir).multiplyScalar(0.14),
+              life: 0.9,
+              size: 0.034,
+              kind,
+              colour: '#ffe27a',
+            })
           }
         }
       }

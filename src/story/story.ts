@@ -4,6 +4,7 @@ import type { Company } from './company'
 import { frost } from './frost'
 import { honey } from './honey'
 import { lagoon } from './lagoon'
+import { line } from './line'
 import { opening } from './opening'
 import { rose } from './rose'
 import type { Beat } from './runner'
@@ -35,23 +36,39 @@ export function* story(d: Director, c: Company): Beat {
     d.chapter('honey')
   }
   if (g.save.chapter === 'honey') {
-    yield travel(d, c, 'honey', { who: 'L', text: 'to know who was loud', hints: ['Somebody yellow. Scroll out, or press M.', 'Point at Honeyvale, and click.'] })
+    yield travel(d, c, 'honey', {
+      who: 'L',
+      text: 'to know who was loud',
+      hints: ['Somebody yellow. Scroll out, or press M.', 'Point at Honeyvale, and click.'],
+    })
     d.ui?.known.add('honey')
     yield honey(d, c)
     d.mark('honey')
     d.chapter('frost')
   }
   if (g.save.chapter === 'frost') {
-    yield travel(d, c, 'frost', { who: 'H', text: 'the low one. He was never chatty', hints: ['He is a long way out, where it is cold.', 'Scroll out, and click on Frostholm.'] })
+    yield travel(d, c, 'frost', {
+      who: 'H',
+      text: 'the low one. He was never chatty',
+      hints: ['He is a long way out, where it is cold.', 'Scroll out, and click on Frostholm.'],
+    })
     d.ui?.known.add('frost')
     yield frost(d, c)
     d.chapter('rose')
   }
   if (g.save.chapter === 'rose') {
-    yield travel(d, c, 'rose', { who: 'F', text: 'miss Rose', hints: ['She is all in pink.', 'Scroll out, and click on Rosewood.'] })
+    yield travel(d, c, 'rose', {
+      who: 'F',
+      text: 'miss Rose',
+      hints: ['She is all in pink.', 'Scroll out, and click on Rosewood.'],
+    })
     d.ui?.known.add('rose')
     yield rose(d, c)
     d.mark('rose')
     d.chapter('line')
+  }
+  if (g.save.chapter === 'line') {
+    yield line(d, c)
+    d.chapter('mo')
   }
 }

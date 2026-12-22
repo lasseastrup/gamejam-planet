@@ -16,6 +16,9 @@ export const createBigLight = () => ({
   uLamp: { value: new T.Vector4(0, 0, 0, 0) },
   uLampAim: { value: new T.Vector3(0, 0, -1) },
   uLampReach: { value: 14 },
+  /** Somebody said "beep?" in the dark: where, and how far it has got by now. */
+  uPing: { value: new T.Vector4(0, 0, 0, 0) },
+  uPinged: { value: 0 },
   /** Whatever comes in from outside. */
   uKey: { value: new T.Vector3(0, 1, 0) },
   uKeyTint: { value: new T.Color(0, 0, 0) },
@@ -47,6 +50,7 @@ vec3 weave(vec2 p) {
 export const LIT_GLSL = /* glsl */ `
 uniform vec2 uSun; uniform vec3 uSunTint; uniform vec4 uLamp; uniform vec3 uLampAim; uniform float uLampReach;
 uniform vec3 uKey, uKeyTint, uSkyTint, uFloorTint; uniform float uWave;
+uniform vec4 uPing; uniform float uPinged;
 vec3 lit(vec3 P, vec3 N, vec3 V, vec3 base, float soft, float gloss, float shade) {
   float d = length(P);
   vec3 S = -P / max(d, 1e-3);
@@ -72,6 +76,11 @@ vec3 lit(vec3 P, vec3 N, vec3 V, vec3 base, float soft, float gloss, float shade
   }
   vec3 around = mix(uFloorTint, uSkyTint, N.y * 0.5 + 0.5);
   col += base * around * mix(0.45, 1.0, shade);
+  if (uPinged > 0.0) {
+    vec3 e = uPing.xyz - P; float r = length(e);
+    float ring = exp(-pow((r - uPing.w) * 0.42, 2.0)) + 0.35 * smoothstep(uPing.w, uPing.w - 14.0, r) * smoothstep(0.0, 10.0, uPing.w);
+    col += base * vec3(0.55, 0.92, 1.0) * ring * uPinged * (0.25 + 0.75 * max(dot(N, e / r), 0.0)) * (1.0 + gloss);
+  }
   if (gloss > 0.0) {
     vec3 R = reflect(-V, N);
     float f = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);

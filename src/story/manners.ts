@@ -22,7 +22,22 @@ const remarks: Partial<Record<PlanetId, Partial<Record<FacePart, Say[]>>>> = {
   frost: { nose: [['f21', 0.9]], eyeL: [['f21', 0.9]], eyeR: [['f21', 0.9]], mouth: [['f21', 0.6]] },
   rose: { nose: [['r22', 0.8]], eyeL: [['r22', 0.7]], eyeR: [['r22', 0.7]] },
 }
-const homes = ['cottage', 'village', 'tower', 'tearoom', 'damphouse', 'knitwear', 'dairy', 'windmill', 'town', 'castle', 'saloon', 'bakery', 'igloo', 'theatre']
+const homes = [
+  'cottage',
+  'village',
+  'tower',
+  'tearoom',
+  'damphouse',
+  'knitwear',
+  'dairy',
+  'windmill',
+  'town',
+  'castle',
+  'saloon',
+  'bakery',
+  'igloo',
+  'theatre',
+]
 const v = new T.Vector3(),
   w = new T.Vector3()
 
@@ -53,7 +68,8 @@ export class Manners implements Part {
       if (!this.up.has(p.id)) return
       this.watch(p, thing, 2.6)
       if (!fresh) return
-      if (p.id === 'bram') d.talk.chat(thing.item?.animal ? 'b4' : 'b3', 70) || (Math.random() < 0.4 && d.talk.chat('b7', 200))
+      if (p.id === 'bram')
+        d.talk.chat(thing.item?.animal ? 'b4' : 'b3', 70) || (Math.random() < 0.4 && d.talk.chat('b7', 200))
       if (p.id === 'honey') d.talk.chat('d18', 70)
     })
     g.on('give', ({ thing, mod, fresh }) => {
@@ -61,11 +77,19 @@ export class Manners implements Part {
       if (this.up.has(thing.place.id)) this.watch(thing.place, thing, 2.6)
     })
     g.on('grab', ({ thing, scenery }) => {
-      if (scenery && thing.place.id === 'bram' && thing.id === 'rock' && d.flag('wake')) d.talk.chat('b2', 400)
+      if (scenery && thing.place.id === 'bram' && thing.id === 'rock' && d.flag('wake'))
+        d.talk.chat('b2', 400)
       if (scenery && thing.place.id === 'rose' && d.flag('rose')) d.talk.chat('r23', 300)
     })
     g.on('sing', ({ thing, kind }) => {
-      if (kind === 'dawn' && thing.place.id === 'bram' && ['bush', 'tree', 'pine'].includes(thing.id) && d.flag('wake') && Math.random() < 0.12) d.talk.chat('b6', 600)
+      if (
+        kind === 'dawn' &&
+        thing.place.id === 'bram' &&
+        ['bush', 'tree', 'pine'].includes(thing.id) &&
+        d.flag('wake') &&
+        Math.random() < 0.12
+      )
+        d.talk.chat('b6', 600)
     })
     g.on('arrive', ({ place }) => {
       if (place.id === 'bram' && d.flag('song')) d.talk.chat('b1', 240)
@@ -97,7 +121,8 @@ export class Manners implements Part {
     if (part === 'mouth') F.jolt('open', 6)
     if (!this.up.has(p.id) || this.d.talk.scene) return
     this.feel(p, part === 'mouth' ? 'curious' : 'wince', 1.3)
-    for (const [line, chance] of remarks[p.id]?.[part] ?? []) if (Math.random() < chance) this.d.talk.chat(line, 45)
+    for (const [line, chance] of remarks[p.id]?.[part] ?? [])
+      if (Math.random() < chance) this.d.talk.chat(line, 45)
     void thing
   }
 
@@ -105,13 +130,28 @@ export class Manners implements Part {
   private rings(t: Thing) {
     const p = t.place,
       d = this.d
-    if (p.id === 'bram' && d.flag('song') && !this.counting && p.orbiting.filter((o) => o.id === 'sheep' || o.id === 'lamb').length >= 7 && !d.talk.scene) {
+    if (
+      p.id === 'bram' &&
+      d.flag('song') &&
+      !this.counting &&
+      p.orbiting.filter((o) => o.id === 'sheep' || o.id === 'lamb').length >= 7 &&
+      !d.talk.scene
+    ) {
       this.counting = 1
       d.runner.run(this.sheep(p))
     }
     const cows = p.orbiting.filter((o) => o.id === 'cow')
     if (cows.length === 8 && d.talk.chat('x3', 9e9)) {
-      for (let i = 0; i < 60; i++) p.sparks.emit({ at: v.copy(cows[i % 8].pos), vel: w.randomDirection().multiplyScalar(0.5), kind: 'star', colour: '#fff6d8', size: 0.03, life: 1.6, spin: 3 })
+      for (let i = 0; i < 60; i++)
+        p.sparks.emit({
+          at: v.copy(cows[i % 8].pos),
+          vel: w.randomDirection().multiplyScalar(0.5),
+          kind: 'star',
+          colour: '#fff6d8',
+          size: 0.03,
+          life: 1.6,
+          spin: 3,
+        })
       d.sound?.score.flourish('big')
     }
   }
@@ -133,7 +173,13 @@ export class Manners implements Part {
   private sniff(p: Place, dt: number) {
     const f = p.living.who.face.nose
     v.set(...fromLonLat(0, f.y))
-    const near = p.count((t) => t.state === 'ground' && t.awake && ['flower', 'buttercup', 'bloom', 'hippie'].includes(t.id) && t.dir.distanceTo(v) < f.r * 2.9)
+    const near = p.count(
+      (t) =>
+        t.state === 'ground' &&
+        t.awake &&
+        ['flower', 'buttercup', 'bloom', 'hippie'].includes(t.id) &&
+        t.dir.distanceTo(v) < f.r * 2.9,
+    )
     const was = this.itch.get(p) ?? 0
     const now = near ? was + dt * (0.6 + 0.4 * near) : Math.max(0, was - dt)
     this.itch.set(p, now)
@@ -157,7 +203,17 @@ export class Manners implements Part {
     g.rig.shake(0.7)
     const [x, y, z] = fromLonLat(0, p.living.who.face.nose.y - 0.1)
     v.set(x, y, z)
-    burst(p, v.multiplyScalar(1.12), { kind: ['puff', 'petal', 'drop'], n: 40, colour: ['#ffffff', '#ffd7ea', '#dff3ff'], size: 0.05, speed: 2.4, up: 1.6, life: 1.1, drag: 2.6, spread: 0.1 })
+    burst(p, v.multiplyScalar(1.12), {
+      kind: ['puff', 'petal', 'drop'],
+      n: 40,
+      colour: ['#ffffff', '#ffd7ea', '#dff3ff'],
+      size: 0.05,
+      speed: 2.4,
+      up: 1.6,
+      life: 1.1,
+      drag: 2.6,
+      spread: 0.1,
+    })
     v.normalize()
     for (const t of p.things) {
       if (t.state !== 'ground' || !t.awake || t.fixed) continue
@@ -166,7 +222,10 @@ export class Manners implements Part {
       p.fillIn(t)
       t.state = 'air'
       t.bounces = 0
-      t.vel.copy(t.dir).multiplyScalar(1.6 - d).addScaledVector(w.copy(t.dir).sub(v).normalize(), 1.7 - d)
+      t.vel
+        .copy(t.dir)
+        .multiplyScalar(1.6 - d)
+        .addScaledVector(w.copy(t.dir).sub(v).normalize(), 1.7 - d)
     }
     yield 1.1
     this.d.talk.scene--

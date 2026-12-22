@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { cast, type CastMember, type PlanetId } from '../world/cast'
 import type { WorldData } from '../world/generate'
-import { clamp, smooth, Spring, TAU } from '../core/util'
+import { clamp, lerp, smooth, Spring, TAU } from '../core/util'
 import { PlanetView } from '../tinyplanet/render/PlanetView'
 import { sampleSurface, type SurfaceHit } from '../tinyplanet/planet/props'
 import { Face } from './face'
@@ -138,7 +138,10 @@ export class Living {
     v.update(time, dt)
     const u = v.uniforms
     u.uSunDir.value.copy(this.sunDir)
-    u.uSunColor.value.setRGB(1, 0.95, 0.86).multiplyScalar(2 * this.baseSun * this.light)
+    // Nobody has much of a morning, this far out.
+    const near = smooth(84, 36, this.position.length())
+    u.uNight.value = lerp(0.2, 1, near)
+    u.uSunColor.value.setRGB(1, lerp(0.7, 0.95, near), lerp(0.42, 0.86, near)).multiplyScalar(2 * this.baseSun * this.light * lerp(0.3, 1, near))
     // Dawn travels the way the music reads: left to right.
     u.uDawn.value.set(0, -1, 0, u.uDawn.value.w)
     tmp.set(0, -1, 0).applyQuaternion(v.root.quaternion)

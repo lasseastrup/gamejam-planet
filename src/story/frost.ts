@@ -3,6 +3,7 @@ import * as T from 'three'
 import { BAR } from '../core/clock'
 import { clamp, ease, lerp, out, smooth, wrap } from '../core/util'
 import { burst } from '../play/effects'
+import type { Place } from '../play/place'
 import type { Thing } from '../play/thing'
 import { Cosy, Ice } from '../render/ice'
 import { joins, over_ } from './bram'
@@ -16,11 +17,10 @@ const v = new T.Vector3(),
 const RIGHT: [number, number] = [32, 43]
 
 /** The size of hat that suits him. */
-const PROPER = 1.75
+export const PROPER = 1.75
 
 /** Put a hat on a planet. */
-export function wear(d: Director, size: number, quick = false) {
-  const p = d.place('frost')
+export function wear(p: Place, size: number, quick = false) {
   const t = p.spawn('hat', v.set(0, 1, 0.16).normalize(), { own: size, awake: true })
   t.solo = t.mute = t.fixed = true
   t.state = 'hung'
@@ -75,7 +75,6 @@ export function* frost(d: Director, c: Company): Beat {
   delete d.talk.special.F
   d.talk.rest.F = 'calm'
   c.manners.up.add('frost')
-  if (d.flag('bighat')) wear(d, PROPER, true)
 
   // ---- thank you
   yield d.once('thanks', function* () {
@@ -116,8 +115,15 @@ export function* frost(d: Director, c: Company): Beat {
         who: 'F',
         text: 'hat',
         done: () => big,
-        hints: ['Sheep and cottage make a knitwear shop. Bram has both.', 'It has to be a hat for a planet. Honey’s jelly makes things bigger.', 'Make a hat, take it to Honey, put royal jelly on it, and bring it back to Frost.'],
-        spot: () => (g.place === p && p.things.some((t) => t.id === 'hat') ? over_(p.things.find((t) => t.id === 'hat')!) : null),
+        hints: [
+          'Sheep and cottage make a knitwear shop. Bram has both.',
+          'It has to be a hat for a planet. Honey’s jelly makes things bigger.',
+          'Make a hat, take it to Honey, put royal jelly on it, and bring it back to Frost.',
+        ],
+        spot: () =>
+          g.place === p && p.things.some((t) => t.id === 'hat')
+            ? over_(p.things.find((t) => t.id === 'hat')!)
+            : null,
         solve: () => {
           const has = p.things.some((t) => t.fixed && t.id === 'hat')
           const t = p.spawn('hat', p.dry(0.4, 0.85), { awake: true, drop: 0.2 })
@@ -132,9 +138,16 @@ export function* frost(d: Director, c: Company): Beat {
           const from = hat!.pos.clone()
           p.remove(hat!)
           if (!giant) {
-            small ??= wear(d, 0.13)
+            small ??= wear(p, 0.13)
             small.grow.x = 0.1
-            burst(p, v.copy(small.dir).multiplyScalar(1.25), { kind: ['star', 'sparkle'], n: 10, colour: '#ffe27a', size: 0.03, speed: 0.4, up: 0.5 })
+            burst(p, v.copy(small.dir).multiplyScalar(1.25), {
+              kind: ['star', 'sparkle'],
+              n: 10,
+              colour: '#ffe27a',
+              size: 0.03,
+              speed: 0.4,
+              up: 0.5,
+            })
             f.express('happy')
             d.sound?.engine.play('sleigh', { gain: 0.3, bus: 'effects' })
             yield 0.9
@@ -151,13 +164,20 @@ export function* frost(d: Director, c: Company): Beat {
             p,
             { dist: 5.1, pitch: 0.1, pace: 0.9, aim: [0, 0.42, 0], shift: [0, 0.02] },
             (function* () {
-              const t = wear(d, PROPER)
+              const t = wear(p, PROPER)
               t.grow.x = 0.12
               t.grow.to = 1
               const there = v.copy(t.dir).multiplyScalar(1.3).clone()
               const own = t.behave
               t.behave = null
-              d.sound?.engine.tone({ from: 90, to: 420, time: 1.1, type: 'triangle', gain: 0.4, wobble: [7, 20] })
+              d.sound?.engine.tone({
+                from: 90,
+                to: 420,
+                time: 1.1,
+                type: 'triangle',
+                gain: 0.4,
+                wobble: [7, 20],
+              })
               yield over(1.15, (k) => {
                 const e = out(k)
                 t.pos.lerpVectors(from, there, e).addScaledVector(t.dir, Math.sin(k * Math.PI) * 0.75)
@@ -169,7 +189,17 @@ export function* frost(d: Director, c: Company): Beat {
               L.squash.kick(2.4)
               g.rig.shake(0.35)
               d.sound?.engine.play('boom', { gain: 0.6, bus: 'effects' })
-              burst(p, there, { kind: ['puff', 'flake', 'star'], n: 40, colour: ['#ffffff', '#dff3ff', '#ffe27a'], size: 0.06, speed: 1, up: 0.2, drag: 2, life: 1.3, spread: 0.5 })
+              burst(p, there, {
+                kind: ['puff', 'flake', 'star'],
+                n: 40,
+                colour: ['#ffffff', '#dff3ff', '#ffe27a'],
+                size: 0.06,
+                speed: 1,
+                up: 0.2,
+                drag: 2,
+                life: 1.3,
+                spread: 0.5,
+              })
               f.express('surprise')
               yield 1.1
               g.rig.frame({ dist: 4.7, yaw: 0.22, pace: 0.5 })
@@ -191,7 +221,11 @@ export function* frost(d: Director, c: Company): Beat {
   // ---- friends
   yield d.once('friends', function* () {
     yield 1.2
-    const spots: [number, number][] = [[-0.98, 0.02], [0.98, -0.12], [0.86, 0.36]]
+    const spots: [number, number][] = [
+      [-0.98, 0.02],
+      [0.98, -0.12],
+      [0.86, 0.36],
+    ]
     const three = spots.map(([lon, lat]) => {
       const t = p.spawn('penguin', p.dry(lon, lat), { mods: ['ice'] })
       t.grow.set(1)
@@ -216,7 +250,11 @@ export function* frost(d: Director, c: Company): Beat {
       of: 3,
       have: free,
       done: () => free() >= 3,
-      hints: ['Ice breaks if you drop it.', 'Lift one up high, and let go.', 'Take it out to the edge of the sky, but not past it.'],
+      hints: [
+        'Ice breaks if you drop it.',
+        'Lift one up high, and let go.',
+        'Take it out to the edge of the sky, but not past it.',
+      ],
       spot: () => {
         const t = three.find((t) => t.mods.has('ice') && t.state === 'ground')
         return t ? over_(t) : null
@@ -307,7 +345,11 @@ function* thaw(d: Director, ice: Ice): Beat {
       if (o === p || o.secret) continue
       v.copy(goal).sub(o.position).setY(0)
       const gap = 11.5
-      if (v.length() < gap) goal.copy(o.position).add(v.setLength(gap)).setY(L.home.y * 0.4)
+      if (v.length() < gap)
+        goal
+          .copy(o.position)
+          .add(v.setLength(gap))
+          .setY(L.home.y * 0.4)
     }
   }
   const off = g.on('tow', ({ held }) => {
@@ -327,7 +369,11 @@ function* thaw(d: Director, ice: Ice): Beat {
     who: 'F',
     text: 'mmf',
     done: () => melted >= 1,
-    hints: ['The new beam can pull a planet. Zoom out, or press M.', 'Take hold of Frost, and drag him towards the sun.', 'Inside the gold stitches is just right.'],
+    hints: [
+      'The new beam can pull a planet. Zoom out, or press M.',
+      'Take hold of Frost, and drag him towards the sun.',
+      'Inside the gold stitches is just right.',
+    ],
     spot: () => (g.rig.far > 0.5 ? p.position.clone() : null),
     solve: () => {
       if (!g.rig.isWide) return g.rig.stepBack()
@@ -355,7 +401,16 @@ function* thaw(d: Director, ice: Ice): Beat {
       if (r < RIGHT[0] - 1) {
         hot += dt
         f.burden({ blush: 1.4 })
-        if (Math.random() < dt * 14) burst(p, w.randomDirection().multiplyScalar(1.12), { kind: ['drop', 'puff'], n: 2, colour: ['#ffffff', '#cfefff'], size: 0.06, speed: 0.4, up: 0.6, drag: 1.4 })
+        if (Math.random() < dt * 14)
+          burst(p, w.randomDirection().multiplyScalar(1.12), {
+            kind: ['drop', 'puff'],
+            n: 2,
+            colour: ['#ffffff', '#cfefff'],
+            size: 0.06,
+            speed: 0.4,
+            up: 0.6,
+            drag: 1.4,
+          })
         if (hot > 0.7) d.talk.chat('f6', 7)
       } else {
         hot = 0
@@ -403,7 +458,13 @@ function* thaw(d: Director, ice: Ice): Beat {
   yield over(1.1, (k) => {
     ice.u.uCrack.value = 1 + k
     g.rig.shake(0.18 + 0.3 * k)
-    if (Math.random() < 0.3) d.sound?.engine.play('smash', { gain: 0.1 + 0.2 * k, rate: 1.5 + Math.random(), bus: 'effects', pan: Math.random() - 0.5 })
+    if (Math.random() < 0.3)
+      d.sound?.engine.play('smash', {
+        gain: 0.1 + 0.2 * k,
+        rate: 1.5 + Math.random(),
+        bus: 'effects',
+        pan: Math.random() - 0.5,
+      })
   })
   d.sound?.engine.play('smash', { gain: 1, rate: 0.7, bus: 'effects', room: 0.6 })
   d.sound?.engine.play('boom', { gain: 0.9, bus: 'effects', room: 0.5 })
@@ -411,7 +472,19 @@ function* thaw(d: Director, ice: Ice): Beat {
   g.stage.blink = 0.3
   L.hop.kick(8)
   g.rig.shake(0.8)
-  burst(p, v.set(0, 0, 1.15), { kind: ['flake', 'sparkle', 'drop'], n: 70, colour: ['#ffffff', '#cfefff', '#a9dcff'], size: 0.05, speed: 2.2, up: 1, life: 1.8, drag: 0.7, weight: 0.5, spin: 6, spread: 0.9 })
+  burst(p, v.set(0, 0, 1.15), {
+    kind: ['flake', 'sparkle', 'drop'],
+    n: 70,
+    colour: ['#ffffff', '#cfefff', '#a9dcff'],
+    size: 0.05,
+    speed: 2.2,
+    up: 1,
+    life: 1.8,
+    drag: 0.7,
+    weight: 0.5,
+    spin: 6,
+    spread: 0.9,
+  })
   d.runner.run(
     (function* (): Beat {
       yield over(3.2, (k) => void (ice.u.uBreak.value = k * 3.2))

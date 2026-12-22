@@ -12,6 +12,7 @@ uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uAmbient;
 uniform vec3 uSkyLight;
+uniform float uNight; // how readable the dark side is
 uniform vec3 uPlanetCenter;
 uniform float uPlanetRadius;
 
@@ -153,14 +154,25 @@ float sunShadowMap(vec3 p, vec3 n) {
 }
 #endif
 
+// One warm lamp close by. xyz = where, w = how strong; reach is in units of this world.
+uniform vec4 uLamp;
+uniform vec4 uLampTint; // rgb, reach
+vec3 lampLight(vec3 N, vec3 up) {
+  if (uLamp.w <= 0.0) return vec3(0.0);
+  vec3 d = uLamp.xyz - (uPlanetCenter + up * uPlanetRadius);
+  float r = length(d);
+  float k = r / uLampTint.w;
+  return uLampTint.rgb * uLamp.w * max(0.0, dot(N, d / r) * 0.82 + 0.18) / (1.0 + k * k * 4.0) * smoothstep(3.0, 1.0, k);
+}
+
 // Light from the sky dome: strongest on surfaces facing up, fading out through twilight.
 vec3 skyLight(vec3 N, vec3 up, float sunDot) {
   float day = smoothstep(-0.18, 0.3, sunDot);
   // Pocket Industries also needs readable building sites on the night side.
   // Cool light from the opposite sky gives the clouds and forests relief.
   float moon = max(0.0, dot(N, -uSunDir));
-  vec3 night = vec3(0.105, 0.225, 0.62) * (0.6 + 1.15 * moon);
-  return mix(night, uSkyLight, day) * (0.55 + 0.45 * dot(N, up));
+  vec3 night = vec3(0.105, 0.225, 0.62) * (0.6 + 1.15 * moon) * uNight;
+  return mix(night, uSkyLight, day) * (0.55 + 0.45 * dot(N, up)) + lampLight(N, up);
 }
 
 // Soft shadow from a sphere (c, r) for a point p lit along uSunDir.

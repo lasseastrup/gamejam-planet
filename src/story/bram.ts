@@ -13,11 +13,29 @@ import { over, race, type Beat } from './runner'
 import { perch } from './opening'
 
 const v = new T.Vector3()
-export const treeish = (id: string) => ['tree', 'pine', 'oak', 'apple', 'treehouse', 'woolly', 'willow', 'cowtree', 'palm', 'cactus', 'bloom', 'pricklamb'].includes(id)
+export const treeish = (id: string) =>
+  [
+    'tree',
+    'pine',
+    'oak',
+    'apple',
+    'treehouse',
+    'woolly',
+    'willow',
+    'cowtree',
+    'palm',
+    'cactus',
+    'bloom',
+    'pricklamb',
+  ].includes(id)
 /** Things that have been put down and are awake, not counting the neighbours. */
-export const standing = (p: Place, f: (t: Thing) => boolean = () => true) => p.count((t) => t.awake && !t.mute && t.state === 'ground' && f(t))
+export const standing = (p: Place, f: (t: Thing) => boolean = () => true) =>
+  p.count((t) => t.awake && !t.mute && t.state === 'ground' && f(t))
 /** World position a little above something. */
-export const over_ = (t: Thing) => t.place.living.ground.localToWorld(new T.Vector3().copy(t.dir).multiplyScalar(t.pos.length() + t.size * 0.6))
+export const over_ = (t: Thing) =>
+  t.place.living.ground.localToWorld(
+    new T.Vector3().copy(t.dir).multiplyScalar(t.pos.length() + t.size * 0.6),
+  )
 export const spotOn = (p: Place, lon: number, lat: number, lift = 0.03) => {
   v.set(...fromLonLat(lon, lat))
   return p.living.ground.localToWorld(new T.Vector3().copy(v).multiplyScalar(p.living.topAt(v) + lift))
@@ -76,7 +94,11 @@ export function* bram(d: Director): Beat {
           who: 'B',
           text: 'whatever that is off his eyelid',
           done: () => sheep.state === 'held',
-          hints: ['There is somebody standing on it.', 'Point at the sheep, and hold.', 'Hold the button down on the sheep, and drag it away.'],
+          hints: [
+            'There is somebody standing on it.',
+            'Point at the sheep, and hold.',
+            'Hold the button down on the sheep, and drag it away.',
+          ],
           spot: () => over_(sheep),
           solve: () => g.hand.take(sheep, false),
         })
@@ -118,7 +140,16 @@ export function* bram(d: Director): Beat {
     const out: [number, number, number] = [s.x * 0.98, s.y * 0.98 + 0.05, s.z * 0.98]
     yield d.scene(
       p,
-      { yaw: lon + 0.5, pitch: lat * 0.5 + 0.02, dist: 1.02, aim: out, fov: 36, pace: 0.75, shift: [0, 0.02], aperture: 0.4 },
+      {
+        yaw: lon + 0.5,
+        pitch: lat * 0.5 + 0.02,
+        dist: 1.02,
+        aim: out,
+        fov: 36,
+        pace: 0.75,
+        shift: [0, 0.02],
+        aperture: 0.4,
+      },
       (function* () {
         yield d.dawnOn(sheep, 0.1)
         d.sound?.voice(sheep, d.sound.engine.now + 0.05, 1.3)
@@ -127,7 +158,13 @@ export function* bram(d: Director): Beat {
         g.sparkle(sheep, 'dawn')
         g.sparkle(sheep, 'dawn')
         yield 1.7
-        g.rig.frame({ ...portrait, yaw: Math.abs(lon) < 1.5 ? lon * 0.42 : lon, pitch: 0.12, dist: 3, pace: 1.05 })
+        g.rig.frame({
+          ...portrait,
+          yaw: Math.abs(lon) < 1.5 ? lon * 0.42 : lon,
+          pitch: 0.12,
+          dist: 3,
+          pace: 1.05,
+        })
         f.looking = true
         f.lookAt.copy(over_(sheep))
         f.express('surprise')
@@ -152,9 +189,18 @@ export function* bram(d: Director): Beat {
       of: 4,
       have: () => clamp(standing(p) - before, 0, 4),
       done: () => standing(p) - before >= 4,
-      hints: ['Trees, rocks, bushes: anything you can point at comes up.', 'Hold on a tree to pull it up. Let go to put it down.', 'Drag the sky or the ground to look round the other side.'],
+      hints: [
+        'Trees, rocks, bushes: anything you can point at comes up.',
+        'Hold on a tree to pull it up. Let go to put it down.',
+        'Drag the sky or the ground to look round the other side.',
+      ],
       spot: () => nearestWild(p, ['conifer', 'broadleaf'], 0.7, 0.35),
-      solve: () => put(p, ['tree', 'rock', 'flower', 'mushroom', 'pine'][Math.floor(Math.random() * 5)], p.dry(Math.random() * 1.6 - 0.8, 0.2 + Math.random() * 0.5)),
+      solve: () =>
+        put(
+          p,
+          ['tree', 'rock', 'flower', 'mushroom', 'pine'][Math.floor(Math.random() * 5)],
+          p.dry(Math.random() * 1.6 - 0.8, 0.2 + Math.random() * 0.5),
+        ),
     })
     d.energy(0.42)
     yield 1
@@ -165,12 +211,31 @@ export function* bram(d: Director): Beat {
   yield d.once('neighbours', function* () {
     yield 2.5
     yield d.aside(p, 'n1', 'n2')
-    const house = () => p.things.find((t) => t.item && t.state === 'ground' && ['cottage', 'village', 'tower', 'tearoom', 'damphouse', 'knitwear', 'dairy', 'windmill', 'town'].includes(t.id))
+    const house = () =>
+      p.things.find(
+        (t) =>
+          t.item &&
+          t.state === 'ground' &&
+          [
+            'cottage',
+            'village',
+            'tower',
+            'tearoom',
+            'damphouse',
+            'knitwear',
+            'dairy',
+            'windmill',
+            'town',
+          ].includes(t.id),
+      )
     yield d.ask({
       who: 'B',
       text: 'a tree and a rock, on top of each other',
       done: () => !!house(),
-      hints: ['Drop one thing on another and see what happens.', 'Pick up a rock, and let go of it on a tree.'],
+      hints: [
+        'Drop one thing on another and see what happens.',
+        'Pick up a rock, and let go of it on a tree.',
+      ],
       spot: () => nearestWild(p, ['rock'], 0.3, 0.3),
       solve: () => {
         const dir = p.dry(0.8, 0.1)
@@ -207,16 +272,28 @@ export function* bram(d: Director): Beat {
         yield d.say('h4')
       })(),
     )
-    const hair = () => p.things.filter((t) => t.awake && t.state === 'ground' && treeish(t.id) && bald(t.dir) < 1.05)
+    const hair = () =>
+      p.things.filter((t) => t.awake && t.state === 'ground' && treeish(t.id) && bald(t.dir) < 1.05)
     yield d.ask({
       who: 'B',
       text: 'four trees, round the back. Nobody need know',
       of: 4,
       have: () => Math.min(4, hair().length),
       done: () => hair().length >= 4,
-      hints: ['It is round the other side. Drag to turn him.', 'Carry a tree towards the edge, and he will turn with you.', 'Four trees, in the sandy patch at the back of his head.'],
+      hints: [
+        'It is round the other side. Drag to turn him.',
+        'Carry a tree towards the edge, and he will turn with you.',
+        'Four trees, in the sandy patch at the back of his head.',
+      ],
       spot: () => spotOn(p, Math.PI, 0.3),
-      solve: () => put(p, 'tree', v.set(...fromLonLat(Math.PI + (Math.random() - 0.5) * 0.6, 0.3 + (Math.random() - 0.5) * 0.4)).clone()),
+      solve: () =>
+        put(
+          p,
+          'tree',
+          v
+            .set(...fromLonLat(Math.PI + (Math.random() - 0.5) * 0.6, 0.3 + (Math.random() - 0.5) * 0.4))
+            .clone(),
+        ),
     })
     // It takes.
     yield d.scene(
@@ -234,8 +311,22 @@ export function* bram(d: Director): Beat {
           t.grow.x = 0.01
           t.grow.to = 0.62 + 0.3 * Math.random()
           t.grow.kick(3)
-          burst(p, t.pos, { kind: ['leaf', 'sparkle'], n: 5, colour: ['#9be15d', '#e6ff9a'], size: 0.022, speed: 0.4, up: 0.4, weight: 0.8, spin: 5 })
-          d.sound?.engine.play('marimba', { note: 62 + [0, 4, 7, 12, 14, 16, 19, 21, 24][i % 9], gain: 0.3, bus: 'things', room: 0.4 })
+          burst(p, t.pos, {
+            kind: ['leaf', 'sparkle'],
+            n: 5,
+            colour: ['#9be15d', '#e6ff9a'],
+            size: 0.022,
+            speed: 0.4,
+            up: 0.4,
+            weight: 0.8,
+            spin: 5,
+          })
+          d.sound?.engine.play('marimba', {
+            note: 62 + [0, 4, 7, 12, 14, 16, 19, 21, 24][i % 9],
+            gain: 0.3,
+            bus: 'things',
+            room: 0.4,
+          })
           yield 0.085
         }
         d.mark('mane')
@@ -270,10 +361,18 @@ export function* bram(d: Director): Beat {
         of: 3,
         have: () => Math.min(3, up()),
         done: () => up() >= 3,
-        hints: ['Carry something off the side of the world, into the dark.', 'Let go when the dotted ring lights up.', 'Three things going round make a beat.'],
+        hints: [
+          'Carry something off the side of the world, into the dark.',
+          'Let go when the dotted ring lights up.',
+          'Three things going round make a beat.',
+        ],
         spot: () => spotOn(p, 1.1, 0.5, 0.5),
         solve: () => {
-          const t = p.spawn(['rock', 'sheep', 'mushroom', 'flower'][up() % 4], new T.Vector3(1, 0.2, 0.2).normalize(), { awake: true })
+          const t = p.spawn(
+            ['rock', 'sheep', 'mushroom', 'flower'][up() % 4],
+            new T.Vector3(1, 0.2, 0.2).normalize(),
+            { awake: true },
+          )
           t.pos.set(1.45, 0.2 + up() * 0.12, 0.3)
           p.release(t, null)
         },
@@ -351,7 +450,17 @@ export function* morning(d: Director, p: Place, seconds = 11, after?: string): B
         const lon = L.dawn - Math.PI * 2 * Math.floor((L.dawn + Math.PI) / (Math.PI * 2))
         g.rig.frame({ yaw: clamp(lon * 0.72, -1.05, 1.05), pace: 1.2 })
       })
-      burst(p, v.set(0, 0.8, 0.8).normalize().multiplyScalar(1.3), { kind: ['star', 'sparkle', 'notes'], n: 24, colour: party, size: 0.03, speed: 0.8, up: 0.4, weight: 0.4, spin: 3, life: 1.6 })
+      burst(p, v.set(0, 0.8, 0.8).normalize().multiplyScalar(1.3), {
+        kind: ['star', 'sparkle', 'notes'],
+        n: 24,
+        colour: party,
+        size: 0.03,
+        speed: 0.8,
+        up: 0.4,
+        weight: 0.4,
+        spin: 3,
+        life: 1.6,
+      })
       g.rig.frame({ yaw: 0, pitch: 0.08, dist: 3.2, pace: 0.9 })
       if (!after) return
       yield 0.5
@@ -363,6 +472,9 @@ export function* morning(d: Director, p: Place, seconds = 11, after?: string): B
 
 /** Wind in the hair. */
 export function* breeze(u: T.Vector4, seconds = 3.6, strength = 0.35): Beat {
-  yield over(seconds, (k) => void u.set(0, 0.9, -1.1, -strength * Math.sin(k * Math.PI) * (0.8 + 0.2 * Math.sin(k * 40))))
+  yield over(
+    seconds,
+    (k) => void u.set(0, 0.9, -1.1, -strength * Math.sin(k * Math.PI) * (0.8 + 0.2 * Math.sin(k * 40))),
+  )
   u.w = 0
 }
