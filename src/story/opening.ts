@@ -129,8 +129,8 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
   d.ui?.root.classList.add('v1')
   f.snap('asleep')
   f.liveliness = 0
-  p.hold = 0.42
-  p.living.phase = 0.42
+  p.hold = 0.36
+  p.living.phase = 0.36
   const gust = p.living.view.uniforms.uGust.value
   p.hungry = false
   g.rig.locked = true

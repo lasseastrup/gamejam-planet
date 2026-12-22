@@ -168,10 +168,10 @@ export function* bram(d: Director): Beat {
         f.looking = true
         f.lookAt.copy(over_(sheep))
         f.express('surprise')
-        p.hold = 0.36
+        p.hold = 0.33
         yield 0.5
         yield d.say('a9')
-        p.hold = 0.42
+        p.hold = 0.36
         yield d.say('a10')
         yield d.say('a11')
       })(),
@@ -418,7 +418,7 @@ export function* bram(d: Director): Beat {
         yield d.say('s6', { mood: 'worried' })
         yield 1
         f.looking = false
-        d.cut(p, { dist: 3.1 }, 0.4)
+        d.cut(p, { dist: 3.1 })
         yield 0.4
         yield d.say('s7')
         yield d.say('s8')

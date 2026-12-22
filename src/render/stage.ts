@@ -328,7 +328,7 @@ export class Stage {
   warmth = 0
   /** Out in broad daylight: the corners of the picture stay bright. */
   day = 0
-  bloom = 0.9
+  bloom = 0.58
   shafts = 0.5
   grain = 0.016
   flash = 0

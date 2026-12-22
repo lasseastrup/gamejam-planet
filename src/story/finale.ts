@@ -611,9 +611,10 @@ function* waking(s: Stage): Beat {
       yield 0.7
       yield d.say('w8')
       yield 0.5
-      crane.cut(pose([-24, 13.5, -40], [2, -1, -12], 50))
-      crane.go(pose([-20, 12.5, -42.5], [1, -1, -13], 50), 5)
-      yield 2.1
+      // Four holes, five faces.
+      crane.cut(pose([25.6, 8.4, -6.6], [-2, -1.8, -17], 53))
+      crane.go(pose([27.4, 6.2, -8.6], [-2, -1.6, -17.6], 51), 5)
+      yield 2.6
 
       // ---- it takes a moment
       search.stop()

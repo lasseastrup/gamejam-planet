@@ -25,7 +25,7 @@ export function* honey(d: Director, c: Company): Beat {
   yield d.once('sip', function* () {
     d.music('honey', 0.15)
     yield d.here('honey')
-    p.hold = 0.46
+    p.hold = 0.4
     d.ui?.arrive('Honeyvale', 'No refreshments', p.living.who.colour)
     p.hungry = false
     f.express('sleepy')
@@ -36,7 +36,7 @@ export function* honey(d: Director, c: Company): Beat {
     yield 0.4
     yield d.say('d3')
     yield d.say('d4')
-    p.hold = null
+    // And it stays exactly this hot until somebody does something about it.
     const off = g.on('grab', ({ thing }) => {
       if (thing.id === 'cloud' && thing.place.id === 'bram') d.talk.chat('b13', 200)
     })

@@ -40,7 +40,8 @@ const X = new T.Vector3(1, 0, 0),
 const qa = new T.Quaternion(),
   qb = new T.Quaternion(),
   va = new T.Vector3(),
-  vb = new T.Vector3()
+  vb = new T.Vector3(),
+  vc = new T.Vector3()
 
 interface Pose {
   centre: T.Vector3
@@ -155,6 +156,7 @@ export class Rig {
   }
   /** Be there already. */
   cut(s: Shot) {
+    this.fresh = true
     this.frame(s)
     for (const q of [
       this.yaw,
@@ -345,8 +347,11 @@ export class Rig {
       .multiply(qb.setFromAxisAngle(Y, wander(t, 3) * s * 0.035))
     cam.position.copy(Z).multiplyScalar(h.dist).applyQuaternion(qa).add(h.centre)
     cam.fov = roomy(fov + kick, cam.aspect, lerp(NARROW, 1.45 / back, this.far))
+    this.compose(cam.fov)
+    cam.fov = (Math.atan(Math.tan((cam.fov * Math.PI) / 360) * this.wider.step(dt)) * 360) / Math.PI
     const k = Math.tan((cam.fov * Math.PI) / 360) * h.dist
-    cam.position.add(va.set(-this.shiftX.x * k * cam.aspect, -this.shiftY.x * k, 0).applyQuaternion(qa))
+    const up = this.shiftY.x + this.lift.step(dt)
+    cam.position.add(va.set(-this.shiftX.x * k * cam.aspect, -up * k, 0).applyQuaternion(qa))
     const sky = this.above
     this.up = sky ? smooth(0.12, -0.85, this.pitch.x) * this.far : 0
     if (sky && this.up > 0) {
@@ -364,6 +369,37 @@ export class Rig {
     st.aperture = this.aperture.x * (1 - this.far)
     st.focus = lerp(st.focus, Math.max(0.2, h.dist - size * 0.92), ease(8, dt))
   }
+  /** Words go at the bottom. Mouths stay above the words, and eyes stay in the picture. */
+  private lift = new Spring(0, 9, 1)
+  private wider = new Spring(1, 9, 1)
+  private compose(fov: number) {
+    this.lift.to = 0
+    this.wider.to = 1
+    const plain = Math.max(Math.abs(this.aimX.to), Math.abs(this.aimY.to), Math.abs(this.aimZ.to)) < 0.07
+    if (this.locked && plain && !this.film && !this.trip && this.far < 0.1) {
+      const half = Math.tan((fov * Math.PI) / 360)
+      const at = (y: number) => {
+        va.set(0, y, Math.sqrt(1 - y * y)).applyMatrix4(this.place.living.ground.matrixWorld)
+        va.sub(this.here.centre).applyQuaternion(qb.copy(qa).invert())
+        return va.y / ((this.here.dist - va.z) * half)
+      }
+      // Only if we are face to face.
+      vb.set(0, 0, 1).transformDirection(this.place.living.ground.matrixWorld)
+      if (vb.dot(vc.copy(Z).applyQuaternion(qa)) > 0.55) {
+        const chin = at(-0.5),
+          lash = at(0.36)
+        const k = Math.max(1, (lash - chin) / 1.42)
+        this.wider.to = k
+        this.lift.to = clamp(-0.54 - chin / k - this.shiftY.to, 0, 0.4)
+      }
+    }
+    if (!this.fresh) return
+    this.fresh = false
+    this.lift.set(this.lift.to)
+    this.wider.set(this.wider.to)
+  }
+  /** Between one picture and the next there is nothing to be smooth about. */
+  private fresh = false
   /** Point the camera where the film says. Also at the very end of a frame, or cuts would come one picture late. */
   expose() {
     const m = this.film

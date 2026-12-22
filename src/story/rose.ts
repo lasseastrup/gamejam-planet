@@ -11,7 +11,7 @@ import type { PlanetId } from '../world/cast'
 import { fromLonLat } from '../world/sculpt'
 import { joins, spotOn } from './bram'
 import type { Company } from './company'
-import type { Director } from './director'
+import { DAY, type Director } from './director'
 import { over, race, type Beat } from './runner'
 
 const v = new T.Vector3(),
@@ -29,7 +29,7 @@ export function* rose(d: Director, c: Company): Beat {
     d.music('rose', 0.12)
     f.snap('asleep')
     yield d.here('rose')
-    p.hold = 0.44
+    p.hold = 0.38
     d.ui?.arrive('Rosewood', 'Do not disturb', L.who.colour)
     const doze = d.runner.run(snore(d, p))
     yield 1.9
@@ -84,7 +84,7 @@ export function* rose(d: Director, c: Company): Beat {
         yield d.say('r12')
         yield 0.8
       })(),
-      { light: 0.44 },
+      { light: 0.38 },
     )
   })
   c.manners.up.add('rose')
@@ -113,7 +113,7 @@ export function* rose(d: Director, c: Company): Beat {
         yield d.say('r18')
         yield 1.2
       })(),
-      { light: 0.46 },
+      { light: 0.4 },
     )
     d.talk.rest.R = 'happy'
     d.energy(0.4)
@@ -192,7 +192,7 @@ export function* rose(d: Director, c: Company): Beat {
         watch.stop()
         f.looking = false
       })(),
-      { hands: true, light: 0.4 },
+      { hands: true, light: 0.37 },
     )
     d.music('rose', 0.35)
     frog.solo = frog.mute = frog.fixed = false
@@ -213,7 +213,7 @@ export function* rose(d: Director, c: Company): Beat {
   // ---- the top one
   yield d.once('top', function* () {
     yield 1.4
-    yield d.scene(p, { dist: 3.1, pitch: 0.05 }, high(d, p), { hands: true, light: 0.42, free: false })
+    yield d.scene(p, { dist: 3.1, pitch: 0.05 }, high(d, p), { hands: true, light: 0.36, free: false })
     yield d.scene(
       p,
       { dist: 3, pitch: 0.05, pace: 0.9 },
@@ -402,7 +402,7 @@ function* post(d: Director, c: Company): Beat {
       g.hand.enabled = false
       if (g.hand.held) g.hand.drop()
       const was = { phase: q.living.phase, hold: q.hold }
-      d.cut(q, a.shot, 0.42, false)
+      d.cut(q, a.shot, DAY, false)
       g.rig.frame({ dist: a.shot.dist! - 0.35, pace: 0.5 })
       F.express('happy')
       F.looking = false
@@ -458,7 +458,7 @@ function* post(d: Director, c: Company): Beat {
       )
 
       // Here it comes.
-      d.cut(p, { yaw: 0, dist: 3.7, pitch: 0.1, fov: 42, shift: [0, 0.04] }, 0.44)
+      d.cut(p, { yaw: 0, dist: 3.7, pitch: 0.1, fov: 42, shift: [0, 0.04] }, 0.38)
       g.hand.post = null
       g.hand.enabled = true
       f.express(i ? 'curious' : 'cross')
@@ -515,7 +515,7 @@ function* post(d: Director, c: Company): Beat {
         shift: [0, 0.14],
         pace: 0.9,
       })
-      p.hold = 0.44
+      p.hold = 0.38
       yield 0.55
       yield d.say(a.thanks)
       landed++

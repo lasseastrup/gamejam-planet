@@ -37,6 +37,8 @@ export interface Ask {
 }
 
 const v = new T.Vector3()
+/** The time of day at which people look their best: light from one side, and a nose with a shadow. */
+export const DAY = 0.36
 /** Face to face, with room underneath for the words. */
 export const portrait: Shot = {
   yaw: 0,
@@ -137,7 +139,7 @@ export class Director implements Part {
       if (g.hand.held) g.hand.drop()
       g.hand.post = o.post ?? [-0.6, -0.34]
     }
-    p.hold = o.light ?? 0.42
+    p.hold = o.light ?? DAY
     g.rig.frame({ ...portrait, ...shot })
     p.living.face.looking = false
     try {
@@ -186,7 +188,7 @@ export class Director implements Part {
     }
   }
   /** Somebody else entirely, between one frame and the next. */
-  cut(p: Place, shot: Shot, light = 0.42, saucer = true) {
+  cut(p: Place, shot: Shot, light = DAY, saucer = true) {
     const g = this.game
     g.rig.jump(p, { ...portrait, ...shot })
     g.rig.locked = true
@@ -204,7 +206,7 @@ export class Director implements Part {
   /** A few words in passing: the player keeps their hands, but the light stays on. */
   *aside(p: Place, ...ids: string[]): Beat {
     const day = mod(p.living.phase, 1)
-    p.hold = day > 0.29 && day < 0.66 ? day : 0.42
+    p.hold = day > 0.29 && day < 0.66 ? day : DAY
     this.talk.scene++
     try {
       for (const id of ids) yield this.say(id)

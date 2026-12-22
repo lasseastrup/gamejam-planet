@@ -8,7 +8,7 @@ import type { Thing } from '../play/thing'
 import { Cosy, Ice } from '../render/ice'
 import { joins, over_ } from './bram'
 import type { Company } from './company'
-import type { Director } from './director'
+import { DAY, type Director } from './director'
 import { over, race, type Beat } from './runner'
 
 const v = new T.Vector3(),
@@ -51,7 +51,7 @@ export function* frost(d: Director, c: Company): Beat {
     yield d.once('frozen', function* () {
       d.music('frost', 0.12)
       yield d.here('frost')
-      p.hold = 0.44
+      p.hold = 0.38
       d.ui?.arrive('Frostholm', 'Closed for the winter. It has been a long winter', L.who.colour)
       yield 1.6
       yield d.say('f1')
@@ -110,6 +110,8 @@ export function* frost(d: Director, c: Company): Beat {
     ]
     let small: Thing | null = null
     let big = false
+    // Good light for trying things on.
+    p.hold = DAY
     yield race(
       d.ask({
         who: 'F',
@@ -201,6 +203,7 @@ export function* frost(d: Director, c: Company): Beat {
                 spread: 0.5,
               })
               f.express('surprise')
+              d.ui?.granted()
               yield 1.1
               g.rig.frame({ dist: 4.7, yaw: 0.22, pace: 0.5 })
               f.express('smug')
@@ -429,6 +432,7 @@ function* thaw(d: Director, ice: Ice): Beat {
   })()
   yield race(asked, watch)
   off()
+  d.ui?.granted()
   g.onHaul = null
   if (g.hand.tow) g.hand.tow = null
   if (d.sound) d.sound.strain = 0
@@ -449,8 +453,8 @@ function* thaw(d: Director, ice: Ice): Beat {
   g.hand.post = [-0.6, -0.34]
   L.spin = wrap(L.spin)
   const spin = L.spin
-  L.phase = 0.42
-  p.hold = 0.42
+  L.phase = 0.36
+  p.hold = 0.36
   d.runner.run(over(0.6, (k) => void (L.spin = spin * (1 - k))))
   f.looking = false
   f.express('surprise')

@@ -37,7 +37,7 @@ export function* lagoon(d: Director, c: Company): Beat {
   yield d.once('air', function* () {
     d.music('lagoon', 0.2)
     yield d.here('lagoon')
-    p.hold = 0.42
+    p.hold = 0.36
     d.ui?.arrive('Lagoon', 'Mostly sea', p.living.who.colour)
     yield 1.6
     yield d.say('l1')
@@ -85,7 +85,7 @@ export function* lagoon(d: Director, c: Company): Beat {
         yield d.say('l7')
         f.looking = false
       })(),
-      { hands: drop, light: 0.44 },
+      { hands: drop, light: 0.38 },
     )
     d.energy(0.4)
   })
