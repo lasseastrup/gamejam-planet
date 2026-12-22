@@ -4,6 +4,7 @@ import '@fontsource-variable/nunito/index.css'
 import '@fontsource/gaegu/latin-400.css'
 import '@fontsource/gaegu/latin-700.css'
 import './ui/ui.css'
+import './ui/panels.css'
 import './ui/old.css'
 import { Sound } from './audio/sound'
 import { newGame } from './core/save'
@@ -12,6 +13,7 @@ import type { TierName } from './render/tiers'
 import { Company } from './story/company'
 import { Director } from './story/director'
 import { story } from './story/story'
+import { Controls } from './ui/controls'
 import { h } from './ui/dom'
 import { Old } from './ui/old'
 import { UI } from './ui/ui'
@@ -40,6 +42,7 @@ async function start() {
   const fresh = !g.save.chapter
   if (fresh) c.old = new Old()
   c.furnish(g.places.get('bram')!)
+  const controls = new Controls(g, d, c, ui)
   await Promise.race([stocked, new Promise((r) => setTimeout(r, 12000))])
   // Draw a few frames behind the curtain, so shaders are warm.
   for (let i = 0; i < 3; i++) (g.step(1 / 60), g.draw(1 / 60)) // prettier-ignore
@@ -68,7 +71,7 @@ async function start() {
       : [h('h1', null, 'Pocket Industries'), h('button', { class: 'primary', id: 'go', onclick: () => void go(false) }, 'Carry on'), h('button', { class: 'plain', onclick: () => void go(true) }, 'Start again')]),
   )
   document.getElementById('go')!.focus({ preventScroll: true })
-  if (q.has('dev')) Object.assign(window, { g, d, c, sound, ui, ready: true })
+  if (q.has('dev')) Object.assign(window, { g, d, c, sound, ui, controls, ready: true })
 }
 start().catch((e) => {
   console.error(e)

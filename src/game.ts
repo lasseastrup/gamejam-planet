@@ -63,6 +63,8 @@ export class Game {
   time = 0
   /** Slow motion. */
   pace = 1
+  /** Somebody is leaning on the space bar. */
+  rush = 1
   /** 1 things, 2 clouds and moons, 3 worlds. */
   power = 1
   /** How awake the sun is. */
@@ -202,7 +204,7 @@ export class Game {
   }
 
   step(real: number) {
-    const dt = clamp(real, 0, 0.05) * this.pace
+    const dt = clamp(real, 0, 0.05) * this.pace * this.rush
     this.time += dt
     this.song.tick(clamp(real, 0, 0.05))
     const inp = this.input,
@@ -271,6 +273,8 @@ export class Game {
     p?.living.view.renderShadows(this.stage.renderer, this.stage.scene)
     this.stage.render(this.time, real)
     this.album.after(this.stage.renderer.domElement)
+    this.develop?.(this.stage.renderer.domElement)
+    this.develop = null
   }
   /** Whoever fills the picture, if anybody does. */
   get star(): Place | null {
@@ -301,6 +305,16 @@ export class Game {
     this.resize()
   }
 
+  /** Hold everything, and everybody's breath. */
+  halt(on: boolean) {
+    if (this.paused === on) return
+    this.paused = on
+    this.lastDraw = 0
+    this.emit('halt', { on })
+  }
+  /** Straight after the next picture has been drawn, while it is still there to be copied. */
+  develop: ((c: HTMLCanvasElement) => void) | null = null
+
   loop = (now: number) => {
     const real = this.lastDraw ? (now - this.lastDraw) / 1000 : 1 / 60
     this.lastDraw = now
@@ -308,6 +322,9 @@ export class Game {
       this.step(real)
       this.draw(real)
       this.govern(real)
+    } else {
+      this.input.poll(1 / 60)
+      this.input.clear()
     }
     requestAnimationFrame(this.loop)
   }

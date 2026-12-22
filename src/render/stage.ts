@@ -335,6 +335,8 @@ export class Stage {
   /** The same, but it fades by itself. */
   blink = 0
   readonly flashColor = new T.Color(1, 0.97, 0.9)
+  /** For people who would rather nothing flashed. */
+  calm = false
   fade = 0
   readonly fadeColor = new T.Color(0, 0, 0)
   /** Closing circle, 0 = shut, 2 = open. */
@@ -672,7 +674,7 @@ export class Stage {
     f.uAoOn.value = ao ? 0.75 : 0
     f.uTime.value = time
     f.uExposure.value = this.exposure
-    f.uFlash.value = Math.max(this.flash, this.blink)
+    f.uFlash.value = Math.max(this.flash, this.blink * (this.calm ? 0.2 : 1))
     f.uFade.value = this.fade
     f.uIris.value = this.iris
     f.uAspect.value = cam.aspect

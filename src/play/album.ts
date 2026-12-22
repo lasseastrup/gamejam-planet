@@ -52,11 +52,18 @@ export class Album {
   mine(caption: string) {
     this.due = { id: 'mine' + Date.now().toString(36), caption, at: 0, mine: true }
   }
+  /** One that has been taken properly, with a camera. */
+  post(picture: HTMLCanvasElement, caption: string) {
+    this.keep({ id: 'mine' + Date.now().toString(36), caption, at: 0, mine: true }, picture)
+  }
   /** Straight after a picture has been drawn, while it is still there to be copied. */
   after(canvas: HTMLCanvasElement) {
     const d = this.due
     if (!d || this.game.time < d.at) return
     this.due = null
+    this.keep(d, canvas)
+  }
+  private keep(d: { id: string; caption: string; mine: boolean; at: number }, canvas: HTMLCanvasElement) {
     try {
       const c = (this.small ??= Object.assign(document.createElement('canvas'), { width: W, height: H }))
       const x = c.getContext('2d')!

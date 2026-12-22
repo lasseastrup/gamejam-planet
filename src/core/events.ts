@@ -40,6 +40,9 @@ export interface Happenings {
   lineDone: { id: string }
   wish: { text: string | null }
   chapter: { name: string }
+  halt: { on: boolean }
+  /** Seen for the first time, just growing there. */
+  met: { id: string }
 }
 type Listener<K extends keyof Happenings> = (e: Happenings[K]) => void
 

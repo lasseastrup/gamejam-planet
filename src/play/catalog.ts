@@ -44,7 +44,7 @@ export interface Item {
 const table = `
 tree       | Tree              | Been here ages. Loves it.                      | .125 | marimba  | wood     | bram
 pine       | Pine              | Pining.                                        | .125 | xylo     | wood     | bram
-rock       | Rock              | Classic.                                       | .075 | bass     | kick     | bram
+rock       | Rock              | Hard to put into words.                        | .075 | bass     | kick     | bram
 flower     | Flower            | Opens at nine.                                 | .075 | glock    | triangle | bram
 mushroom   | Mushroom          | A fun guy. Sorry.                              | .075 | pizz     | bongo    | bram
 sheep      | Sheep             | Mostly jumper.                                 | .085 | baa      | baa      | bram   | animal
@@ -193,6 +193,23 @@ export function combine(a: string, b: string): string | null {
   const loose = book.get(key(a2, b)) ?? book.get(key(a, b2)) ?? book.get(key(a2, b2)) ?? null
   // Two big trees do not make a small one.
   return loose === a || loose === b ? null : loose
+}
+/** Anything with a door, or a chimney, or both. */
+const built = new Set(
+  'cottage treehouse village tower tearoom damphouse knitwear dairy windmill town bakery observatory campfire soup balloon rocket'.split(
+    ' ',
+  ),
+)
+export const indoors = (id: string) => built.has(id)
+/** Whose page it belongs on: wherever the furthest-travelled part of it came from. */
+export function belongs(id: string): PlanetId {
+  const it = items[id]
+  if (id === 'pyramid' || id === 'sphinx' || id === 'royalhive') return 'honey'
+  if (it?.from) return it.from
+  const r = recipe[id]
+  if (!r) return 'bram'
+  const [a, b] = r.map(belongs)
+  return a === 'bram' ? b : a
 }
 export const natural = Object.values(items)
   .filter((i) => i.from)

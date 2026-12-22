@@ -41,6 +41,8 @@ export class UI implements Part {
   /** Names on the map. */
   private tags = new Map<PlanetId, HTMLElement>()
   sound: Sound | null = null
+  /** Told when somebody wants to know more about something new. */
+  onCard: (id: string) => void = () => {}
   /** Nothing on screen at all. */
   private veiled = false
 
@@ -77,6 +79,8 @@ export class UI implements Part {
     const o = this.game.save.options
     document.documentElement.classList.toggle('big', o.big)
     document.documentElement.classList.toggle('calm', o.calm)
+    this.game.stage.calm = o.calm
+    this.speech.classList.toggle('off', !o.subtitles)
     document.documentElement.style.setProperty('--badge', this.game.save.colour)
   }
   get studio() {
@@ -175,15 +179,16 @@ export class UI implements Part {
       kicker: 'New trick',
       title: `${p.prefix}`,
       text: p.joke,
-      id: mod === 'electric' ? 'thunder' : mod,
+      id: mod,
     })
   }
   private next() {
     const c = this.cards.shift()
     if (!c) return
+    this.cardBox.onclick = () => this.onCard(c.id)
     this.cardFor = this.cards.length > 2 ? 2.2 : 4.2
     this.cardBox.replaceChildren(
-      h('img', { src: this.studio.portrait(c.id), alt: '' }),
+      h('img', { src: this.studio.portrait(c.id === 'electric' ? 'thunder' : c.id), alt: '' }),
       h('div', null, h('small', null, c.kicker), h('b', null, c.title), h('p', null, c.text)),
     )
     this.cardBox.classList.add('on')

@@ -3,7 +3,19 @@ import * as T from 'three'
 import { clamp } from '../core/util'
 
 export type Action = 'skip' | 'guide' | 'options' | 'photo' | 'map' | 'hint' | 'mute'
-const keys: Record<string, Action> = { Space: 'skip', Enter: 'skip', Tab: 'guide', KeyG: 'guide', Escape: 'options', KeyP: 'photo', KeyM: 'map', KeyF: 'map', KeyH: 'hint' }
+const keys: Record<string, Action> = {
+  Space: 'skip',
+  Enter: 'skip',
+  Tab: 'guide',
+  KeyG: 'guide',
+  Escape: 'options',
+  KeyP: 'photo',
+  KeyM: 'map',
+  KeyF: 'map',
+  KeyH: 'hint',
+}
+
+const nothing: ReadonlySet<string> = new Set()
 
 export class Input {
   /** -1..1, y up. */
@@ -21,6 +33,12 @@ export class Input {
   onPress: () => void = () => {}
   onRelease: (tap: boolean) => void = () => {}
   onAction: (a: Action) => void = () => {}
+  /** A gamepad, while there is something on the desk. */
+  onNudge: (x: number, y: number) => void = () => {}
+  /** True if whatever it was has been dealt with. */
+  onSelect: () => boolean = () => false
+  private space = false
+  private flicked = false
   /** Decides what a press on this spot means: true grabs, false turns the camera. */
   wants: () => boolean = () => false
   enabled = true
@@ -40,7 +58,10 @@ export class Input {
     const at = (e: PointerEvent) => {
       const r = el.getBoundingClientRect()
       const lift = e.pointerType === 'touch' ? 46 : 0
-      this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - lift - r.top) / r.height) * 2)
+      this.pointer.set(
+        ((e.clientX - r.left) / r.width) * 2 - 1,
+        1 - ((e.clientY - lift - r.top) / r.height) * 2,
+      )
     }
     el.addEventListener('pointerdown', (e) => {
       if (!this.enabled) return
@@ -122,6 +143,7 @@ export class Input {
       if (t?.matches?.('input,select,textarea') || e.metaKey || e.ctrlKey) return
       const onButton = t?.matches?.('button,a,[role=button]')
       if (onButton && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Tab')) return
+      if (e.code === 'Space') this.space = true
       if (!e.repeat && keys[e.code]) {
         if (e.code === 'Tab' && !this.enabled) return
         e.preventDefault()
@@ -132,8 +154,12 @@ export class Input {
         if (e.code.startsWith('Arrow')) e.preventDefault()
       }
     })
-    addEventListener('keyup', (e) => this.held.delete(e.code))
+    addEventListener('keyup', (e) => {
+      if (e.code === 'Space') this.space = false
+      this.held.delete(e.code)
+    })
     addEventListener('blur', () => {
+      this.space = false
       this.held.clear()
       this.fingers.clear()
       if (this.mode === 'act') this.finish(false)
@@ -159,9 +185,14 @@ export class Input {
     this.turnY += dy * k
   }
 
+  /** Somebody would like this to go a bit faster. */
+  get leaning() {
+    return this.space || this.pads.has(2)
+  }
+
   /** Once a frame, before anything reads it. */
   poll(dt: number) {
-    const h = this.held
+    const h = this.enabled ? this.held : nothing
     const on = (...c: string[]) => (c.some((k) => h.has(k)) ? 1 : 0)
     const k = 1.7 * dt
     this.turnX += (on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft')) * k
@@ -177,20 +208,38 @@ export class Input {
     const [lx, ly, rx, ry] = [0, 1, 2, 3].map((i) => dead(p.axes[i] ?? 0))
     const w = this.el.clientWidth || 1,
       ht = this.el.clientHeight || 1
-    if (lx || ly) {
+    if (!this.enabled) {
+      // Through a menu, a step at a time.
+      const big = Math.max(Math.abs(lx), Math.abs(ly)) > 0.5
+      const across = Math.abs(lx) > Math.abs(ly)
+      if (big && !this.flicked) this.onNudge(across ? Math.sign(lx) : 0, across ? 0 : Math.sign(ly))
+      this.flicked = big
+    } else if (lx || ly) {
       this.pad = this.moved = true
       const k = 1.5 * dt
       this.pointer.x = clamp(this.pointer.x + (lx * Math.abs(lx) * k * ht) / w, -0.98, 0.98)
       this.pointer.y = clamp(this.pointer.y - ly * Math.abs(ly) * k, -0.98, 0.98)
     }
-    this.turnX += rx * 2.2 * dt
-    this.turnY += -ry * 1.8 * dt
-    this.zoom += ((p.buttons[6]?.value ?? 0) - (p.buttons[7]?.value ?? 0)) * dt * 0.9
+    if (this.enabled) {
+      this.turnX += rx * 2.2 * dt
+      this.turnY += -ry * 1.8 * dt
+      this.zoom += ((p.buttons[6]?.value ?? 0) - (p.buttons[7]?.value ?? 0)) * dt * 0.9
+    }
     const now = new Set<number>()
     p.buttons.forEach((b, i) => b.pressed && now.add(i))
     const hit = (i: number) => now.has(i) && !this.pads.has(i)
     const let_ = (i: number) => !now.has(i) && this.pads.has(i)
-    if (hit(0) && this.enabled) {
+    if (!this.enabled) {
+      if (hit(12)) this.onNudge(0, -1)
+      if (hit(13)) this.onNudge(0, 1)
+      if (hit(14)) this.onNudge(-1, 0)
+      if (hit(15)) this.onNudge(1, 0)
+      if (hit(0)) this.onSelect()
+      if (hit(1)) this.onAction('options')
+      this.pads = now
+      return
+    }
+    if (hit(0)) {
       this.pad = true
       this.startAt = performance.now()
       this.far = 0

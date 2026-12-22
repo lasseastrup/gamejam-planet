@@ -332,3 +332,96 @@ export function postcard(picture: CanvasImageSource | null, caption: string, see
     c.restore()
   })
 }
+
+/** One to keep: a picture, what it says underneath, a stamp, and proof of posting. */
+export function card(picture: HTMLCanvasElement, caption: string, stamp: CanvasImageSource | null, seed = 1) {
+  const W = 1800,
+    H = 1290,
+    m = 62
+  const e = document.createElement('canvas')
+  e.width = W
+  e.height = H
+  const c = e.getContext('2d')!
+  // Wavy, like the edges of a proper one.
+  c.fillStyle = '#fffaf0'
+  c.beginPath()
+  const r = 13
+  for (let x = r; x < W - r; x += r * 2) c.arc(x + r, r * 1.2, r, Math.PI, 0)
+  for (let y = r; y < H - r; y += r * 2) c.arc(W - r * 1.2, y + r, r, -Math.PI / 2, Math.PI / 2)
+  for (let x = W - r; x > r; x -= r * 2) c.arc(x - r, H - r * 1.2, r, 0, Math.PI)
+  for (let y = H - r; y > r; y -= r * 2) c.arc(r * 1.2, y - r, r, Math.PI / 2, -Math.PI / 2)
+  c.fill()
+  const w = W - m * 2,
+    h = w * 0.6
+  c.drawImage(picture, m, m, w, h)
+  const glow = c.createLinearGradient(0, m, 0, m + h)
+  glow.addColorStop(0, 'rgba(255,244,214,.10)')
+  glow.addColorStop(1, 'rgba(255,190,120,.07)')
+  c.fillStyle = glow
+  c.fillRect(m, m, w, h)
+  c.fillStyle = '#333c70'
+  c.textAlign = 'left'
+  c.textBaseline = 'middle'
+  let size = 118
+  c.font = `700 ${size}px ${HAND}`
+  while (c.measureText(caption).width > w - 360 && size > 44) c.font = `700 ${(size -= 4)}px ${HAND}`
+  c.save()
+  c.translate(m + 26, m + h + (H - m - h) * 0.47)
+  c.rotate(-0.012 + (hash(seed) - 0.5) * 0.02)
+  c.fillText(caption, 0, 0)
+  c.restore()
+  // A stamp, stuck on by somebody in a hurry.
+  const sx = W - m - 118,
+    sy = m + h + 30
+  c.save()
+  c.translate(sx, sy)
+  c.rotate(0.05 + hash(seed + 3) * 0.05)
+  c.shadowColor = 'rgba(40,20,60,.35)'
+  c.shadowBlur = 14
+  c.shadowOffsetY = 5
+  c.fillStyle = '#fff'
+  c.beginPath()
+  for (let i = 0; i < 9; i++) c.arc(-90 + i * 22.5, -92, 9, Math.PI, 0)
+  for (let i = 0; i < 9; i++) c.arc(100, -82 + i * 22.5, 9, -Math.PI / 2, Math.PI / 2)
+  for (let i = 0; i < 9; i++) c.arc(90 - i * 22.5, 108, 9, 0, Math.PI)
+  for (let i = 0; i < 9; i++) c.arc(-100, 98 - i * 22.5, 9, Math.PI / 2, -Math.PI / 2)
+  c.fill()
+  c.shadowColor = 'transparent'
+  c.fillStyle = '#28356f'
+  c.fillRect(-82, -76, 164, 168)
+  if (stamp) c.drawImage(stamp, -66, -66, 132, 132)
+  c.fillStyle = '#ffd98a'
+  c.font = `400 25px ${LOUD}`
+  c.textAlign = 'center'
+  c.fillText('1 BISCUIT', 0, 78)
+  c.restore()
+  c.save()
+  c.translate(sx - 122, sy + 34)
+  c.rotate(-0.2 - hash(seed + 5) * 0.2)
+  c.strokeStyle = c.fillStyle = 'rgba(50,50,100,.62)'
+  c.lineWidth = 5
+  for (const q of [84, 58]) {
+    c.beginPath()
+    c.arc(0, 0, q, 0, 7)
+    c.stroke()
+  }
+  for (let i = -2; i <= 2; i++) {
+    c.beginPath()
+    for (let x = 84; x < 214; x += 6) c.lineTo(x, i * 19 + Math.sin(x * 0.075) * 7)
+    c.stroke()
+  }
+  c.font = `600 24px ${ROUND}`
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  const round = 'POCKET POST · POCKET POST · '
+  ;[...round].forEach((ch, i) => {
+    c.save()
+    c.rotate((i / round.length) * Math.PI * 2)
+    c.fillText(ch, 0, -71)
+    c.restore()
+  })
+  c.font = `700 44px ${HAND}`
+  c.fillText('today', 0, 2)
+  c.restore()
+  return e
+}

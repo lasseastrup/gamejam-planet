@@ -115,6 +115,7 @@ export class Rig {
   }
 
   shake(amount: number) {
+    if (this.game.save.options.calm) amount *= 0.12
     this.trauma = Math.min(1.4, Math.max(this.trauma, amount))
   }
 

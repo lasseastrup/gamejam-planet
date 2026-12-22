@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { BAR, BEAT, STEP } from '../core/clock'
 import { clamp, lerp, mod, smooth } from '../core/util'
-import type { Drum, Voice } from '../play/catalog'
+import { items, type Drum, type Voice } from '../play/catalog'
 import type { Thing } from '../play/thing'
 import type { Game, Part } from '../game'
 import { Engine, type Play } from './engine'
@@ -82,6 +82,8 @@ export class Sound implements Part {
   private chirpAt = 4
   /** Underwater, or inside a coat. */
   muffle = 0
+  /** Somebody has opened a book in front of the band. */
+  door = 0
   private muffler: BiquadFilterNode
   private tape: DelayNode
   private talking = 0
@@ -365,6 +367,18 @@ export class Sound implements Part {
         room: 0.6,
       })
   }
+  /** What one of these would sound like, if there were one here. */
+  sample(id: string) {
+    const it = items[id]
+    if (!it || !this.ready) return
+    const e = this.engine
+    const w = ways[it.voice]
+    const at = e.now + 0.02
+    ;[74, 78, 81].forEach((n, i) => {
+      if (it.voice === 'synth') e.tone({ from: 220 * (1 + i * 0.25), to: 180, time: 0.2, type: 'sawtooth', gain: 0.1, dark: 1800, at: at + i * 0.14, room: 0.4 })
+      else e.play(w.play, { note: n + (w.up ?? 0), at: at + i * 0.14, gain: w.gain * 0.8, len: w.len, attack: w.attack, room: 0.4, bus: 'effects' })
+    }) // prettier-ignore
+  }
   /** A light tick for buttons. */
   tick(kind: 'over' | 'press' | 'open' | 'close' = 'press') {
     const e = this.engine
@@ -597,7 +611,7 @@ export class Sound implements Part {
       s = g.saucer,
       t = this.engine.now
     this.score.update(dt)
-    const cut = lerp(20000, 420, Math.sqrt(clamp(this.muffle)))
+    const cut = lerp(20000, 420, Math.sqrt(clamp(Math.max(this.muffle, this.door * 0.55))))
     this.muffler.frequency.setTargetAtTime(cut, t, 0.12)
     if (this.hum) {
       const v = clamp(s.velocity.length() / Math.max(0.001, s.radius * 30), 0, 1.6)

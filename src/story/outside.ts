@@ -446,8 +446,9 @@ export function* giant(s: Stage): Beat {
     // ---- up we go
     looks(s, at(0, -30, -20))
     all(s, (p) => p.living.face.express('curious'))
-    crane.cut(pose([-66, 25, 50], [2, -10, -24], 60))
-    crane.go(pose([-58, 16, 62], [2, 2, -30], 62), 5)
+    her.glare = 0.42
+    crane.cut(pose([-54, 7, 24], [2, 3, -26], 56))
+    crane.go(pose([-46, 5, 38], [2, 4, -29], 57), 4.2)
     gi.haste = 1.9
     gi.palm.fill(1)
     gi.turn[0].set(0, -0.35, 0.4)
@@ -476,22 +477,32 @@ export function* giant(s: Stage): Beat {
     looks(s, at(0, 200, 0))
     let lift = 0
     const start = gi.group.position.clone()
-    crane.go(pose([-34, 4, 88], [0, 44, -70], 70), 3.6)
+    crane.go(pose([-34, 1, 84], [0, 42, -70], 69), 4.4)
     for (const [i, n] of [55, 59, 62, 67, 71, 74, 79, 83, 86, 91, 95, 98].entries())
       e?.play('harp', { note: n, at: e.now + 0.4 + i * 0.26, gain: 0.12 + i * 0.008, bus: 'things', room: 0.85, pan: -0.5 + i / 12 }) // prettier-ignore
     chord([55, 62, 67, 71, 74, 79], 0.14, 6, 3)
-    st.fadeColor.set('#fff4dc')
     yield over(4.6, (k) => {
       lift = k * k * (3 - 2 * k)
       b.sink = 460 * lift
       gi.group.position.set(0, lerp(start.y, start.y - 250, lift), lerp(start.z, start.z - 90, lift))
       b.day = lerp(0.6, 1.5, lift)
-      b.sky(lerp(0.07, 0.3, lift), lerp(0.09, 0.32, lift), lerp(0.13, 0.36, lift), 0.24)
-      st.fade = smooth(0.52, 0.97, k)
+      b.sky(lerp(0.07, 0.16, lift), lerp(0.09, 0.18, lift), lerp(0.13, 0.22, lift), lerp(0.24, 0.3, lift))
     })
-    yield 0.6
+    // And this is how that looks, from in here.
+    crane.go(pose([-36, 1, 92], [0, 45, -72], 68), 5)
+    yield 0.5
+    gi.blink()
+    e?.play('claves', { gain: 0.12, rate: 0.5, bus: 'effects', room: 0.7 })
+    yield 0.75
+    gi.tilt.to = -0.12
+    all(s, (p) => p.living.face.express('delight'))
+    yield 1.15
+    st.fadeColor.set('#fff4dc')
+    yield over(1.7, (k) => (st.fade = smooth(0, 1, k)))
+    yield 0.5
   }, { saucer: false }) // prettier-ignore
   b.end()
+  her.glare = 1
   film_(s)
 }
 /** Stay white until somebody puts something there to look at. */
