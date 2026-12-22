@@ -42,6 +42,8 @@ export class Director implements Part {
   asking: Ask | null = null
   /** How long the current wish has gone without progress. */
   stuck = 0
+  /** Who will have visitors. Everybody else is out. */
+  readonly open = new Set<PlanetId>(['bram'])
   private had = 0
   private hinted = 0
   private pulse = 0
@@ -54,6 +56,13 @@ export class Director implements Part {
   ) {
     this.talk = new Talk(game, sound, ui)
     game.parts.push(this)
+    game.mayVisit = (p) => {
+      if (this.open.has(p.id)) return true
+      p.living.squash.kick(0.6)
+      sound?.engine.play('wood', { gain: 0.4, rate: 0.7, bus: 'effects' })
+      this.talk.chat('z12', 8)
+      return false
+    }
   }
 
   place(id: PlanetId): Place {
@@ -122,6 +131,19 @@ export class Director implements Part {
         p.hold = null
         g.rig.free()
       }
+    }
+  }
+  /** A few words in passing: the player keeps their hands, but the light stays on. */
+  *aside(p: Place, ...ids: string[]): Beat {
+    const day = mod(p.living.phase, 1)
+    p.hold = day > 0.29 && day < 0.66 ? day : 0.42
+    this.talk.scene++
+    try {
+      for (const id of ids) yield this.say(id)
+      yield 0.25
+    } finally {
+      this.talk.scene--
+      p.hold = null
     }
   }
   /** Look somewhere else, without letting go of the camera. */

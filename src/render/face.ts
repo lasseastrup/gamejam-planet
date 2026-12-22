@@ -100,6 +100,20 @@ varying vec3 vLocal;
 varying vec3 vWorldPos;
 varying vec3 vNormal;
 
+// Five points, by Inigo Quilez' folding.
+float star5(vec2 p, float r, float rf) {
+  const vec2 k1 = vec2(0.809017, -0.587785);
+  const vec2 k2 = vec2(-0.809017, -0.587785);
+  p.x = abs(p.x);
+  p -= 2.0 * max(dot(k1, p), 0.0) * k1;
+  p -= 2.0 * max(dot(k2, p), 0.0) * k2;
+  p.x = abs(p.x);
+  p.y -= r;
+  vec2 ba = rf * vec2(-k1.y, k1.x) - vec2(0.0, 1.0);
+  float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);
+  return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
+}
+
 void main() {
   vec3 p = normalize(vLocal);
   vec3 g = normalize(uGaze);
@@ -132,10 +146,11 @@ void main() {
   float pr = clamp(0.47 + uPupil * 0.2, 0.2, 0.78);
   float pa = fwidth(r) * 1.2 + 0.01;
   iris = mix(vec3(0.012, 0.01, 0.018), iris, smoothstep(pr - pa, pr + pa + 0.03, r));
+  float st = 0.0;
   if (uStar > 0.01) {
-    float s = pow(abs(cos(a * 2.5 + 0.94)), 0.7);
-    float st = 1.0 - smoothstep(0.38, 0.44, r / mix(0.45, 1.0, s) * 0.62);
-    iris = mix(iris, vec3(1.9, 1.5, 0.7), st * uStar);
+    float sd = star5(qi, 0.74 * uStar, 0.46) - 0.05;
+    st = 1.0 - smoothstep(-0.03, 0.03, sd);
+    iris = mix(iris, vec3(1.0, 0.82, 0.42), st);
   }
   float inIris = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, rho);
   vec3 base = mix(white, iris, inIris);
@@ -169,6 +184,7 @@ void main() {
   float win2 = 1.0 - smoothstep(0.05, 0.09, length(rv.xy - vec2(0.42, -0.40)));
   float lit = 0.42 + 0.58 * smoothstep(-0.3, 0.3, sunDot);
   col += vec3(1.0, 0.99, 0.96) * (win * 1.15 + win2 * 0.35) * lit * mix(0.35, 1.0, ao);
+  col += vec3(1.5, 0.95, 0.3) * st * inIris * ao * 0.75;
   float fres = pow(1.0 - max(dot(N, V), 0.0), 4.0);
   col += sky * fres * 0.8 * ao;
   col += dawnLine(up, sunDot) * 0.4;

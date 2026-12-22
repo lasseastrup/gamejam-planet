@@ -28,7 +28,14 @@ export interface Happenings {
   moon: { place: Place; held: boolean }
   tow: { id: PlanetId; held: boolean }
   gift: { thing: Thing; to: Place; from: Place }
+  sprout: { thing: Thing }
   gone: { thing: Thing }
+  /** A shop has finished something. */
+  made: { thing: Thing; by: Thing }
+  smash: { thing: Thing }
+  chew: { place: Place; thing: Thing }
+  count: { thing: Thing; left: number }
+  launch: { thing: Thing }
   line: { id: string }
   lineDone: { id: string }
   wish: { text: string | null }

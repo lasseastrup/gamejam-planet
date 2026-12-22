@@ -8,7 +8,7 @@ import type { Thing } from '../play/thing'
 import type { Mod } from '../play/catalog'
 import type { Singer } from '../audio/theory'
 import { fromLonLat, lonLat } from '../world/sculpt'
-import type { Director } from './director'
+import { portrait, type Director } from './director'
 import { over, race, type Beat } from './runner'
 import { perch } from './opening'
 
@@ -112,24 +112,33 @@ export function* bram(d: Director): Beat {
     const sheep = p.things.find((t) => t.id === 'sheep' && t.awake) ?? put(p, 'sheep', p.dry(-0.75, 0.25))
     yield 0.6
     yield () => sheep.state === 'ground'
-    const [lon] = lonLat(sheep.dir.x, sheep.dir.y, sheep.dir.z)
+    const s = sheep.dir
+    const [lon, lat] = lonLat(s.x, s.y, s.z)
+    // Low down behind him, looking out at where the sun is going to be.
+    const out: [number, number, number] = [s.x * 0.98, s.y * 0.98 + 0.05, s.z * 0.98]
     yield d.scene(
       p,
-      { yaw: Math.abs(lon) < 1.5 ? lon * 0.55 : lon, pitch: 0.2, dist: 3.1, pace: 0.8 },
+      { yaw: lon + 0.5, pitch: lat * 0.5 + 0.02, dist: 1.02, aim: out, fov: 36, pace: 0.75, shift: [0, 0.02], aperture: 0.4 },
       (function* () {
-        yield d.dawnOn(sheep, 0.2)
+        yield d.dawnOn(sheep, 0.1)
+        d.sound?.voice(sheep, d.sound.engine.now + 0.05, 1.3)
+        sheep.hum(1.3, 1)
+        sheep.squash.kick(-4)
+        g.sparkle(sheep, 'dawn')
+        g.sparkle(sheep, 'dawn')
+        yield 1.7
+        g.rig.frame({ ...portrait, yaw: Math.abs(lon) < 1.5 ? lon * 0.42 : lon, pitch: 0.12, dist: 3, pace: 1.05 })
         f.looking = true
         f.lookAt.copy(over_(sheep))
-        d.sound?.voice(sheep, d.sound.engine.now + 0.05, 1.2)
-        sheep.hum(1.1, 1)
-        g.sparkle(sheep, 'dawn')
-        yield 1.5
         f.express('surprise')
+        p.hold = 0.36
+        yield 0.5
         yield d.say('a9')
+        p.hold = 0.42
         yield d.say('a10')
         yield d.say('a11')
       })(),
-      { hands: true },
+      { light: p.living.phase % 1 },
     )
   })
 
@@ -149,15 +158,13 @@ export function* bram(d: Director): Beat {
     })
     d.energy(0.42)
     yield 1
-    yield morning(d, p)
-    yield d.say('a13')
+    yield morning(d, p, 11, 'a13')
   })
 
   // ---- neighbours
   yield d.once('neighbours', function* () {
     yield 2.5
-    yield d.say('n1')
-    yield d.say('n2')
+    yield d.aside(p, 'n1', 'n2')
     const house = () => p.things.find((t) => t.item && t.state === 'ground' && ['cottage', 'village', 'tower', 'tearoom', 'damphouse', 'knitwear', 'dairy', 'windmill', 'town'].includes(t.id))
     yield d.ask({
       who: 'B',
@@ -179,8 +186,7 @@ export function* bram(d: Director): Beat {
       f.looking = true
       f.lookAt.copy(over_(h))
     }
-    yield d.say('n3')
-    yield d.say('n4')
+    yield d.aside(p, 'n3', 'n4')
     f.looking = false
   })
 
@@ -188,13 +194,19 @@ export function* bram(d: Director): Beat {
   yield d.once('hair', function* () {
     yield 3
     f.express('shy')
-    yield d.say('h1')
-    yield d.say('h2')
-    yield 0.7
-    d.sound?.beep('ask')
-    yield 0.9
-    yield d.say('h3')
-    yield d.say('h4')
+    yield d.scene(
+      p,
+      { dist: 2.9, pitch: 0.02, pace: 0.8 },
+      (function* () {
+        yield d.say('h1')
+        yield d.say('h2')
+        yield 0.7
+        d.sound?.beep('ask')
+        yield 0.9
+        yield d.say('h3')
+        yield d.say('h4')
+      })(),
+    )
     const hair = () => p.things.filter((t) => t.awake && t.state === 'ground' && treeish(t.id) && bald(t.dir) < 1.05)
     yield d.ask({
       who: 'B',
@@ -207,31 +219,44 @@ export function* bram(d: Director): Beat {
       solve: () => put(p, 'tree', v.set(...fromLonLat(Math.PI + (Math.random() - 0.5) * 0.6, 0.3 + (Math.random() - 0.5) * 0.4)).clone()),
     })
     // It takes.
-    for (let i = 0; i < 22; i++) {
-      const a = i * 2.4,
-        r = 0.045 + 0.075 * Math.sqrt(i)
-      const dir = new T.Vector3(...fromLonLat(Math.PI + (Math.cos(a) * r) / 0.95, 0.3 + Math.sin(a) * r))
-      if (p.nearest(dir, 0.07) || p.wet(dir)) continue
-      const t = p.spawn(i % 3 ? 'tree' : 'pine', dir)
-      t.mute = true
-      t.grow.x = 0.01
-      t.grow.to = 0.62 + 0.3 * Math.random()
-      t.grow.kick(3)
-      burst(p, t.pos, { kind: ['leaf', 'sparkle'], n: 5, colour: ['#9be15d', '#e6ff9a'], size: 0.022, speed: 0.4, up: 0.4, weight: 0.8, spin: 5 })
-      d.sound?.engine.play('marimba', { note: 62 + [0, 4, 7, 12, 14, 16, 19, 21, 24][i % 9], gain: 0.3, bus: 'things', room: 0.4 })
-      yield 0.075
-    }
-    d.mark('mane')
-    f.express('bliss')
-    yield d.say('h5')
+    yield d.scene(
+      p,
+      { yaw: Math.PI, pitch: 0.36, dist: 2.7, shift: [0, 0], pace: 1.15 },
+      (function* () {
+        yield 0.9
+        for (let i = 0; i < 26; i++) {
+          const a = i * 2.4,
+            r = 0.045 + 0.075 * Math.sqrt(i)
+          const dir = new T.Vector3(...fromLonLat(Math.PI + (Math.cos(a) * r) / 0.95, 0.3 + Math.sin(a) * r))
+          if (p.nearest(dir, 0.07) || p.wet(dir)) continue
+          const t = p.spawn(i % 3 ? 'tree' : 'pine', dir)
+          t.mute = true
+          t.grow.x = 0.01
+          t.grow.to = 0.62 + 0.3 * Math.random()
+          t.grow.kick(3)
+          burst(p, t.pos, { kind: ['leaf', 'sparkle'], n: 5, colour: ['#9be15d', '#e6ff9a'], size: 0.022, speed: 0.4, up: 0.4, weight: 0.8, spin: 5 })
+          d.sound?.engine.play('marimba', { note: 62 + [0, 4, 7, 12, 14, 16, 19, 21, 24][i % 9], gain: 0.3, bus: 'things', room: 0.4 })
+          yield 0.085
+        }
+        d.mark('mane')
+        yield 0.7
+        f.express('bliss')
+        g.rig.frame({ ...portrait, yaw: Math.PI * 2, dist: 2.8, pitch: 0.06, pace: 0.85 })
+        // A breeze in it.
+        const u = p.living.view.uniforms.uGust.value
+        d.runner.run(breeze(u))
+        yield 1.7
+        yield d.say('h5')
+        yield 0.4
+      })(),
+    )
     d.energy(0.58)
   })
 
   // ---- a thumpy bit
   yield d.once('beat', function* () {
     yield 3
-    yield d.say('t1')
-    yield d.say('t2')
+    yield d.aside(p, 't1', 't2')
     const up = () => p.orbiting.length
     const one = (function* (): Beat {
       yield () => up() > 0
@@ -261,7 +286,7 @@ export function* bram(d: Director): Beat {
     d.energy(0.75)
     yield d.beat(BAR, 1.5)
     yield BAR
-    yield d.say('t4')
+    yield d.aside(p, 't4')
   })
 
   // ---- the song
@@ -307,7 +332,7 @@ export function* bram(d: Director): Beat {
 }
 
 /** The sun comes over and everything standing in the way of it sings. */
-export function* morning(d: Director, p: Place, seconds = 11): Beat {
+export function* morning(d: Director, p: Place, seconds = 11, after?: string): Beat {
   const g = d.game,
     L = p.living
   const from = 0.1,
@@ -328,7 +353,16 @@ export function* morning(d: Director, p: Place, seconds = 11): Beat {
       })
       burst(p, v.set(0, 0.8, 0.8).normalize().multiplyScalar(1.3), { kind: ['star', 'sparkle', 'notes'], n: 24, colour: party, size: 0.03, speed: 0.8, up: 0.4, weight: 0.4, spin: 3, life: 1.6 })
       g.rig.frame({ yaw: 0, pitch: 0.08, dist: 3.2, pace: 0.9 })
+      if (!after) return
+      yield 0.5
+      yield d.say(after)
     })(),
   )
   void LOOP
+}
+
+/** Wind in the hair. */
+export function* breeze(u: T.Vector4, seconds = 3.6, strength = 0.35): Beat {
+  yield over(seconds, (k) => void u.set(0, 0.9, -1.1, -strength * Math.sin(k * Math.PI) * (0.8 + 0.2 * Math.sin(k * 40))))
+  u.w = 0
 }

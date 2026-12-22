@@ -159,7 +159,7 @@ vec3 skyLight(vec3 N, vec3 up, float sunDot) {
   // Pocket Industries also needs readable building sites on the night side.
   // Cool light from the opposite sky gives the clouds and forests relief.
   float moon = max(0.0, dot(N, -uSunDir));
-  vec3 night = vec3(0.16, 0.27, 0.53) * (0.68 + 0.84 * moon);
+  vec3 night = vec3(0.105, 0.225, 0.62) * (0.6 + 1.15 * moon);
   return mix(night, uSkyLight, day) * (0.55 + 0.45 * dot(N, up));
 }
 

@@ -49,7 +49,9 @@ void main() {
   vec3 dir = normalize(vLocalDir);
   float depth = seaAt(dir) - vData.x;
   if (depth < -0.004) discard;
-  float dz = max(depth, 0.0);
+  // Water that has been piled up by the tide stays clear enough to see who is underneath.
+  float heap = max(0.0, uTide.w * dot(dir, uTide.xyz) - 0.35);
+  float dz = max(depth, 0.0) / (1.0 + heap * 3.2);
 
   vec3 up = normalize(vWorldPos - uPlanetCenter);
   vec3 V = normalize(cameraPosition - vWorldPos);
@@ -146,7 +148,7 @@ void main() {
 #ifdef FLAT_SHADED
   float alpha = mix(0.82, 1.0, deepT);
 #else
-  float alpha = 1.0 - exp(-dz * mix(42.0, 5.0, uClarity));
+  float alpha = (1.0 - exp(-dz * mix(42.0, 5.0, uClarity))) * mix(1.0, 0.8, clamp(heap * 0.7, 0.0, 1.0));
   alpha = max(alpha, fres * 0.9);
 #endif
   if (uFoam > 0.001) {

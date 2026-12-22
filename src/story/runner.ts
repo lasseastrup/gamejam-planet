@@ -64,17 +64,22 @@ export const seconds = (s: number): Wait => {
   let t = 0
   return (dt) => (t += dt) >= s
 }
+/** Anything a beat can yield. */
+export type Doing = number | Wait | Beat
+function* just(b: Doing): Beat {
+  yield b
+}
 /** Everybody at once; over when the last one is. */
-export const all = (...beats: Beat[]): Wait => {
-  const t = beats.map((b) => new Task(b))
+export const all = (...beats: Doing[]): Wait => {
+  const t = beats.map((b) => new Task(just(b)))
   return (dt) => {
     for (const k of t) if (!k.done) k.step(dt)
     return t.every((k) => k.done)
   }
 }
 /** Everybody at once; over when the first one is. */
-export const race = (...beats: Beat[]): Wait => {
-  const t = beats.map((b) => new Task(b))
+export const race = (...beats: Doing[]): Wait => {
+  const t = beats.map((b) => new Task(just(b)))
   return (dt) => {
     for (const k of t) k.step(dt)
     if (!t.some((k) => k.done)) return false

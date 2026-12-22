@@ -1,4 +1,5 @@
 /** What is written on the screen. After the sneeze there is very little of it, and all of it is sewn on. */
+import { Vector3 } from 'three'
 import type { Game, Part } from '../game'
 import type { Through } from '../audio/engine'
 import type { Sound } from '../audio/sound'
@@ -6,8 +7,10 @@ import { clamp } from '../core/util'
 import { items, products, type Mod } from '../play/catalog'
 import { colours, names, type Line } from '../story/lines'
 import { Studio } from '../render/studio'
+import type { PlanetId } from '../world/cast'
 import { again, h, icon } from './dom'
 
+const at = new Vector3()
 export interface Card {
   kicker: string
   title: string
@@ -35,6 +38,8 @@ export class UI implements Part {
   readonly corner = h('nav', { id: 'corner', 'aria-label': 'Menu' })
   readonly buttons: Record<string, HTMLButtonElement> = {}
   private studioMade: Studio | null = null
+  /** Names on the map. */
+  private tags = new Map<PlanetId, HTMLElement>()
   sound: Sound | null = null
   /** Nothing on screen at all. */
   private veiled = false
@@ -175,6 +180,36 @@ export class UI implements Part {
       if (this.cardFor <= 0) this.cardBox.classList.remove('on')
     } else if (this.cards.length && !this.veiled && (this.cardFor -= dt) < -0.35) this.next()
     if (this.titleFor > 0 && (this.titleFor -= dt) <= 0) this.titleBox.classList.remove('on')
+    this.label()
+  }
+  /** Who has been woken up, and may be called by name. */
+  readonly known = new Set<PlanetId>(['bram'])
+  private label() {
+    const g = this.game
+    const on = g.rig.far > 0.55 && !this.veiled
+    for (const [id, p] of g.places) {
+      let t = this.tags.get(id)
+      const show = on && !p.secret && p.living.view.root.visible
+      if (!show) {
+        t?.classList.remove('on')
+        continue
+      }
+      if (!t) {
+        t = h('div', { class: 'tag label' })
+        t.style.setProperty('--thread', `color-mix(in srgb, ${p.living.who.colour} 60%, #6b3a20)`)
+        this.tags.set(id, t)
+        this.root.append(t)
+      }
+      const name = this.known.has(id) ? p.living.who.title : '?'
+      if (t.textContent !== name) t.textContent = name
+      const s = g.stage.project(at.copy(p.position))
+      const cam = g.stage.camera
+      const r = p.living.size / (p.position.distanceTo(cam.position) * Math.tan((cam.fov * Math.PI) / 360))
+      t.style.transform = `translate(-50%, 0) translate(${s.x * innerWidth}px, ${(1 - s.y) * innerHeight + r * innerHeight * 0.5 + 8}px)`
+      t.classList.toggle('on', s.z > 0)
+      const h0 = g.hand.hover
+      t.classList.toggle('hot', h0.kind === 'world' && h0.place === p)
+    }
   }
   show(...which: string[]) {
     for (const k of which) this.buttons[k].hidden = false

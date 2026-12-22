@@ -67,6 +67,8 @@ export class Thing {
   solo = false
   /** Has nothing to contribute to the music. */
   mute = false
+  /** Height in planet radii, for things that are not in the catalogue. */
+  own = 0
   /** Held at a fixed distance from the middle, and stays wherever it is left. Moons do this. */
   leash = 0
   /** How strong a beam it takes. */
@@ -104,11 +106,11 @@ export class Thing {
   }
   /** Height in planet radii, with everything it has been given. */
   get size() {
-    const base = this.item?.size ?? products[this.id as Mod]?.size ?? 0.1
+    const base = this.own || (this.item?.size ?? products[this.id as Mod]?.size ?? 0.1)
     return base * (this.mods.has('big') ? 2.3 : 1) * this.place.thingScale
   }
   get floats() {
-    return ((this.item?.floats ?? 0) + (this.mods.has('bubble') ? 0.09 : 0)) * this.place.thingScale
+    return ((this.item?.floats ?? (this.id === 'bubble' ? 0.2 : 0)) + (this.mods.has('bubble') ? 0.09 : 0)) * this.place.thingScale
   }
   get animal() {
     return !!this.item?.animal
@@ -180,6 +182,23 @@ export class Thing {
     if (mod === 'electric') u.uObj2.value.y = 1
     this.squash.kick(4)
     this.grow.kick(3)
+    return true
+  }
+
+  /** Without it after all. */
+  takeOff(mod: Mod) {
+    if (!this.mods.delete(mod)) return false
+    // Easier to undress completely and put the rest back on.
+    const rest = [...this.mods]
+    this.mods.clear()
+    for (const e of this.extras) {
+      e.removeFromParent()
+      e.traverse((o) => o instanceof T.Mesh && (o.material as T.Material).dispose())
+    }
+    this.extras.length = 0
+    this.bubble = null
+    this.toy.uniforms.uObj2.value.set(0, 0, 0, this.toy.uniforms.uObj2.value.w)
+    for (const m of rest) this.give(m)
     return true
   }
 

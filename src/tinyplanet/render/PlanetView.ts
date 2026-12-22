@@ -14,7 +14,7 @@ import { createRingGeometry, createRingMaterial } from './materials/rings';
 import { createTerrainMaterial } from './materials/terrain';
 import { cloudPuffGeometry, propGeometry, propMatrix, shadowGeometry } from './propGeometry';
 import type { QualityDefines } from './quality';
-import { SHADOW_LAYER, SunShadow } from './SunShadow';
+import { idleShadow, SHADOW_LAYER, SunShadow } from './SunShadow';
 
 const DEG = Math.PI / 180;
 
@@ -469,10 +469,19 @@ export class PlanetView {
     } else {
       this.sunShadow = new SunShadow(size);
     }
-    this.uniforms.uShadowMap.value = this.sunShadow ? this.sunShadow.texture : null;
+    this.restShadows();
     // With real shadows the contact discs only darken where props meet the ground.
     this.shadowMat.uniforms.uOffset.value = size ? 0 : 0.35;
     this.shadowMat.uniforms.uStrength.value = size ? 0.4 : 0.75;
+  }
+
+  /** Nobody is close enough to notice: do without the shadow map until the next renderShadows(). */
+  restShadows(): void {
+    const u = this.uniforms;
+    if (u.uShadowMap.value === idleShadow) return;
+    u.uShadowMap.value = idleShadow;
+    // Every lookup lands outside the map, which counts as lit.
+    u.uShadowMatrix.value.makeScale(0, 0, 0).setPosition(9, 9, 9);
   }
 
   /**
@@ -491,6 +500,7 @@ export class PlanetView {
     radius = Math.max(radius, this.shadowReach);
     if (this.puffs?.visible) radius = Math.max(radius, 1 + p.cloudAltitude + 0.05);
     sh.render(renderer, scene, u.uPlanetCenter.value, u.uSunDir.value, (radius + 0.02) * this.worldScale);
+    u.uShadowMap.value = sh.texture;
     u.uShadowMatrix.value.copy(sh.matrix);
     u.uShadowTexel.value.set(1 / sh.mapSize, sh.texelWorld);
   }

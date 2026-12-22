@@ -113,8 +113,9 @@ export class Hand {
       this.fresh = false
       return
     }
-    // Nothing falls out of the sky while you are looking at the map.
+    // Nothing falls out of the sky while you are looking at the map. Let go over somebody to deliver it.
     if (g.rig.far > 0.3 || g.rig.travelling) {
+      if (this.hover.kind === 'world' && g.rig.far > 0.5) g.visit(this.hover.place)
       return
     }
     this.drop()
@@ -323,8 +324,10 @@ export class Hand {
       ground = place.living.ground
     const low = this.miss < 1.12 && g.rig.far < 0.3 && !g.rig.travelling
     const goal = this.goal
-    if (t.leash && low) goal.copy(this.dir).multiplyScalar(t.leash)
-    else {
+    if (t.leash && low) {
+      // Out in front of wherever the pointer is, not on top of it.
+      goal.copy(this.dir).multiplyScalar(t.leash)
+    } else {
       goal.copy(this.spot)
       ground.updateWorldMatrix(true, false)
       ground.worldToLocal(goal)
@@ -332,6 +335,7 @@ export class Hand {
         const lift = 0.055 + Math.min(0.05, t.size * 0.2)
         goal.setLength(Math.max(goal.length(), place.floor(this.dir)) + lift)
       }
+      if (t.leash) goal.setLength(t.leash)
     }
     const before = vc.copy(t.pos)
     t.pos.lerp(goal, ease(t.leash ? 7 : 20, dt))

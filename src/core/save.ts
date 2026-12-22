@@ -31,6 +31,10 @@ export interface Save {
   moved: Partial<Record<PlanetId, [number, number, number]>>
   options: Options
   played: number
+  /** Where it has rained on Honey. */
+  rain?: string
+  /** Where somebody left Lagoon's moon. */
+  moon?: [number, number, number]
 }
 const KEY = 'pocket-industries-2'
 const blank = (): Save => ({

@@ -3,6 +3,13 @@ import * as THREE from 'three';
 /** Objects on this layer cast sun shadows (terrain, props, puffy clouds). */
 export const SHADOW_LAYER = 2;
 
+/** One lit texel, for planets that are doing without. (An unset shadow sampler is an error in WebGL.) */
+export const idleShadow = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+idleShadow.format = THREE.DepthFormat;
+idleShadow.compareFunction = THREE.LessEqualCompare;
+idleShadow.minFilter = idleShadow.magFilter = THREE.LinearFilter;
+idleShadow.needsUpdate = true;
+
 /**
  * A directional shadow map for the sun: an orthographic depth render of the shadow casters,
  * sampled with hardware PCF (sampler2DShadow) by the planet shaders via `sunShadowMap()`.

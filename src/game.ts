@@ -228,6 +228,7 @@ export class Game {
 
   draw(real: number) {
     const L = this.place.living
+    for (const p of this.places.values()) if (p.living !== L || this.rig.far >= 0.9) p.living.view.restShadows()
     if (this.rig.far < 0.9) L.view.renderShadows(this.stage.renderer, this.stage.scene)
     this.stage.render(this.time, real)
   }

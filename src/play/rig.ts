@@ -59,6 +59,8 @@ export class Rig {
   readonly shiftX = new Spring(0, 10, 1)
   readonly shiftY = new Spring(0, 10, 1)
   readonly aperture = new Spring(0.22, 10, 1)
+  /** Which way we look at the map from. */
+  readonly round = new Spring(0, 40, 1)
   /** The story has the camera; hands off. */
   locked = false
   /** You may look round a little, but not wander off. */
@@ -160,6 +162,7 @@ export class Rig {
     return distFor(this.zoom.x)
   }
   stepBack() {
+    this.round.set(0)
     this.zoom.k = 7
     this.zoom.c = 2 * Math.sqrt(7)
     this.zoom.to = 1
@@ -195,14 +198,13 @@ export class Rig {
     const da = Number.isNaN(this.lastA) ? 0 : wrap(a - this.lastA)
     this.lastA = a
     this.far = smooth(EDGE, 1, this.zoom.x)
-    // Out here the sky stands still and the worlds turn.
-    this.yaw.x -= da * this.far
-    this.yaw.to -= da * this.far
+    void da
 
     this.spinX *= Math.exp(-dt * 7)
     this.spinY *= Math.exp(-dt * 7)
     if (!this.locked) {
-      this.yaw.to += this.spinX * dt
+      this.yaw.to += this.spinX * dt * (1 - this.far)
+      this.round.to = clamp(this.round.to + this.spinX * dt * this.far, -1.1, 1.1)
       this.pitch.to = clamp(this.pitch.to + this.spinY * dt, lerp(-1.35, 0.12, this.far), 1.4)
       const l = this.tether
       if (l) {
@@ -210,13 +212,15 @@ export class Rig {
         this.pitch.to = l.pitch + clamp(this.pitch.to - l.pitch, -l.reach, l.reach)
       }
     }
-    for (const q of [this.yaw, this.pitch, this.zoom, this.aimX, this.aimY, this.aimZ, this.roll, this.shiftX, this.shiftY, this.aperture]) q.step(dt)
+    for (const q of [this.yaw, this.pitch, this.zoom, this.aimX, this.aimY, this.aimZ, this.roll, this.shiftX, this.shiftY, this.aperture, this.round]) q.step(dt)
     const fov = this.fov.step(dt)
 
     const h = this.here
     const size = L.size
     h.tilt.copy(L.lean).slerp(qa.identity(), this.far)
+    // The map is always the same way up, whichever side of somebody you left from.
     h.heading = a + this.yaw.x
+    if (this.far > 0) h.heading += wrap(this.round.x - h.heading) * this.far
     h.pitch = this.pitch.x
     va.set(this.aimX.x, this.aimY.x, this.aimZ.x).multiplyScalar(size).applyQuaternion(L.view.root.quaternion).add(L.position)
     h.centre.copy(va).lerp(this.wide.centre, this.far)

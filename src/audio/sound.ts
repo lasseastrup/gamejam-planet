@@ -398,6 +398,36 @@ export class Sound implements Part {
       this.pop(0, 0.45)
       e.whoosh({ from: 700, to: 2600, time: 0.3, gain: 0.3, attack: 0.01 })
     })
+    g.on('made', ({ thing, by }) => {
+      const pan = this.where(by)
+      this.pop(0, 0.3, pan)
+      e.play('dink', { gain: 0.4, bus: 'effects', pan, rate: 1.1, at: e.now + 0.04 })
+      e.play('dink', { gain: 0.3, bus: 'effects', pan, rate: 1.47, at: e.now + 0.13 })
+      e.tone({ from: 240, to: 620, time: 0.18, type: 'triangle', gain: 0.2, pan: this.where(thing) })
+    })
+    g.on('sprout', ({ thing }) => {
+      const pan = this.where(thing)
+      if (thing.id === 'bubble') return e.play('bubbles', { gain: 0.3, bus: 'effects', pan })
+      if (thing.id === 'ice') return e.play('glock', { note: nearest(chordAt(here()), 91), gain: 0.16, bus: 'effects', pan, room: 0.6 })
+      e.play('harp', { note: nearest(chordAt(here()), 74 + Math.random() * 14), gain: 0.22, bus: 'effects', pan, room: 0.5 })
+    })
+    g.on('smash', ({ thing }) => {
+      const pan = this.where(thing)
+      e.play('smash', { gain: 0.6, bus: 'effects', pan, rate: 1.15 })
+      ;[96, 91, 88, 84, 79].forEach((n, i) => e.play('glock', { note: nearest(chordAt(here()), n), at: e.now + 0.05 + i * 0.05, gain: 0.2, bus: 'effects', pan, room: 0.7 }))
+    })
+    g.on('chew', ({ place, thing }) => {
+      const pan = this.where(thing) * 0.5
+      const low = place.id === 'frost' ? 0.7 : 1
+      e.play('spoons', { gain: 0.4, bus: 'effects', pan, rate: 0.62 * low + Math.random() * 0.12 })
+      e.tone({ from: 210 * low, to: 120 * low, time: 0.12, type: 'triangle', gain: 0.25, pan })
+    })
+    g.on('count', ({ thing, left }) => e.tone({ from: 440, to: 440, time: 0.14, type: 'square', gain: 0.06 + 0.02 * (3 - left), pan: this.where(thing), dark: 1800 }))
+    g.on('launch', ({ thing }) => {
+      const pan = this.where(thing)
+      e.play('thunder', { gain: 0.35, bus: 'effects', pan, rate: 1.4 })
+      e.whoosh({ from: 300, to: 3200, time: 1.6, gain: 0.5, attack: 0.05, pan, room: 0.5 })
+    })
     g.on('zoom', ({ far }) => far && e.whoosh({ from: 300, to: 1500, time: 1.3, gain: 0.22, room: 0.6 }))
     g.on('leave', () => {
       e.whoosh({ from: 260, to: 2100, time: 2, gain: 0.32, attack: 0.9, room: 0.7 })

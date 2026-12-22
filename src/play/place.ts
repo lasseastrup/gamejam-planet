@@ -53,6 +53,8 @@ export class Place {
   /** Slightly offsets the day from the music, for a pretty light during conversations. */
   dayOffset = 0
   hold: number | null = null
+  /** The sea is on the move: everything standing on it goes up and down. */
+  restless = false
 
   constructor(
     readonly game: Game,
@@ -117,10 +119,11 @@ export class Place {
 
   // ---------------------------------------------------------------- things
 
-  spawn(id: string, dir: T.Vector3, o: { awake?: boolean; drop?: number; geometry?: T.BufferGeometry; mods?: Mod[] } = {}) {
+  spawn(id: string, dir: T.Vector3, o: { awake?: boolean; drop?: number; geometry?: T.BufferGeometry; mods?: Mod[]; own?: number } = {}) {
     const t = new Thing(id, this, o.geometry)
     this.things.push(t)
     t.awake = o.awake ?? false
+    t.own = o.own ?? 0
     t.stand(dir)
     for (const m of o.mods ?? []) t.give(m)
     if (o.drop) {
@@ -472,6 +475,7 @@ export class Place {
         t.leanX.to = 0
         t.leanZ.to = 0
       }
+      else if (this.restless && t.state === 'ground') t.pos.copy(t.dir).multiplyScalar(this.floor(t.dir) + t.floats)
       if (t.state !== 'gone') t.update(dt, time)
     }
     this.sparks.update(dt)

@@ -6,9 +6,8 @@ import './ui/old.css'
 import { Sound } from './audio/sound'
 import { newGame } from './core/save'
 import { Game } from './game'
-import { Flotsam } from './play/flotsam'
-import { Folk } from './play/folk'
 import type { TierName } from './render/tiers'
+import { Company } from './story/company'
 import { Director } from './story/director'
 import { story } from './story/story'
 import { h } from './ui/dom'
@@ -32,16 +31,13 @@ async function start() {
   const sound = q.has('silent') ? null : new Sound(g)
   const stocked = sound ? sound.stock().then(() => step(1)) : Promise.resolve()
   void sound?.engine.prepare('o1')
-  const flotsam = new Flotsam(g),
-    folk = new Folk(g)
-  const fresh = !g.save.chapter
-  const old = fresh ? new Old() : null
   const ui = new UI(g)
   ui.sound = sound
   const d = new Director(g, sound, ui)
-  const place = g.places.get('bram')!
-  place.restore(g.save.things.bram, g.save.taken.bram)
-  folk.settle(place)
+  const c = new Company(g, d)
+  const fresh = !g.save.chapter
+  if (fresh) c.old = new Old()
+  c.furnish(g.places.get('bram')!)
   await Promise.race([stocked, new Promise((r) => setTimeout(r, 12000))])
   // Draw a few frames behind the curtain, so shaders are warm.
   for (let i = 0; i < 3; i++) (g.step(1 / 60), g.draw(1 / 60)) // prettier-ignore
@@ -57,7 +53,9 @@ async function start() {
     boot.classList.add('gone')
     setTimeout(() => boot.remove(), 900)
     canvas.focus({ preventScroll: true })
-    d.runner.run(story(d, { old, flotsam, folk }))
+    d.runner.run(story(d, c))
+    // Everybody else is made in the background, once things have settled down.
+    setTimeout(() => void c.summon(), fresh ? 9000 : 1200)
     // Tests move the clock along themselves.
     if (!q.has('still')) requestAnimationFrame(g.loop)
   }
@@ -68,7 +66,7 @@ async function start() {
       : [h('h1', null, 'Pocket Industries'), h('button', { class: 'primary', id: 'go', onclick: () => void go(false) }, 'Carry on'), h('button', { class: 'plain', onclick: () => void go(true) }, 'Start again')]),
   )
   document.getElementById('go')!.focus({ preventScroll: true })
-  if (q.has('dev')) Object.assign(window, { g, d, sound, ui, ready: true })
+  if (q.has('dev')) Object.assign(window, { g, d, c, sound, ui, ready: true })
 }
 start().catch((e) => {
   console.error(e)

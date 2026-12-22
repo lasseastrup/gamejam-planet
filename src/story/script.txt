@@ -51,6 +51,8 @@ b9|B|wince|That's my eye. I use that.|[mild] That's my eye. I use that.
 b10|B|shy|That's my nose. We've been through this.|[patient] That's my nose. We've been through this.
 b11|B|sleepy|One sheep. Two sheep. Three sheep. Four...|[getting sleepier and sleepier] One sheep. Two sheep. Three... sheep. Four... [snores softly]
 b12|B|surprise|I wasn't asleep!|[waking with a start] I wasn't asleep!
+b13|B|happy|Take a cloud, by all means. I'm never short of a cloud.|[generous, chuckling] Take a cloud, by all means. I'm never short of a cloud.
+b14|B|curious|A hat? For Frost? You'll want a sheep, and a house for it to work in.|[thinking it through] A hat? For Frost? You'll want a sheep, and... a house for it to work in.
 n1|B|tender|There used to be people, you know. Little ones. With hats.|[remembering] There used to be people, you know. Little ones. With hats.
 n2|B|curious|I think they were made out of... a tree and a rock?|[unsure] I think they were made out of... a tree, and a rock?
 n3|B|delight|Oh! They've come with furniture.|[touched, delighted] Oh! They've come with furniture.
@@ -95,6 +97,8 @@ l17|M|tender|That's two. That's... I'm only counting. For the form.|[voice catch
 l18|L|happy|I never forget a face. Who are you?|[confident, then lost] I never forget a face. [polite] Who are you?
 l19|L|curious|You can put things in bubbles, you know. They like it.|[helpful, dreamy] You can put things in bubbles, you know. They like it.
 l20|L|surprise|Was that the moon?|[mildly surprised] Was that the moon?
+l21|L|happy|Blbl bl, blblblbl! Blbl blbl?|[gurgling underwater, making friendly small talk] Blubba blub, blubbablubba! Blubba blub?
+l22|L|curious|Is it me, or is it dry in here?|[dreamy, puzzled] Is it me, or is it dry in here?
 
 # --- Honey
 d1|M|calm|This one's marked "inert". It's just sand. ...It's giving me a look.|[reading] This one's marked, inert. It's just sand. [uneasy] It's giving me a look.
@@ -116,6 +120,7 @@ d16|M|tender|Three. ...I've got something in my eye. Carry on.|[tearful, coverin
 d17|H|cross|Careful. That's vintage.|[warning, playful] Careful. That's vintage.
 d18|H|smug|Is that for me? It's always for me.|[pleased] Is that for me? It's always for me.
 d19|H|delight|Look at me. No, really. Look at me.|[glorying] Look at me. No, really. Look at me.
+d20|H|smug|For Frost? It'll want to be bigger than that, darling. Put some jelly on it.|[amused southern diva] For Frost? It'll want to be bigger than that, darling. Put some jelly on it.
 
 # --- Frost
 f1|M|worried|I'm reading one frown.|[nervous] I'm reading... one frown.
@@ -140,6 +145,7 @@ f19|F|sad|...Miss Rose.|[deep, tender] Miss Rose.
 f20|M|tender|Four. That's four. Nobody's ever found four.|[breathless, awed] Four. That's four. [whispers] Nobody's ever found four.
 f21|F|cross|No.|[deep] No.
 f22|M|happy|Nobody weighs a planet, do they. I thought he'd be heavier.|[impressed, chatty] Nobody weighs a planet, do they. I thought he'd be heavier.
+f23|F|cross|Small.|[deep, flat, disappointed] Small.
 
 # --- Rose
 r1|R|asleep|I'm asleep.|[young, theatrical, obviously awake] I'm asleep.
@@ -165,6 +171,11 @@ r20|R|delight|I did it! Did you hear that? I did the top one!|[ecstatic, breathl
 r21|R|worried|So why isn't she coming up?|[joy fading] So... why isn't she coming up?
 r22|R|cross|I saw that.|[sing-song, smug] I saw that.
 r23|R|sad|Is this somebody's? People keep putting things on me.|[melancholy, theatrical] Is this somebody's? People keep putting things on me.
+r24|M|happy|Right. Nobody move. I've got everybody's number.|[determined, brisk] Right. Nobody move. I've got everybody's number.
+r25|B|happy|Rose! It's Bram! Catch!|[shouting cheerfully from far away] Rose! It's Bram! Catch!
+r26|L|curious|Rose! I've wrapped you something! I forget what!|[calling out from far away, dreamy] Rose! I've wrapped you something! I forget what!
+r27|H|delight|Heads UP, darling!|[shouting gleefully from far away, southern diva] Heads UP, darling!
+r28|F|shy|Rose. ...Here.|[deep, shy, calling out] Rose. [pause] Here.
 
 # --- Act three
 z1|B|happy|All together, then. Somebody put us in a line.|[brave, bright] All together, then. Somebody put us in a line.
@@ -177,6 +188,8 @@ z7|H|tender|Always took the minutes.|[fond] Always took the minutes.
 z8|R|sad|She used to count us in.|[soft] She used to count us in.
 z9|B|worried|What did she sing? It was only three notes. Mo! Mo, can you hear us?|[calling into the dark] What did she sing? It was only three notes. [calling] Mo! Mo, can you hear us?
 z10|M|shock|I've... I've got another call.|[barely holding together] I've... I've got another call.
+z11|M|happy|You've found the map! Nobody ever looks at the map.|[delighted] You've found the map! Nobody ever looks at the map.
+z12|M|calm|No answer. I've rung and rung.|[wistful, brisk] No answer. I've rung, and rung.
 m1|M|worried|You're not supposed to be here. This is a staff area.|[small, caught] You're not supposed to be here. This is a staff area.
 m2|M|shy|...Hello, Beep.|[giving up, gentle] Hello, Beep.
 m3|M|sad|It's not much of a Head Office, is it.|[rueful] It's not much of a Head Office, is it.
