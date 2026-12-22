@@ -43,6 +43,8 @@ export class Hand {
   enabled = true
   /** Where to wait during a conversation, in screen units from the middle, instead of following the pointer. */
   post: [number, number] | null = null
+  /** Somebody who has asked to be held on to. */
+  grip: Place | null = null
   private fresh = false
   private wasDown = false
   private vel = new T.Vector3()
@@ -63,6 +65,7 @@ export class Hand {
   private wants() {
     if (!this.enabled) return false
     if (this.held || this.tow) return true
+    if (this.grip && this.miss < 1.25) return true
     const h = this.hover
     if (h.kind === 'thing' || h.kind === 'scenery') return true
     return h.kind === 'world' && this.game.canTow(h.place)
@@ -76,7 +79,11 @@ export class Hand {
     const g = this.game,
       h = this.hover,
       place = g.rig.place
-    if (h.kind === 'thing') this.take(h.thing, false)
+    if (this.grip) {
+      if (this.miss > 1.25) return
+      this.tow = this.grip
+      g.emit('tow', { id: this.grip.id, held: true })
+    } else if (h.kind === 'thing') this.take(h.thing, false)
     else if (h.kind === 'scenery') this.take(place.uproot(h.scenery), true)
     else if (h.kind === 'face') g.emit('poke', { place, part: h.part })
     else if (h.kind === 'world') {
@@ -287,12 +294,12 @@ export class Hand {
     const zoomed = rig.reach / (3.6 * L.size)
     s.radius = lerp(0.082 * L.size * clamp(zoomed, 0.35, 3) ** 0.7, 0.026 * rig.reach, Math.max(rig.far, rig.travelling ? 1 : 0))
     if (rig.travelling) s.radius = lerp(0.082 * L.size, 0.026 * rig.reach, Math.sin(Math.PI * clamp(rig.trip!.t)))
-    const tall = t ? t.size * (t.leash ? 0.5 : 0.95) * scale : this.tow ? this.tow.living.size * 1.05 : 0
+    const tall = t ? t.size * (t.leash ? 0.5 : 0.95) * scale : this.tow ? this.tow.living.size * 1.75 : 0
     const gap = tall + s.radius * (t || this.tow ? 1.25 : 1.9)
     vb.copy(this.tow ? this.tow.position : this.spot)
-      .addScaledVector(camUp, gap * 0.86)
-      .addScaledVector(outward, gap * 0.34)
-      .addScaledVector(toCam, (t || this.tow ? tall * 0.25 + s.radius * 0.6 : s.radius * 0.9))
+      .addScaledVector(camUp, gap * (this.tow ? 1 : 0.86))
+      .addScaledVector(outward, this.tow ? 0 : gap * 0.34)
+      .addScaledVector(toCam, this.tow ? this.tow.living.size * 0.2 : t ? tall * 0.25 + s.radius * 0.6 : s.radius * 0.9)
     const upright = vc.copy(camUp).lerp(outward, 0.35).normalize()
     if (this.post && !t && !this.tow && !rig.travelling) {
       // Off to one side, listening.
@@ -311,8 +318,9 @@ export class Hand {
       to = this.beamEnd.setFromMatrixPosition(t.root.matrixWorld)
       width = Math.max(s.radius * 0.55, t.size * scale * 0.55)
     } else if (this.tow) {
-      to = this.beamEnd.copy(this.tow.position)
-      width = this.tow.living.size * 1.05
+      // All the way round, like a cloche.
+      to = this.beamEnd.copy(this.tow.position).addScaledVector(camUp, -0.55 * this.tow.living.size)
+      width = this.tow.living.size * 1.75
     } else if (s.pull > 0.01) to = this.beamEnd.lerp(this.spot, 0.3)
     if (!s.away) s.update(dt, time, vb, upright, facing, to, width, this.post ? 4 : rig.travelling || rig.far > 0.02 ? 24 : 17)
   }
@@ -361,6 +369,7 @@ export class Hand {
   private goal = new T.Vector3()
 
   private haul(p: Place, dt: number) {
+    if (this.grip) return
     this.last.lerp(this.spot, ease(5, dt))
     if (this.fresh && this.game.input.down === false) return
     this.game.haul(p, this.last, dt)

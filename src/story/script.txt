@@ -176,6 +176,14 @@ r25|B|happy|Rose! It's Bram! Catch!|[shouting cheerfully from far away] Rose! It
 r26|L|curious|Rose! I've wrapped you something! I forget what!|[calling out from far away, dreamy] Rose! I've wrapped you something! I forget what!
 r27|H|delight|Heads UP, darling!|[shouting gleefully from far away, southern diva] Heads UP, darling!
 r28|F|shy|Rose. ...Here.|[deep, shy, calling out] Rose. [pause] Here.
+r29|R|shy|...I might just try the quiet bit.|[tiny, brave voice] I might... just try the quiet bit.
+r30|R|shock|That's it. That's the noise. That's the noise I made!|[horrified whisper] That's it. That's the noise. [panicking] That's the noise I made!
+r31|M|curious|Love? Open wide for me. Say "aah".|[gentle, suspicious, like a school nurse] Love? Open wide for me. Say, aah.
+r32|R|worried|Aaaaaah.|[mouth wide open, as if at the doctor's] Aaaaaaaaah.
+r33|M|smug|...There's a frog in it.|[pause] [deadpan] There's a frog in it.
+r34|R|shock|A FROG? It was a FROG?|[outraged, voice squeaking] A FROG? It was a FROG?
+r35|R|cross|Ten thousand years I've been sorry. You could have SAID something!|[scolding, half laughing, half crying] Ten thousand years I've been sorry! You could have SAID something!
+r36|R|asleep|Still asleep.|[sing-song, smug] Still asleep.
 
 # --- Act three
 z1|B|happy|All together, then. Somebody put us in a line.|[brave, bright] All together, then. Somebody put us in a line.
@@ -190,6 +198,8 @@ z9|B|worried|What did she sing? It was only three notes. Mo! Mo, can you hear us
 z10|M|shock|I've... I've got another call.|[barely holding together] I've... I've got another call.
 z11|M|happy|You've found the map! Nobody ever looks at the map.|[delighted] You've found the map! Nobody ever looks at the map.
 z12|M|calm|No answer. I've rung and rung.|[wistful, brisk] No answer. I've rung, and rung.
+z13|B|curious|Listen. Somebody's still humming.|[hushed, hopeful] Listen. Somebody's still humming.
+z14|F|tender|Go.|[deep, gentle] Go.
 m1|M|worried|You're not supposed to be here. This is a staff area.|[small, caught] You're not supposed to be here. This is a staff area.
 m2|M|shy|...Hello, Beep.|[giving up, gentle] Hello, Beep.
 m3|M|sad|It's not much of a Head Office, is it.|[rueful] It's not much of a Head Office, is it.
@@ -200,6 +210,7 @@ m7|M|sad|Four million and sixteen of you came back and said, nothing to report.|
 m8|M|tender|And then you rang.|[full of wonder, whispered] And then... you rang.
 m9|M|shy|They won't want me. They're proper planets. I'm a rock with a telephone.|[ashamed, small] They won't want me. They're proper planets. I'm a rock with a telephone.
 m10|M|shock|What are you doing? Put me down! ...Don't put me down.|[alarmed] What are you doing? Put me down! [tiny] Don't put me down.
+m11|M|shy|I kept your pictures. ...For the form.|[caught out, embarrassed] I kept your pictures. [pause] For the form.
 w1|B|surprise|...Mo?|[disbelieving, tender] Mo?
 w2|M|shy|Hello, Bram.|[shy, trembling] Hello, Bram.
 w3|B|tender|You haven't changed a bit.|[choked up, warm] You haven't changed a bit.
@@ -214,6 +225,10 @@ w11|A|bliss|Ah. There you all are.|[radiant, loving] Ah. There you all are.
 w12|L|curious|Has the sky always had stitching?|[dreamy, puzzled] Has the sky always had stitching?
 w13|B|curious|Mo... what does that say?|[slowly] Mo... what does that say?
 w14|M|shy|...I just liked the label.|[tiny, embarrassed] I just liked the label.
+w15|M|worried|I haven't done my hair.|[fretting, tiny voice] I haven't done my hair.
+w16|B|happy|Heave!|[shouting encouragement, straining] Heave!
+w17|H|happy|Put your back into it, darling!|[shouting, southern diva, enjoying herself] Put your back into it, darling!
+w18|F|calm|Pull.|[deep, calm] Pull.
 g1|G|calm|Is somebody singing in there?|[a giant, very gentle, curious, slow] Is somebody... singing in there?
 g2|G|calm|There you are.|[a giant, relieved, tender] There you are.
 g3|G|calm|I put you somewhere safe. And then I forgot which pocket.|[a giant, sheepish, gentle] I put you somewhere safe. [sighs] And then I forgot which pocket.
@@ -221,6 +236,9 @@ g4|G|calm|It's all right. It's morning.|[a giant, soothing, loving] It's all rig
 e1|B|surprise|Oh, I say. There's more of it.|[awestruck] Oh, I say. There's more of it.
 e2|M|bliss|Nothing to report.|[crying happily, soft] Nothing to report.
 e3|B|wince|Ow.|[very deep, sleepy, polite] Ow.
+e4|L|surprise|Oh! I know that face. I never forget a face. It's you! But lots.|[dreamy, then thrilled] Oh! I know that face. I never forget a face. It's you! But... lots.
+e5|H|smug|Well! Somebody's had their jelly.|[southern diva, looking a long way up, impressed] Well! Somebody's had their jelly.
+e6|F|smug|...Nice coat.|[deep, sincere] Nice coat.
 
 # --- Afterwards, and here and there
 x1|M|happy|No schedule today. I've thrown it away. Do as you like.|[light, free] No schedule today. I've thrown it away. Do as you like.
@@ -231,3 +249,5 @@ x5|M|calm|If anybody asks, you're on your break.|[confiding] If anybody asks, yo
 x6|M|curious|I'm not supposed to have favourites.|[shy, warm] I'm not supposed to have favourites.
 x7|M|happy|I've put the kettle on. I haven't got a kettle. It's a nice thing to say, though.|[cheerful, then wistful] I've put the kettle on. I haven't got a kettle. It's a nice thing to say, though.
 x8|M|calm|Do they always look at you like that?|[quietly fascinated] Do they always look at you like that?
+x9|M|shy|That's your field guide. I've been colouring it in.|[shy, proud] That's your field guide. I've been colouring it in.
+x10|M|delight|Ooh. Send me one of those.|[wistful, trying to sound casual] Ooh. Send me one of those.

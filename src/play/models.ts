@@ -1285,6 +1285,14 @@ const draw: Record<string, Draw> = {
     k.tube('#35608f', [0, 0.695, 0.04], 0.05, 0.02, 0.04, [0, 0, 0], {}, 12)
     k.face([0, 0.4, 0.555], 0.42)
   },
+  tumbleweed(k) {
+    for (let i = 0; i < 15; i++) {
+      const a = k.random(0, 6.3),
+        b = k.random(0, 3.1),
+        r = k.random(0.28, 0.48)
+      k.at([0, 0.5, 0], [a, b, a * 0.7], 1, () => k.ring(['#b98a4e', '#9b7240', '#d0a566'][i % 3], [k.random(-0.06, 0.06), k.random(-0.06, 0.06), 0], r, 0.016, [0, 0, 0], {}, k.random(3.4, 6.2)))
+    }
+  },
   crate(k) {
     k.box(C.wood, [0, 0.4, 0], [0.76, 0.76, 0.76], 0.02)
     for (const y of [0.05, 0.4, 0.75]) for (const s of [-1, 1]) {

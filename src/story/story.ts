@@ -1,14 +1,26 @@
 /** The whole evening, in order. */
 import type { Director } from './director'
-import { bram } from './bram'
 import type { Company } from './company'
+import { frost } from './frost'
+import { honey } from './honey'
 import { lagoon } from './lagoon'
 import { opening } from './opening'
+import { rose } from './rose'
 import type { Beat } from './runner'
+import type { Singer } from '../audio/theory'
+import { bram, joins } from './bram'
 import { travel } from './travel'
+
+/** Who has their part back, once these have happened. */
+const remembered: [string, Singer, Singer][] = [['song', 'bram', 'bram'], ['lsong', 'lagoon', 'lagoon'], ['hsong', 'honey', 'honey'], ['fsong', 'frost', 'frost'], ['top', 'rose', 'rose']] // prettier-ignore
 
 export function* story(d: Director, c: Company): Beat {
   const g = d.game
+  for (const [flag, who, id] of remembered)
+    if (d.flag(flag)) {
+      joins(d, who)
+      d.ui?.known.add(id)
+    }
   if (!g.save.chapter) yield opening(d, c.old!, c.flotsam)
   c.manners.up.add('bram')
   if (g.save.chapter === 'bram') {
@@ -17,7 +29,29 @@ export function* story(d: Director, c: Company): Beat {
   }
   if (g.save.chapter === 'lagoon') {
     yield travel(d, c, 'lagoon', { who: 'B', text: 'somebody to see if Lagoon is up', first: true })
+    d.ui?.known.add('lagoon')
     yield lagoon(d, c)
+    d.mark('lagoon')
     d.chapter('honey')
+  }
+  if (g.save.chapter === 'honey') {
+    yield travel(d, c, 'honey', { who: 'L', text: 'to know who was loud', hints: ['Somebody yellow. Scroll out, or press M.', 'Point at Honeyvale, and click.'] })
+    d.ui?.known.add('honey')
+    yield honey(d, c)
+    d.mark('honey')
+    d.chapter('frost')
+  }
+  if (g.save.chapter === 'frost') {
+    yield travel(d, c, 'frost', { who: 'H', text: 'the low one. He was never chatty', hints: ['He is a long way out, where it is cold.', 'Scroll out, and click on Frostholm.'] })
+    d.ui?.known.add('frost')
+    yield frost(d, c)
+    d.chapter('rose')
+  }
+  if (g.save.chapter === 'rose') {
+    yield travel(d, c, 'rose', { who: 'F', text: 'miss Rose', hints: ['She is all in pink.', 'Scroll out, and click on Rosewood.'] })
+    d.ui?.known.add('rose')
+    yield rose(d, c)
+    d.mark('rose')
+    d.chapter('line')
   }
 }

@@ -1,7 +1,7 @@
 /** Clouds over a dry world, and what grows under them. */
 import * as T from 'three'
 import type { Game, Part } from '../game'
-import { clamp } from '../core/util'
+import { clamp, smooth } from '../core/util'
 import { fromLonLat } from '../world/sculpt'
 import type { Place } from './place'
 import type { Thing } from './thing'
@@ -18,6 +18,8 @@ export class Rain implements Part {
   private map: T.DataTexture
   private dirs: T.Vector3[] = []
   private weigh: number[] = []
+  /** 1 where things may grow, 0 on the face: she would rather keep her complexion. */
+  private grows: number[] = []
   private total = 0
   private drawn = 0
   private dirty = true
@@ -35,10 +37,15 @@ export class Rain implements Part {
   ) {
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W; x++) {
-        const lat = ((y + 0.5) / H - 0.5) * Math.PI
-        this.dirs.push(new T.Vector3(...fromLonLat(((x + 0.5) / W - 0.5) * Math.PI * 2, lat)))
-        this.weigh.push(Math.cos(lat))
-        this.total += Math.cos(lat)
+        const lat = ((y + 0.5) / H - 0.5) * Math.PI,
+          lon = ((x + 0.5) / W - 0.5) * Math.PI * 2
+        this.dirs.push(new T.Vector3(...fromLonLat(lon, lat)))
+        const f = place.living.who.face.plate
+        const wobble = 0.05 * Math.sin(lon * 9 + 2) * Math.sin(lat * 11) + 0.03 * Math.sin(lon * 23 + lat * 17)
+        const k = smooth(0.94, 1.1, Math.hypot(lon / f.w, (lat - f.y) / f.h) + wobble)
+        this.grows.push(k)
+        this.weigh.push(Math.cos(lat) * k)
+        this.total += Math.cos(lat) * k
       }
     this.map = new T.DataTexture(this.data, W, H, T.RedFormat)
     this.map.wrapS = T.RepeatWrapping
@@ -108,12 +115,25 @@ export class Rain implements Part {
       this.dirty = false
       let sum = 0
       for (let i = 0; i < this.wet.length; i++) {
-        this.data[i] = this.wet[i] * 255
+        this.data[i] = this.wet[i] * this.grows[i] * 255
         if (this.wet[i] > 0.45) sum += this.weigh[i]
       }
       this.cover = sum / this.total
       this.map.needsUpdate = true
     }
+  }
+  /** Somewhere in view that has not had any yet. */
+  driest() {
+    let best = -1,
+      most = 0
+    for (let i = 0; i < this.dirs.length; i += 7) {
+      const k = this.grows[i] * (1 - this.wet[i]) * (0.35 + Math.max(0, this.dirs[i].dot(this.place.gaze)))
+      if (k > most) {
+        most = k
+        best = i
+      }
+    }
+    return best < 0 ? null : this.dirs[best]
   }
   /** Something comes up. */
   private bloom(dir: T.Vector3, r: number) {

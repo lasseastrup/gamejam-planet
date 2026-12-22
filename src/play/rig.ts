@@ -172,6 +172,13 @@ export class Rig {
     this.game.emit('zoom', { far: true })
   }
 
+  /** Be with somebody else, between one frame and the next. */
+  jump(to: Place, s: Shot) {
+    this.trip = null
+    this.place = to
+    this.lastA = NaN
+    this.cut({ yaw: 0, pitch: 0.05, dist: 3.3, aim: [0, 0, 0], shift: [0, 0.16], fov: 38, roll: 0, ...s })
+  }
   /** Fly to somebody. */
   go(to: Place, s: Shot = {}, done?: () => void) {
     const from = pose()

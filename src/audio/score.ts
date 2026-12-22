@@ -70,14 +70,14 @@ export class Score {
   together = false
   /** Somebody absent-mindedly humming the bit that is missing. */
   hums = false
-  /** Everything stops dead at the end of this line. */
-  onSing: (who: Singer, part: 'solo' | 'all', start: number) => void = () => {}
+  mayVoice: (who: Singer) => boolean = () => true
   whales = false
   /** How many of the big band have turned up. */
   brass = 0
   private next = -1
   private pad: number[] = []
   private sungAt = new Map<string, number>()
+  private throats = new Map<string, GainNode | null>()
   private bar = 0
 
   constructor(
@@ -136,8 +136,14 @@ export class Score {
     const k = who + part
     if ((this.sungAt.get(k) ?? -1) >= start - 1) return
     this.sungAt.set(k, start)
-    this.engine.sung(`${who}-${part}${this.key ? 'e' : ''}`, this.clock.at(start - PRE), o.gain * (part === 'all' ? 0.8 : 1), o.through)
-    this.onSing(who, part, start)
+    if (!this.mayVoice(who)) return
+    this.throats.set(who, this.engine.sung(`${who}-${part}${this.key ? 'e' : ''}`, this.clock.at(start - PRE), o.gain * (part === 'all' ? 0.8 : 1), o.through))
+  }
+  /** Stop in the middle of a word. */
+  choke(who: Singer) {
+    const g = this.throats.get(who)
+    if (g) g.gain.setTargetAtTime(0, this.engine.now, 0.012)
+    this.throats.delete(who)
   }
   private humming(start: number) {
     if ((this.sungAt.get('hum') ?? -1) >= start - 1) return

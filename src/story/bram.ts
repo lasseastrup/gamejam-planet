@@ -48,7 +48,7 @@ export function put(p: Place, id: string, dir: T.Vector3, mods: Mod[] = []) {
 
 /** One of the six takes their part, and keeps it. */
 export function joins(d: Director, who: Singer, gain = 0.9) {
-  d.sound?.score.singers.set(who, { gain, through: 'plain' })
+  d.choir.seats.set(who, gain)
 }
 
 export function* bram(d: Director): Beat {
@@ -313,14 +313,14 @@ export function* bram(d: Director): Beat {
         yield 0.5
         yield d.say('s5')
         // Look up.
-        g.rig.frame({ yaw: 0.9, pitch: -0.22, dist: 3.4, fov: 44, shift: [-0.42, -0.16], pace: 0.5 })
-        p.hold = 0.33
-        yield 2.4
+        d.sunward(p)
+        g.rig.frame({ dist: 3.9, pace: 0.25 })
+        yield 1.7
         yield d.say('s6', { mood: 'worried' })
-        yield 0.6
-        g.rig.frame({ yaw: 0, pitch: 0.06, dist: 3.1, fov: 38, shift: [0, 0], pace: 0.8 })
-        p.hold = 0.4
-        yield 0.7
+        yield 1
+        f.looking = false
+        d.cut(p, { dist: 3.1 }, 0.4)
+        yield 0.4
         yield d.say('s7')
         yield d.say('s8')
       })(),

@@ -225,6 +225,8 @@ export const cast: Record<PlanetId, CastMember> = {
     preset: 'pocket',
     params: {
       ...shared,
+      sunIntensity: 1.22,
+      atmoDensity: 0.62,
       seed: 44109,
       cSky: '#ffa3c2',
       cJungle: '#dc3b8c',

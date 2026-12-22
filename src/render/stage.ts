@@ -330,6 +330,8 @@ export class Stage {
   shafts = 0.5
   grain = 0.016
   flash = 0
+  /** The same, but it fades by itself. */
+  blink = 0
   readonly flashColor = new T.Color(1, 0.97, 0.9)
   fade = 0
   readonly fadeColor = new T.Color(0, 0, 0)
@@ -604,7 +606,8 @@ export class Stage {
     f.uAoOn.value = ao ? 0.75 : 0
     f.uTime.value = time
     f.uExposure.value = this.exposure
-    f.uFlash.value = this.flash
+    f.uFlash.value = Math.max(this.flash, this.blink)
+    this.blink = this.blink < 0.002 ? 0 : this.blink * Math.exp(-dt * 3.2)
     f.uFade.value = this.fade
     f.uIris.value = this.iris
     f.uAspect.value = cam.aspect

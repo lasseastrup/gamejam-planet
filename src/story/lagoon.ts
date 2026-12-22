@@ -108,11 +108,11 @@ export function* lagoon(d: Director, c: Company): Beat {
       p,
       { dist: 2.7, pitch: -0.02, aim: [0, -0.06, 0], fov: 38, pace: 0.8 },
       (function* () {
-        f.extra = { open: 0.5 }
+        f.burden({ open: 0.5 })
         yield race(d.say('l8'), took)
         yield race(0.5, took)
         if (!took()) yield race(d.say('l9'), took)
-        f.extra = { open: 0.95, wide: 0.1 }
+        f.burden({ open: 0.95, wide: 0.1 })
         yield d.ask({
           who: 'L',
           text: 'what is it called? It is on the tip of her tongue',
@@ -121,7 +121,7 @@ export function* lagoon(d: Director, c: Company): Beat {
           spot: () => p.living.ground.localToWorld(v.copy(fish.pos)).clone(),
           solve: () => g.hand.take(fish, false),
         })
-        f.extra = {}
+        f.burden({})
         fish.solo = fish.mute = false
         fish.grow.to = 1
         f.jolt('open', -6)

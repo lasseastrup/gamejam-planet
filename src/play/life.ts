@@ -3,7 +3,7 @@ import * as T from 'three'
 import type { Game, Part } from '../game'
 import { clamp, ease, lerp, smooth, TAU } from '../core/util'
 import type { PlanetId } from '../world/cast'
-import { fromLonLat } from '../world/sculpt'
+import { fromLonLat, lonLat } from '../world/sculpt'
 import { burst, party } from './effects'
 import type { Mod } from './catalog'
 import type { Place } from './place'
@@ -30,6 +30,8 @@ export class Life implements Part {
   readonly chewing: { place: Place; thing: Thing; t: number }[] = []
   /** Somebody else is dealing with whatever goes into this mouth. */
   swallow: ((place: Place, thing: Thing) => boolean) | null = null
+  /** Somebody is having a conversation. */
+  hush: () => boolean = () => false
   /** Which natives have started turning up. */
   readonly stocked = new Set<PlanetId>()
 
@@ -126,6 +128,22 @@ export class Life implements Part {
 
     for (const c of [...this.chewing]) this.chew(c, dt, time)
 
+    // Nobody wants a cloud in their face while they are talking.
+    if (this.hush()) {
+      const f = here.living.who.face.plate
+      for (const t of here.things) {
+        if (!t.floats || t.state !== 'ground' || t.fixed || t.dir.z < 0) continue
+        const [lon, lat] = lonLat(t.dir.x, t.dir.y, t.dir.z)
+        const x = lon / f.w,
+          y = (lat - f.y) / f.h
+        const r = Math.hypot(x, y)
+        if (r > 1.12) continue
+        const k = (dt * 0.75) / (r + 0.05)
+        t.dir.set(...fromLonLat(lon + (Math.abs(x) < 0.05 ? 0.4 : x) * k * f.w, lat + y * k * f.h * 0.6))
+        t.pos.copy(t.dir).multiplyScalar(here.floor(t.dir) + t.floats)
+      }
+    }
+
     for (const p of g.places.values()) {
       if (p !== here && !g.rig.travelling && p.things.length > 60) continue
       for (const t of p.things) {
@@ -167,6 +185,19 @@ export class Life implements Part {
     this.lights(dt, time)
   }
 
+  /** A flower, somewhere in view. */
+  bloom(p: Place) {
+    for (let i = 0; i < 14; i++) {
+      v.copy(p.gaze).add(w.randomDirection().multiplyScalar(0.85)).normalize()
+      if (p.facePart(v, 1.15) || p.wet(v) || p.nearest(v, 0.09)) continue
+      const t = p.spawn(Math.random() < 0.65 ? 'flower' : 'bloom', v)
+      t.grow.x = 0.01
+      t.grow.to = 0.85 + Math.random() * 0.4
+      this.game.emit('sprout', { thing: t })
+      return t
+    }
+    return null
+  }
   /** Something the ground here gives away. */
   crop(p: Place, id: string) {
     for (let i = 0; i < 12; i++) {

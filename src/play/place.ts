@@ -324,7 +324,7 @@ export class Place {
     const reach = 0.035 + t.size * 0.42
     // Bouncy castle rules.
     const part = this.facePart(t.dir, 0.92)
-    if (part && part !== 'skin' && !t.solo) {
+    if (part && part !== 'skin' && !t.solo && !t.floats) {
       if (part === 'mouth' && this.hungry && this.living.face.open > 0.25) {
         g.emit('eaten', { place: this, thing: t })
         return
@@ -386,6 +386,8 @@ export class Place {
     if (a.fixed || b.fixed || a.solo || b.solo) return null
     const made = combine(a.id, b.id)
     if (made) return made
+    // The one product worth improving.
+    if (a.id !== b.id && [a.id, b.id].every((k) => k === 'hat' || k === 'big')) return (a.id === 'hat' ? a : b).mods.has('big') ? null : 'big'
     const gift = giver(a.id) ?? giver(b.id)
     if (!gift) return null
     const to = giver(a.id) ? b : a
@@ -412,7 +414,7 @@ export class Place {
       return t
     }
     if (!this.wouldMix(a, b)) return null
-    const [gift, to] = giver(a.id) ? [a, b] : [b, a]
+    const [gift, to] = b.id === 'hat' && a.id !== 'big' ? [b, a] : b.id === 'big' ? [b, a] : giver(a.id) ? [a, b] : [b, a]
     const m = giver(gift.id)!
     if (!to.give(m)) return null
     to.awake = true

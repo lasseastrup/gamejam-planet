@@ -1,0 +1,275 @@
+/** Honey: bone dry, and appalled about it. */
+import * as T from 'three'
+import { BAR } from '../core/clock'
+import { clamp } from '../core/util'
+import { burst, party } from '../play/effects'
+import type { Thing } from '../play/thing'
+import { fromLonLat } from '../world/sculpt'
+import { joins, over_, put, spotOn } from './bram'
+import type { Company } from './company'
+import { portrait, type Director } from './director'
+import { over, race, type Beat } from './runner'
+
+const v = new T.Vector3(),
+  w = new T.Vector3()
+
+export function* honey(d: Director, c: Company): Beat {
+  const g = d.game,
+    p = d.place('honey'),
+    f = p.living.face,
+    rain = c.rain
+  const mouth = new T.Vector3(...fromLonLat(0, p.living.who.face.mouth.y))
+  d.talk.rest.H = d.flag('sip') ? 'smug' : 'sad'
+
+  // ---- a drink
+  yield d.once('sip', function* () {
+    d.music('honey', 0.15)
+    yield d.here('honey')
+    p.hold = 0.46
+    d.ui?.arrive('Honeyvale', 'No refreshments', p.living.who.colour)
+    p.hungry = false
+    f.express('sleepy')
+    yield 1.5
+    yield d.say('d1')
+    yield 0.3
+    yield d.say('d2')
+    yield 0.4
+    yield d.say('d3')
+    yield d.say('d4')
+    p.hold = null
+    const off = g.on('grab', ({ thing }) => {
+      if (thing.id === 'cloud' && thing.place.id === 'bram') d.talk.chat('b13', 200)
+    })
+    let had = 0
+    yield d.ask({
+      who: 'H',
+      text: 'water. Now',
+      done: () => had > 2.4,
+      hints: ['There are clouds round at Bram’s.', 'Pick up a cloud, scroll out with it, and let go over Honey.', 'Hold the cloud over her mouth, and leave it there.'],
+      spot: () => (g.place === p ? spotOn(p, 0, mouth.y, 0.02) : null),
+      solve: () => {
+        if (!p.things.some((t) => t.id === 'cloud')) put(p, 'cloud', mouth)
+      },
+      ...{
+        have: () => {
+          // Gulp.
+          if (rain.drinking) {
+            had += 1 / 60
+            f.burden({ open: 0.9 + 0.35 * Math.sin(had * 14), wide: 0.1 })
+            if (Math.floor(had * 2.6) !== Math.floor((had - 1 / 60) * 2.6)) {
+              d.sound?.engine.tone({ from: 190, to: 320, time: 0.09, gain: 0.32 })
+              p.living.squash.kick(0.5)
+              burst(p, v.copy(mouth).multiplyScalar(p.living.radiusAt(mouth) + 0.02), { kind: 'drop', n: 5, colour: '#bfeaff', size: 0.014, speed: 0.4, up: 0.4, weight: 2 })
+            }
+          } else f.burden({ open: 0.42, wide: 0.05 })
+          return 0
+        },
+      },
+    })
+    off()
+    f.burden({})
+    c.manners.up.add('honey')
+    yield d.scene(
+      p,
+      { dist: 3, pitch: 0.05, pace: 0.9 },
+      (function* () {
+        d.sound?.score.flourish('discover')
+        // Everything that had wilted stands up.
+        p.living.hop.kick(6)
+        p.living.squash.kick(-3)
+        yield d.say('d5')
+        yield 0.35
+        f.express('shock')
+        d.runner.run(tumbleweed(d, c))
+        yield d.say('d6')
+      })(),
+    )
+    d.talk.rest.H = 'smug'
+    d.energy(0.35)
+  })
+  c.manners.up.add('honey')
+
+  // ---- roots
+  yield d.once('lush', function* () {
+    yield 0.8
+    yield d.aside(p, 'd7')
+    const goal = 0.46
+    let nagged = false,
+      flowers = false
+    yield race(
+      d.ask({
+        who: 'H',
+        text: 'to be lush again. All over',
+        of: 6,
+        have: () => Math.floor(clamp(rain.cover / goal) * 6),
+        done: () => rain.cover >= goal,
+        hints: ['Carry the cloud about. It rains wherever you hold it.', 'Round the back as well.', 'Two clouds make a thundercloud. That is a lot of rain.'],
+        spot: () => {
+          const dry = rain.driest()
+          return dry && p.living.ground.localToWorld(new T.Vector3().copy(dry).multiplyScalar(1.05))
+        },
+        solve: () => {
+          for (let i = 0; i < 6; i++) rain.pour(v.randomDirection(), 0.5, 1)
+        },
+      }),
+      (function* (): Beat {
+        for (;;) {
+          yield 0.3
+          d.energy(0.25 + 0.4 * clamp(rain.cover / goal))
+          if (!nagged && rain.cover > goal * 0.4 && !d.talk.now) {
+            nagged = true
+            yield d.say('d8')
+          }
+          if (!flowers && rain.cover > goal * 0.6 && p.count((t) => t.id === 'flower' || t.id === 'bloom') > 2 && !d.talk.now) {
+            flowers = true
+            f.express('delight')
+            yield d.say('d9')
+          }
+        }
+      })(),
+    )
+    // The rest comes up by itself.
+    yield d.scene(
+      p,
+      { dist: 3.5, pitch: 0.14, yaw: -0.5, pace: 0.9 },
+      (function* () {
+        f.express('bliss')
+        d.sound?.score.flourish('big')
+        g.rig.frame({ yaw: 0.45, pace: 0.45 })
+        yield over(2.6, (k) => {
+          const y = 1 - 2 * k
+          for (let i = 0; i < 9; i++) {
+            const a = Math.random() * Math.PI * 2,
+              r = Math.sqrt(Math.max(0, 1 - y * y))
+            v.set(Math.cos(a) * r, y, Math.sin(a) * r)
+            if (Math.sin(v.x * 5 + 1) + Math.sin(v.y * 6 + v.z * 3) > -0.9) rain.pour(v, 0.2, 0.7)
+            if (i < 2) burst(p, w.copy(v).multiplyScalar(1.06), { kind: ['petal', 'leaf', 'sparkle'], n: 2, colour: ['#ffd84a', '#9be15d', '#ff9fc6'], size: 0.028, speed: 0.4, up: 0.6, weight: 0.5, spin: 5 })
+          }
+        })
+        for (let i = 0; i < 9; i++) c.life.bloom(p)
+        g.rig.frame({ ...portrait, dist: 2.95, pace: 0.9 })
+        yield 0.7
+        yield d.say('d19')
+      })(),
+    )
+    g.save.rain = rain.save()
+    g.keep()
+  })
+
+  // ---- not big enough
+  yield d.once('jelly', function* () {
+    yield 1.2
+    const hive = p.things.find((t) => t.id === 'royalhive') ?? put(p, 'royalhive', p.dry(0.98, -0.32))
+    hive.awake = true
+    p.tune(hive)
+    yield d.scene(
+      p,
+      { yaw: 0.35, dist: 3, pitch: 0 },
+      (function* () {
+        f.lookAt.copy(over_(hive))
+        f.looking = true
+        yield d.say('d10')
+        f.looking = false
+      })(),
+    )
+    const big = (t: Thing) => t.mods.has('big') && t.state === 'ground'
+    const jelly = () => p.things.find((t) => t.id === 'big')
+    const feed = () => {
+      const t = p.spawn(['flower', 'cactus', 'rock', 'mushroom'][p.count(big) % 4], p.dry(Math.random() * 2.4 - 1.2, 0.5 + Math.random() * 0.3), { awake: true })
+      t.give('big')
+    }
+    yield d.ask({
+      who: 'H',
+      text: 'something bigger. Anything',
+      done: () => p.count(big) >= 1,
+      hints: ['The royal hive by her chin makes jelly.', 'Drop the jelly on something small.'],
+      spot: () => over_(jelly() ?? hive),
+      solve: feed,
+    })
+    yield 0.5
+    f.express('smug')
+    yield d.say('d11')
+    yield 0.3
+    yield d.aside(p, 'd12')
+    yield d.ask({
+      who: 'H',
+      text: 'a big band',
+      of: 4,
+      have: () => Math.min(4, p.count(big)),
+      done: () => p.count(big) >= 4,
+      hints: ['Four of anything, so long as it is big.', 'Keep feeding things jelly.'],
+      spot: () => (jelly() ? over_(jelly()!) : over_(hive)),
+      solve: feed,
+    })
+    yield 0.5
+    yield d.scene(
+      p,
+      { dist: 3.2, pitch: 0.06 },
+      (function* () {
+        const band = p.things.filter(big)
+        f.express('curious')
+        for (const [i, t] of band.slice(0, 4).entries()) {
+          t.hum(0.5)
+          d.sound?.engine.play(['trombones', 'trumpets', 'tuba', 'trumpets'][i], { note: [50, 69, 38, 74][i], gain: 0.5, bus: 'things', room: 0.3 })
+          yield 0.3125
+        }
+        yield 0.7
+        yield d.say('d13')
+        if (d.sound) d.sound.score.brass = 1
+      })(),
+    )
+    d.energy(0.72)
+  })
+  if (d.sound) d.sound.score.brass = 1
+
+  // ---- hit it
+  yield d.once('hsong', function* () {
+    yield 1.4
+    yield d.scene(
+      p,
+      { dist: 3.1, pitch: 0.03, pace: 0.8 },
+      (function* () {
+        yield d.say('d14')
+        d.energy(0.5)
+        yield d.cue(0, 0.5)
+        f.express('happy')
+        g.rig.frame({ yaw: -0.25, pace: 0.4 })
+        yield BAR * 2
+        g.rig.frame({ yaw: 0.25, dist: 3.4, pace: 0.4 })
+        yield BAR * 1.4
+        f.express('delight')
+        g.rig.frame({ yaw: 0, dist: 2.7, fov: 34, pace: 0.7 })
+        yield BAR * 0.6
+        joins(d, 'honey', 1)
+        d.energy(0.95)
+        for (let i = 0; i < 24; i++) burst(p, v.set(Math.sin(i), 0.75, 0.7).normalize().multiplyScalar(1.15), { kind: ['star', 'paper', 'notes'], n: 2, colour: party, size: 0.03, speed: 1, up: 0.8, weight: 0.8, spin: 6, life: 1.8 })
+        yield BAR * 2 + 0.3
+        d.energy(0.6)
+        yield d.say('d15')
+      })(),
+    )
+    yield 0.6
+    yield d.say('d16')
+  })
+}
+
+/** It has seen better days too. */
+function* tumbleweed(d: Director, c: Company): Beat {
+  const p = d.place('honey')
+  const t = p.spawn('tumbleweed', v.set(...fromLonLat(-0.9, -0.06)), { own: 0.13, awake: true })
+  t.solo = t.mute = t.fixed = true
+  t.grow.set(1)
+  let lon = -0.95
+  t.behave = (dt, time) => {
+    if (t.state === 'gone') return
+    lon += dt * 0.42
+    t.dir.set(...fromLonLat(lon, -0.06 + Math.sin(lon * 2) * 0.03))
+    t.pos.copy(t.dir).multiplyScalar(p.living.radiusAt(t.dir) + 0.02 + 0.05 * Math.abs(Math.sin(time * 5)))
+    t.leanZ.set(-lon * 9)
+  }
+  p.living.face.looking = true
+  yield over(4.6, () => void p.living.face.lookAt.copy(p.living.ground.localToWorld(v.copy(t.pos))))
+  p.living.face.looking = false
+  p.remove(t)
+  void c
+}

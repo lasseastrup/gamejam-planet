@@ -114,6 +114,8 @@ export class Saucer {
   tumbling = 0
   /** Busy elsewhere; do not follow the pointer. */
   away = false
+  /** Be wherever it should be, without flying there. */
+  snap = false
   private roll = new T.Vector3()
 
   constructor(quality: QualityDefines) {
@@ -171,7 +173,7 @@ export class Saucer {
             float rays = 0.72 + 0.28 * sin(vA * 9.0 + uTime * 1.7) * sin(vA * 5.0 - uTime * 1.1);
             float ends = smoothstep(0.0, 0.05, vY) * mix(1.0, 0.35, vY);
             float a = (0.30 + 0.75 * rings) * body * rays * ends * uOn;
-            gl_FragColor = vec4((mix(uTint, vec3(0.62, 1.0, 1.0), 0.72) * 1.35 + 0.25) * a, a * 0.55);
+            gl_FragColor = vec4((mix(uTint, vec3(0.38, 0.92, 1.0), 0.8) * 1.6 + 0.06) * a, a * 0.42);
           }`,
         transparent: true,
         depthWrite: false,
@@ -210,7 +212,11 @@ export class Saucer {
       this.group.rotateY(this.roll.y)
       this.group.rotateZ(this.roll.z)
     } else {
-      this.position.lerp(goal, ease(snappy, dt))
+      this.position.lerp(goal, this.snap ? 1 : ease(snappy, dt))
+      if (this.snap) {
+        va.copy(goal)
+        this.snap = false
+      }
       this.velocity.copy(this.position).sub(va).divideScalar(Math.max(dt, 1e-3))
       vb.crossVectors(upright, facing).normalize()
       const k = 1 / Math.max(this.radius, 1e-3)

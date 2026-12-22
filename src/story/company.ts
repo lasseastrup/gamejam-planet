@@ -27,6 +27,7 @@ export class Company {
     this.flotsam = new Flotsam(game)
     this.folk = new Folk(game)
     this.life = new Life(game)
+    this.life.hush = () => d.talk.scene > 0
     this.manners = new Manners(d)
   }
 

@@ -10,6 +10,7 @@ import type { Shot } from '../play/rig'
 import type { Thing } from '../play/thing'
 import type { UI } from '../ui/ui'
 import type { PlanetId } from '../world/cast'
+import { Choir } from './choir'
 import { names, world, type Who } from './lines'
 import { Runner, seconds, type Beat, type Wait } from './runner'
 import { Talk, type How } from './talk'
@@ -39,6 +40,7 @@ export const portrait: Shot = { yaw: 0, pitch: 0.05, dist: 3.3, aim: [0, 0, 0], 
 export class Director implements Part {
   readonly runner = new Runner()
   readonly talk: Talk
+  readonly choir: Choir
   asking: Ask | null = null
   /** How long the current wish has gone without progress. */
   stuck = 0
@@ -55,6 +57,7 @@ export class Director implements Part {
     readonly ui: UI | null,
   ) {
     this.talk = new Talk(game, sound, ui)
+    this.choir = new Choir(game, sound, this.talk)
     game.parts.push(this)
     game.mayVisit = (p) => {
       if (this.open.has(p.id)) return true
@@ -132,6 +135,22 @@ export class Director implements Part {
         g.rig.free()
       }
     }
+  }
+  /** Somebody else entirely, between one frame and the next. */
+  cut(p: Place, shot: Shot, light = 0.42, saucer = true) {
+    const g = this.game
+    g.rig.jump(p, { ...portrait, ...shot })
+    g.rig.locked = true
+    p.living.phase = Math.floor(p.living.phase) + light
+    p.hold = light
+    g.saucer.group.visible = saucer
+    g.saucer.snap = true
+  }
+  /** Somebody from the side at sunrise, and the sun they are looking at, in one picture. */
+  sunward(p: Place, s: Shot = {}) {
+    this.cut(p, { yaw: 1.2, pitch: 0.03, dist: 3.5, fov: 46, shift: [0.42, -0.03], ...s }, 0.235)
+    p.living.face.looking = true
+    p.living.face.lookAt.copy(this.game.sun.position)
   }
   /** A few words in passing: the player keeps their hands, but the light stays on. */
   *aside(p: Place, ...ids: string[]): Beat {

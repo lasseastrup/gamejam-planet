@@ -42,8 +42,8 @@ export class Task {
 
 export class Runner {
   private tasks: Task[] = []
-  run(b: Beat) {
-    const t = new Task(b)
+  run(b: Doing) {
+    const t = new Task(just(b))
     this.tasks.push(t)
     return t
   }
