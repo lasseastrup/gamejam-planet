@@ -333,3 +333,20 @@ i7|H|smug|Is it bright in here, or is it just me? ...It's me.|[southern diva] Is
 i8|R|smug|I always said there was somebody up there. I said it in my sleep.|[theatrical, triumphant] I always said there was somebody up there. I said it in my sleep.
 i9|M|happy|Four million of them, and they all want tea.|[flustered, happy] Four million of them, and they all want tea.
 i10|A|tender|Stay as long as you like. I'm not going anywhere.|[warm, tender, vast] Stay as long as you like. I'm not going anywhere.
+
+# Looking up, afterwards
+u1|B|delight|Hello, up there!|[calling upwards, thrilled] Hello, up there!
+u2|H|smug|It's rude to stare. ...Don't stop.|[southern diva, haughty] It's rude to stare. [pause] [purring] Don't stop.
+u3|L|curious|Do you think it's shy?|[dreamy whisper] Do you think it's shy?
+
+# Requests, deliveries and introductions
+c5|R|smug|We do take requests, you know.|[theatrical, hinting] We do take requests, you know.
+j1|M|happy|Coming up!|[bright, efficient, delighted to be asked] Coming up!
+j2|M|smug|Sign here, please. ...I'm joking. I've lost the pen.|[official voice] Sign here, please. [pause] [giggles] I'm joking. I've lost the pen.
+j3|M|tender|Ten thousand years, and nobody ever introduced them.|[softly amazed] Ten thousand years, and nobody ever introduced them.
+
+# Everything there is
+q1|M|surprise|That's everything. That is actually everything. I've ticked it twice.|[stunned] That's everything. [pause] That is actually everything. [breathless] I've ticked it twice.
+q2|M|tender|Employee of the month. ...Every month.|[formal, reading from a card] Employee of the month. [pause] [warm, proud] Every month.
+q3|B|delight|Speech!|[shouting happily from the back of a crowd] Speech!
+q4|R|bliss|I laughed. I cried.|[theatrical, dabbing her eyes, overcome] I laughed. I cried.

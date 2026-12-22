@@ -94,6 +94,12 @@ export class Rig {
   wide = { centre: new T.Vector3(-3, 0, -9), dist: 92, pitch: 0.62 }
   /** The furthest you may zoom before the overview; before there is an overview, just a wall. */
   overview = false
+  /** How far down the camera may go on the map, which is how far up it can look. */
+  deep = 0.12
+  /** What there is to see by tipping your head right back, once there is anything. */
+  above: { at: T.Vector3; q: T.Quaternion; fov: number } | null = null
+  /** And how far back it is, 0..1. */
+  up = 0
   /** 0..1 on the way somewhere. */
   trip: { from: Pose; t: number; time: number; delta: number; arc: number; done?: () => void } | null = null
   /** Takes over completely while it is there. */
@@ -259,7 +265,7 @@ export class Rig {
     if (!this.locked) {
       this.yaw.to += this.spinX * dt * (1 - this.far)
       this.round.to = clamp(this.round.to + this.spinX * dt * this.far, -1.1, 1.1)
-      this.pitch.to = clamp(this.pitch.to + this.spinY * dt, lerp(-1.35, 0.12, this.far), 1.4)
+      this.pitch.to = clamp(this.pitch.to + this.spinY * dt, lerp(-1.35, this.deep, this.far), 1.4)
       const l = this.tether
       if (l) {
         this.yaw.to = l.yaw + clamp(this.yaw.to - l.yaw, -l.reach, l.reach)
@@ -333,6 +339,13 @@ export class Rig {
     cam.fov = fov + kick
     const k = Math.tan((cam.fov * Math.PI) / 360) * h.dist
     cam.position.add(va.set(-this.shiftX.x * k * cam.aspect, -this.shiftY.x * k, 0).applyQuaternion(qa))
+    const sky = this.above
+    this.up = sky ? smooth(0.12, -0.85, this.pitch.x) * this.far : 0
+    if (sky && this.up > 0) {
+      cam.position.lerp(sky.at, this.up)
+      cam.quaternion.slerp(sky.q, this.up)
+      cam.fov = lerp(cam.fov, sky.fov, this.up)
+    }
     cam.near = clamp(h.dist * 0.008, 0.012, 0.6)
     cam.far = 1600
     this.reach = h.dist

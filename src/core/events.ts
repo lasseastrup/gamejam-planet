@@ -3,6 +3,7 @@ import type { Thing } from '../play/thing'
 import type { Place } from '../play/place'
 import type { Mod } from '../play/catalog'
 import type { PlanetId } from '../world/cast'
+import type { Trinket } from '../play/hand'
 
 export type FacePart = 'nose' | 'eyeL' | 'eyeR' | 'mouth' | 'skin'
 export interface Happenings {
@@ -27,6 +28,8 @@ export interface Happenings {
   rain: { place: Place; dir: import('three').Vector3 }
   moon: { place: Place; held: boolean }
   tow: { id: PlanetId; held: boolean }
+  /** Something on the map that is not a world, and has just been picked up or put down. */
+  roll: { what: Trinket; held: boolean }
   gift: { thing: Thing; to: Place; from: Place }
   sprout: { thing: Thing }
   gone: { thing: Thing }

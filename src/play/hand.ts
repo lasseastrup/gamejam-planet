@@ -7,11 +7,26 @@ import type { Game } from '../game'
 import { giver, type Place, type Scenery } from './place'
 import type { Thing } from './thing'
 
+/** Something on the map that is not a world. It may or may not mind being moved. */
+export interface Trinket {
+  readonly id: string
+  readonly title: string
+  /** Written underneath when somebody points at it. */
+  readonly note?: string
+  readonly position: T.Vector3
+  readonly living: { readonly size: number }
+  readonly fixed?: boolean
+  readonly hidden?: boolean
+  tap?: () => void
+}
+const isPlace = (p: Place | Trinket): p is Place => 'things' in p
+
 export type Target =
   | { kind: 'thing'; thing: Thing }
   | { kind: 'scenery'; scenery: Scenery }
   | { kind: 'face'; part: FacePart }
   | { kind: 'world'; place: Place }
+  | { kind: 'trinket'; what: Trinket }
   | { kind: 'ground' }
   | { kind: 'space' }
 
@@ -26,7 +41,9 @@ const va = new T.Vector3(),
 export class Hand {
   held: Thing | null = null
   /** A whole world on the hook. */
-  tow: Place | null = null
+  tow: Place | Trinket | null = null
+  /** Other things on the map. */
+  readonly trinkets: Trinket[] = []
   hover: Target = { kind: 'space' }
   /** Closest the pointer's line comes to the middle of the world, in radii. */
   miss = 9
@@ -72,6 +89,7 @@ export class Hand {
     if ((this.grip || this.lift) && this.miss < 1.25) return true
     const h = this.hover
     if (h.kind === 'thing' || h.kind === 'scenery') return true
+    if (h.kind === 'trinket') return !h.what.fixed
     return h.kind === 'world' && this.game.canTow(h.place)
   }
 
@@ -92,7 +110,13 @@ export class Hand {
       this.lift = null
       this.fresh = true
       this.last.copy(this.spot)
-      g.emit('tow', { id: this.tow.id, held: true })
+      g.emit('tow', { id: (this.tow as Place).id, held: true })
+    } else if (h.kind === 'trinket') {
+      if (h.what.fixed) return
+      this.tow = h.what
+      this.fresh = true
+      this.last.copy(this.spot)
+      g.emit('roll', { what: h.what, held: true })
     } else if (h.kind === 'thing') this.take(h.thing, false)
     else if (h.kind === 'scenery') this.take(place.uproot(h.scenery), true)
     else if (h.kind === 'face') g.emit('poke', { place, part: h.part })
@@ -110,6 +134,14 @@ export class Hand {
     if (!this.wasDown) return
     this.wasDown = false
     const g = this.game
+    if (this.tow && !isPlace(this.tow)) {
+      const what = this.tow
+      this.tow = null
+      g.emit('roll', { what, held: false })
+      if (tap) what.tap?.()
+      return
+    }
+    if (tap && this.hover.kind === 'trinket' && !this.tow) return this.hover.what.tap?.()
     if (this.tow) {
       const p = this.tow
       if (tap && this.fresh && g.rig.far < 0.5) {
@@ -190,15 +222,15 @@ export class Hand {
     if (g.rig.far > 0.5) {
       let best: Target = { kind: 'space' },
         gap = 1
-      for (const p of g.places.values()) {
-        if (!p.living.view.root.visible || p.secret) continue
+      for (const p of [...g.places.values(), ...this.trinkets]) {
+        if (isPlace(p) ? !p.living.view.root.visible || p.secret : p.hidden) continue
         const s = g.stage.project(p.position, va)
         if (s.z < 0) continue
         const r = p.living.size / (p.position.distanceTo(cam.position) * Math.tan((cam.fov * Math.PI) / 360))
         const d = Math.hypot((s.x * 2 - 1 - this.at.x) * aspect, s.y * 2 - 1 - this.at.y) / (r * 1.25 + 0.02)
         if (d < gap) {
           gap = d
-          best = { kind: 'world', place: p }
+          best = isPlace(p) ? { kind: 'world', place: p } : { kind: 'trinket', what: p }
         }
       }
       return best
@@ -283,7 +315,10 @@ export class Hand {
     ground.localToWorld(this.spot.copy(this.point))
     if (rig.far > 0.001) {
       const y = 1.5
-      const t = direction.y < -0.03 ? Math.min(210, (y - origin.y) / direction.y) : 210
+      const t =
+        direction.y < -0.03
+          ? Math.min(210, (y - origin.y) / direction.y)
+          : lerp(210, 74, smooth(-0.03, 0.4, direction.y))
       vc.copy(origin).addScaledVector(direction, Math.max(5, t))
       this.spot.lerp(vc, rig.far)
     }
@@ -409,7 +444,7 @@ export class Hand {
   }
   private goal = new T.Vector3()
 
-  private haul(p: Place, dt: number) {
+  private haul(p: Place | Trinket, dt: number) {
     if (this.grip) return
     this.last.lerp(this.spot, ease(5, dt))
     if (this.fresh && this.game.input.down === false && this.game.rig.far > 0.5) return

@@ -212,7 +212,7 @@ function plain(g: T.BufferGeometry, l: { glow?: number; gloss?: number; sway?: n
   return g
 }
 /** A sheet with thickness enough to have two sides, bent by whoever asks. */
-function sheetGeometry(
+export function sheetGeometry(
   w: number,
   h: number,
   nx: number,

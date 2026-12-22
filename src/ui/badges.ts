@@ -36,10 +36,26 @@ const art: Record<string, string> = {
   mo: ball('#c9c0b4', '<circle cx="13" cy="33" r="3" fill="#b3a99c"/><circle cx="35" cy="13" r="2.400" fill="#b3a99c"/><circle cx="30" cy="38" r="2" fill="#b3a99c"/>')
     + eye(17, 22, 4.8, '#e0782a', 0.16, '#bdb3a6') + eye(31, 22, 4.8, '#e0782a', 0.16, '#bdb3a6') + '<g fill="none" stroke="#ef6f45" stroke-width="2.200"><circle cx="17" cy="22" r="6.400"/><circle cx="31" cy="22" r="6.400"/><path d="M23.400 21q.6-.8 1.200 0"/></g>' + smile(24, 33, 5, '#8a6f62'),
   tricks: '<path d="m24 4 5.800 12.200 13.400 1.700-9.900 9.200 2.600 13.300L24 33.900 12.100 40.400l2.600-13.300-9.900-9.200 13.400-1.700Z" fill="#ffd34d" stroke="#ffd34d" stroke-width="3" stroke-linejoin="round"/>' + eye(20, 22, 2.8, '#7a4a10') + eye(28, 22, 2.8, '#7a4a10') + smile(24, 28, 3.4, '#a35a10'),
+  sun: Array.from({ length: 14 }, (_, i) => `<path d="M24 24L${24 + 23.5 * Math.cos((i / 7) * Math.PI)} ${24 + 23.5 * Math.sin((i / 7) * Math.PI)}" stroke="#ff8a1f" stroke-width="5.500" stroke-linecap="round"/>`).join('')
+    + '<circle cx="24" cy="24" r="16.500" fill="#ffc23c"/>' + eye(18.500, 22.500, 4.4, '#e0701a', 0.2, '#f5a92a') + eye(29.500, 22.500, 4.4, '#e0701a', 0.2, '#f5a92a') + smile(24, 30, 5.4, '#b04a10') + '<circle cx="14.500" cy="28.500" r="2.200" fill="#ff8f4a"/><circle cx="33.500" cy="28.500" r="2.200" fill="#ff8f4a"/>',
+  marble: ball('#a9dfe6', '<path d="M14 12C24 16 18 30 32 37C22 38 12 28 14 12Z" fill="#ff5230"/><path d="M34 11C30 20 38 24 22 34C34 34 40 22 34 11Z" fill="#2a8fd8"/><path d="M24 7C20 18 30 22 18 38C27 34 31 20 24 7Z" fill="#ffc33a"/><circle cx="24" cy="24" r="18.500" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2.500"/><ellipse cx="16" cy="13.500" rx="4.500" ry="2.800" fill="#fff" transform="rotate(-38 16 13.500)"/>'),
+  pals: '<circle cx="16.500" cy="27" r="14.500" fill="#7fcf4e"/>' + eye(12.500, 25, 3.6, '#8a5424', 0.2, '#6fbd42') + eye(21, 25, 3.6, '#8a5424', 0.2, '#6fbd42') + smile(17, 31, 4, '#2f6b4c') + '<circle cx="34" cy="18" r="11.500" fill="#f2b13c"/>' + eye(30.500, 16.500, 3, '#c77a1c', 0.3, '#e09a2a') + eye(37, 16.500, 3, '#c77a1c', 0.3, '#e09a2a') + smile(34, 21.500, 3.4, '#a3440f') + '<path d="M24 46C17 41 17 36 20.500 35.500Q23 35.200 24 38Q25 35.200 27.500 35.500C31 36 31 41 24 46Z" fill="#ff5d7a"/>',
   pocket: '<path d="M8 11H40V29Q40 40 24 42Q8 40 8 29Z" fill="#33479b"/><path d="M8 11H40V17H8Z" fill="#273879"/><path d="M11 20.500V29q0 8.500 13 10.200 13-1.700 13-10.200v-8.500M11 14H37" fill="none" stroke="#f6b651" stroke-width="1.700" stroke-dasharray="3 2.200" stroke-linecap="round"/><path d="m24 23 1.700 3.500 3.900.5-2.900 2.700.8 3.900-3.500-1.900-3.500 1.900.8-3.900-2.900-2.700 3.900-.5Z" fill="#fff0c9"/>',
 } // prettier-ignore
 
-export type Badge = 'bram' | 'home' | 'lagoon' | 'honey' | 'frost' | 'rose' | 'mo' | 'tricks' | 'pocket'
+export type Badge =
+  | 'bram'
+  | 'home'
+  | 'lagoon'
+  | 'honey'
+  | 'frost'
+  | 'rose'
+  | 'mo'
+  | 'tricks'
+  | 'pocket'
+  | 'sun'
+  | 'marble'
+  | 'pals'
 export function badge(id: Badge) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   s.setAttribute('viewBox', '0 0 48 48')

@@ -2,6 +2,8 @@
 import { belongs, indoors, items, mods, products, recipe, type Mod } from '../play/catalog'
 import { geometryOf } from '../play/models'
 import { Studio } from '../render/studio'
+import { lines, names } from '../story/lines'
+import { pairs, type Body } from '../story/pairs'
 import { badge, type Badge } from './badges'
 import type { Desk, Sheet } from './desk'
 import { again, h, icon } from './dom'
@@ -26,13 +28,29 @@ const pages: Page[] = [
   { id: 'frost', title: 'Frostholm', felt: '#7da6cf', dark: '#41648f', ids: from('frost'), empty: 'Lives on Frostholm.' },
   { id: 'rose', title: 'Rosewood', felt: '#db628f', dark: '#8f2c58', ids: from('rose'), empty: 'Lives on Rosewood.' },
   { id: 'tricks', title: 'Tricks', felt: '#7e5cb8', dark: '#472c78', ids: mods, empty: 'A trick. It goes on anything.' },
+  { id: 'pals', title: 'Neighbours', felt: '#4b5cb0', dark: '#273070', ids: pairs.map((p) => p.id), empty: 'They have never lived next door to each other.' },
 ] // prettier-ignore
-export const everything = pages.reduce((n, p) => n + p.ids.length, 0)
 const total = Object.keys(items).length + mods.length
 
 const isMod = (id: string): id is Mod => id in products
+const pairIn = (id: string) => pairs.find((p) => p.id === id)
 const portraitOf = (id: string) => (id === 'electric' ? 'thunder' : id)
-const info = (id: string) => (isMod(id) ? { name: products[id].prefix, joke: products[id].joke } : items[id])
+const short: Record<Body, string> = {
+  bram: names.B,
+  lagoon: names.L,
+  honey: names.H,
+  frost: names.F,
+  rose: names.R,
+  mo: 'Mo',
+  sun: names.A,
+  marble: 'Friend',
+}
+const info = (id: string) => {
+  const p = pairIn(id)
+  if (p) return { name: p.who.map((w) => short[w]).join(' & '), joke: '' }
+  return isMod(id) ? { name: products[id].prefix, joke: products[id].joke } : items[id]
+}
+const an = (name: string) => (/^[aeiou]/i.test(name) ? 'an ' : 'a ') + name
 
 export class Guide implements Sheet {
   readonly root = h('div', { class: 'book', role: 'dialog', 'aria-label': 'Field guide' })
@@ -50,6 +68,8 @@ export class Guide implements Sheet {
   private told = new Set<string>()
   /** Somebody will bring you one. */
   order: ((id: string) => void) | null = null
+  /** They will say it again, if they are asked nicely. */
+  recall: ((pair: string) => void) | null = null
 
   constructor(
     readonly ui: UI,
@@ -77,10 +97,22 @@ export class Guide implements Sheet {
     return this.ui.game.save
   }
   has(id: string) {
+    if (pairIn(id)) return !!this.save.met?.includes(id)
     return isMod(id) ? this.save.mods.includes(id) : this.save.found.includes(id)
   }
+  /** Nobody is anybody's neighbour until people start moving house. */
+  private get settled() {
+    return this.save.chapter === 'free'
+  }
   get count() {
-    return new Set(this.save.found).size + this.save.mods.length
+    return (
+      new Set(this.save.found).size +
+      this.save.mods.length +
+      (this.settled ? (this.save.met?.length ?? 0) : 0)
+    )
+  }
+  get total() {
+    return total + (this.settled ? pairs.length : 0)
   }
   static get total() {
     return total
@@ -102,6 +134,7 @@ export class Guide implements Sheet {
     f.seenMods = this.save.mods.length
     this.ui.game.keep()
     if (!this.id && news.length) this.look(news[news.length - 1])
+    ;(this.tabs.lastElementChild as HTMLElement).hidden = !this.settled
     this.turn(this.at, false)
     const tick = () => {
       this.frame = requestAnimationFrame(tick)
@@ -130,8 +163,9 @@ export class Guide implements Sheet {
     })
     const got = p.ids.filter((id) => this.has(id))
     const n = p.ids.length
-    const cols = n <= 6 ? 3 : n <= 10 ? 5 : n <= 18 ? 6 : 8
-    const grid = h('div', { class: 'grid', style: { '--cols': String(cols), '--most': n <= 6 ? '27vh' : n <= 10 ? '20vh' : n <= 18 ? '15.6vh' : '1fr' } }) // prettier-ignore
+    const pals = p.id === 'pals'
+    const cols = pals ? 5 : n <= 6 ? 3 : n <= 10 ? 5 : n <= 18 ? 6 : 8
+    const grid = h('div', { class: `grid ${pals ? 'pals' : ''}`, style: { '--cols': String(cols), '--most': pals ? '20vh' : n <= 6 ? '27vh' : n <= 10 ? '20vh' : n <= 18 ? '15.6vh' : '1fr' } }) // prettier-ignore
     this.todo.length = 0
     p.ids.forEach((id, k) => grid.append(this.patch(id, k)))
     this.right.replaceChildren(
@@ -149,6 +183,20 @@ export class Guide implements Sheet {
 
   private patch(id: string, k: number) {
     const got = this.has(id)
+    const pair = pairIn(id)
+    if (pair)
+      return h(
+        'button',
+        {
+          class: `patch two ${got ? '' : 'blank'}`,
+          'data-id': id,
+          'aria-label': info(id).name,
+          style: { '--tilt': `${((k * 47) % 7) - 3}deg`, '--n': String(Math.min(k, 24)) },
+          onclick: () => this.show(id),
+          onpointerenter: () => this.ui.sound?.tick('over'),
+        },
+        ...this.faces(id),
+      )
     const r = isMod(id) ? null : recipe[id]
     // Enough to guess at: a hole the right shape.
     const known = got || !r || r.every((q) => this.has(q))
@@ -172,11 +220,60 @@ export class Guide implements Sheet {
     return b
   }
 
+  private faces(id: string) {
+    return pairIn(id)!.who.map((w) =>
+      w === 'marble' && !this.save.marble ? h('b', null, '?') : badge(w as Badge),
+    )
+  }
+  /** Two people, and what they had to say to each other. */
+  private couple(id: string) {
+    const got = this.has(id),
+      pair = pairIn(id)!
+    const known = !pair.who.includes('marble') || !!this.save.marble
+    const stage = h('div', { class: `stage two ${got ? '' : 'blank'}` }, ...this.faces(id))
+    if (!got)
+      return [
+        stage,
+        h('h3', null, known ? info(id).name : 'Somebody new'),
+        h('p', { class: 'joke' }, known ? 'Never lived next door to each other. Yet.' : 'You haven’t met them. Nobody has.'),
+      ] // prettier-ignore
+    return [
+      stage,
+      h('h3', null, info(id).name),
+      h(
+        'div',
+        { class: 'said' },
+        ...pair.lines.map((l) =>
+          h(
+            'p',
+            { 'data-who': lines[l].who },
+            h('b', null, names[lines[l].who]),
+            ' ',
+            lines[l].words.join(' '),
+          ),
+        ),
+      ),
+      this.recall
+        ? h(
+            'button',
+            { class: 'primary small', onclick: () => (this.recall?.(id), this.desk.close()) },
+            icon('Volume2'),
+            'Hear it again',
+          )
+        : null,
+    ]
+  }
+
   /** One of the patches, larger, with everything that is known about it. */
   private show(id: string, sound = true) {
     this.id = id
     for (const b of this.right.querySelectorAll<HTMLElement>('.patch'))
       b.classList.toggle('here', b.dataset.id === id)
+    if (pairIn(id)) {
+      if (sound) this.ui.sound?.tick('press')
+      this.left.replaceChildren(...(this.couple(id).filter((q) => !!q) as Node[]), this.tally())
+      return again(this.left, 'shown')
+    }
     const got = this.has(id)
     const p = pages[this.at]
     const it = info(id)
@@ -199,16 +296,18 @@ export class Guide implements Sheet {
       parts.push(
         h('button', { class: 'primary small', onclick: () => (this.order?.(id), this.desk.close()) }, icon('Hand'), 'Send for one'),
       ) // prettier-ignore
-    parts.push(
-      h(
-        'p',
-        { class: 'tally' },
-        h('i', { style: { width: (this.count / total) * 100 + '%' } }),
-        `${this.count} of ${total}`,
-      ),
-    )
+    parts.push(this.tally())
     this.left.replaceChildren(...parts.filter((q) => !!q))
     again(this.left, 'shown')
+  }
+  private tally() {
+    const { count, total } = this
+    return h(
+      'p',
+      { class: 'tally' },
+      h('i', { style: { width: (count / total) * 100 + '%' } }),
+      `${count} of ${total}`,
+    )
   }
   private mini(id: string | null) {
     const got = id && this.has(id)
@@ -249,10 +348,10 @@ export class Guide implements Sheet {
     if (!known.length) return [h('p', { class: 'joke' }, 'Two things nobody has met yet, put together.')]
     const all = known.length === 2 || (r[0] === r[1] && known.length > 0)
     const sum = h('div', { class: 'sum' }, this.mini(known[0]), h('span', null, '+'), this.mini(null))
-    if (!all) return [h('p', { class: 'joke' }, `There’s a ${items[known[0]].name} in it, and something you haven’t met.`), sum]
+    if (!all) return [h('p', { class: 'joke' }, `There’s ${an(items[known[0]].name)} in it, and something you haven’t met.`), sum]
     if (this.told.has(id)) return [h('p', { class: 'joke' }, 'Go on, then.'), h('div', { class: 'sum' }, this.mini(r[0]), h('span', null, '+'), this.mini(r[1]))]
     return [
-      h('p', { class: 'joke' }, `There’s a ${items[known[0]].name} in it. You’ve met both halves.`),
+      h('p', { class: 'joke' }, `There’s ${an(items[known[0]].name)} in it. You’ve met both halves.`),
       sum,
       h('button', { class: 'plain small', onclick: () => (this.told.add(id), this.show(id)) }, 'Tell me'),
     ]
@@ -261,7 +360,7 @@ export class Guide implements Sheet {
   private angle = -0.5
   private pose() {
     const m = this.model
-    if (!m || !this.id || !this.has(this.id) || !m.renderer.domElement.isConnected) return
+    if (!m || !this.id || pairIn(this.id) || !this.has(this.id) || !m.renderer.domElement.isConnected) return
     this.spin += (0.55 - this.spin) * 0.045
     this.angle += this.spin * 0.016
     m.pose(geometryOf(portraitOf(this.id)), this.angle, 0.22)

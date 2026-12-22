@@ -6,7 +6,7 @@ import { readSave, writeSave, type Save } from './core/save'
 import { clamp, ease, lerp, smooth } from './core/util'
 import { Album } from './play/album'
 import { effects } from './play/effects'
-import { Hand } from './play/hand'
+import { Hand, type Trinket } from './play/hand'
 import { Input } from './play/input'
 import { Place } from './play/place'
 import { Rig } from './play/rig'
@@ -71,6 +71,7 @@ export class Game {
   readonly aurora = { is: 0.28, to: 0.28 }
   towable = new Set<PlanetId>()
   onHaul: ((p: Place, to: T.Vector3, dt: number) => void) | null = null
+  onRoll: ((what: Trinket, to: T.Vector3, dt: number) => void) | null = null
   /** Worlds that would rather not have visitors yet. */
   mayVisit: (p: Place) => boolean = () => true
   readonly album: Album
@@ -179,8 +180,9 @@ export class Game {
   canTow(p: Place) {
     return this.power >= 3 && this.towable.has(p.id)
   }
-  haul(p: Place, to: T.Vector3, dt: number) {
-    if (this.onHaul) this.onHaul(p, to, dt)
+  haul(p: Place | Trinket, to: T.Vector3, dt: number) {
+    if (!('things' in p)) this.onRoll?.(p, to, dt)
+    else if (this.onHaul) this.onHaul(p, to, dt)
     else {
       p.position.x = lerp(p.position.x, to.x, ease(6, dt))
       p.position.z = lerp(p.position.z, to.z, ease(6, dt))
@@ -223,7 +225,7 @@ export class Game {
       const L = p.living
       this.advance(p, dt)
       // Somebody who has not come home yet is only ever as big as she is, except on the map.
-      L.mag = lerp(1, MAP, p.secret ? rig.far : wide)
+      L.mag = lerp(1, MAP * L.big, p.secret ? rig.far : wide)
       L.light = lerp(0.78, 1.12, a.is)
       L.focus = p === rig.place
       L.turn()

@@ -38,7 +38,7 @@ const at_ = (d: Director, id: string, t: number): Wait => {
 const upto = (d: Director, id: string, word: number, lead = 0) => at_(d, id, (lines[id].at[word] ?? 0) - lead)
 
 /** Everything that has to be different once the giant is about. */
-class Beyond {
+export class Beyond {
   readonly o: Outside
   readonly rays = new Rays()
   private readonly kept: { center: T.Vector3; radius: number }[]

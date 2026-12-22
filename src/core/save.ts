@@ -36,6 +36,10 @@ export interface Save {
   rain?: string
   /** Pictures of all this. */
   album?: Snap[]
+  /** Neighbours who have been introduced. */
+  met?: string[]
+  /** Where the marble is. */
+  marble?: [number, number, number]
   /** Where somebody left Lagoon's moon. */
   moon?: [number, number, number]
 }

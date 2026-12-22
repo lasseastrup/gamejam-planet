@@ -16,6 +16,7 @@ export class Sun extends T.Group {
     uTime: { value: 0 },
     /** 0 = as dim as we found her, 1 = full morning. */
     uAwake: { value: 0 },
+    uBlaze: { value: 1 },
   }
   readonly core: T.Mesh
   private corona: T.Mesh
@@ -74,7 +75,7 @@ export class Sun extends T.Group {
           }`,
         fragmentShader: /* glsl */ `
           ${NOISE_GLSL}
-          varying vec2 vQ; uniform float uTime, uAwake;
+          varying vec2 vQ; uniform float uTime, uAwake, uBlaze;
           void main() {
             float r = length(vQ);
             if (r < 0.96) discard;
@@ -89,7 +90,7 @@ export class Sun extends T.Group {
             float streams = ray * exp(-h * 0.95) * 0.42;
             float edge = 1.0 - smoothstep(0.55, 1.0, r / mix(5.0, 9.0, uAwake));
             vec3 c = mix(vec3(1.0, 0.36, 0.08), vec3(1.0, 0.66, 0.26), uAwake);
-            vec3 col = (vec3(1.0, 0.62, 0.26) * flame * 1.7 + c * (halo + streams)) * edge * mix(0.62, 1.9, uAwake);
+            vec3 col = (vec3(1.0, 0.62, 0.26) * flame * 1.7 + c * (halo + streams)) * edge * mix(0.62, 1.9, uAwake) * uBlaze;
             gl_FragColor = vec4(col, 1.0);
           }`,
         transparent: true,
@@ -103,6 +104,8 @@ export class Sun extends T.Group {
     this.add(this.core, this.corona)
   }
 
+  /** How much of her is too bright to look at. */
+  blaze = 1
   /** From now on there is somebody in there. */
   rouse(her: Aurora, button: Button) {
     this.her = her
@@ -110,6 +113,7 @@ export class Sun extends T.Group {
   }
   update(time: number, dt: number, eye: T.Vector3) {
     this.u.uTime.value = time
+    this.u.uBlaze.value = this.blaze
     const her = this.her
     this.core.visible = !her?.view.root.visible
     if (!her || this.core.visible) return
@@ -117,7 +121,7 @@ export class Sun extends T.Group {
     her.awake = this.u.uAwake.value
     // From further away than you could sensibly look at her, she is mostly light.
     const far = smooth(4.2, 7.5, eye.distanceTo(this.position) / her.radius)
-    her.u.uGlare.value = Math.max(her.glare, lerp(1, 1.55 + 1.1 * her.awake, far))
+    her.u.uGlare.value = Math.max(her.glare, lerp(1, 1 + (0.55 + 1.1 * her.awake) * this.blaze, far))
     her.update(time, dt)
     this.button?.update(dt, time, her)
   }

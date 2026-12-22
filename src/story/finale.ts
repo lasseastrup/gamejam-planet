@@ -39,7 +39,9 @@ export interface Stage {
   sun: Sitter
 }
 
-export function* finale(d: Director, c: Company): Beat {
+let air: Sparks | null = null
+/** Get everybody together, however we got here, and carry on from there. */
+export function* together(d: Director, c: Company, next: (s: Stage) => Beat): Beat {
   const g = d.game
   yield () => six.every((id) => g.places.has(id))
   const row = gather(d, c)
@@ -50,9 +52,11 @@ export function* finale(d: Director, c: Company): Beat {
   yield () => ready
   const her = g.sun.her!,
     button = g.sun.button!
-  const air = new Sparks(1600, 0)
-  g.stage.scene.add(air)
-  g.parts.push({ update: (dt) => air.update(dt) })
+  if (!air) {
+    const dust = (air = new Sparks(1600, 0))
+    g.stage.scene.add(dust)
+    g.parts.push({ update: (dt) => dust.update(dt) })
+  }
   const s: Stage = {
     d,
     c,
@@ -99,18 +103,24 @@ export function* finale(d: Director, c: Company): Beat {
     her.face.asleep = true
     for (const p of button.parts) p.visible = true
   }
-  yield d.once('fromthetop', () => song(s))
-  yield d.once('awake', () => waking(s))
-  yield d.once('label', () => label(s))
-  yield d.once('giant', () => giant(s))
-  yield d.once('outside', () => outside(s))
-  yield d.once('sting', () => sting(s))
+  yield next(s)
+}
+
+export function* finale(d: Director, c: Company): Beat {
+  yield together(d, c, function* (s) {
+    yield d.once('fromthetop', () => song(s))
+    yield d.once('awake', () => waking(s))
+    yield d.once('label', () => label(s))
+    yield d.once('giant', () => giant(s))
+    yield d.once('outside', () => outside(s))
+    yield d.once('sting', () => sting(s))
+  })
 }
 
 /** There was a gap in the row, between Bram and Rose, and it was exactly this big. */
-const GAP = new T.Vector3(7.1, -0.3, -30.3)
+export const GAP = new T.Vector3(7.1, -0.3, -30.3)
 /** Formation flying. */
-const swirl = (c: Company) => {
+export const swirl = (c: Company) => {
   c.fleet.u.uBig.value = 0.42
   c.fleet.u.uRing.value.set(0, 6, -14, 41)
 }
@@ -121,7 +131,7 @@ export const looks = (s: Stage, at: T.Vector3) =>
     p.living.face.lookAt.copy(at)
   })
 /** Everybody on somebody's world, up and down, in time. */
-const jig = (s: Stage, id: Singer) => {
+export const jig = (s: Stage, id: Singer) => {
   const p = s.P(id)
   let last = -1
   return s.d.runner.run(() => {
@@ -140,19 +150,22 @@ const jig = (s: Stage, id: Singer) => {
 
 // ---------------------------------------------------------------- the song, with nothing missing
 
-function* song(s: Stage): Beat {
+/** `after`: she is up, and it is only for fun. */
+export function* song(s: Stage, after?: (crane: Crane) => Beat): Beat {
   const { d, c, row, her, P } = s
   const g = d.game,
     e = d.sound?.engine,
     p = P('mo')
   const bar = (n: number) => d.bar(n)
+  // Somebody who is up already does not get dimmer for effect.
+  const light = (k: number) => void (after || (g.aurora.to = k))
   yield d.film(function* (crane) {
     d.choir.resting.clear()
     d.choir.together = true
     d.choir.front = 'all'
     row.on = 0
     d.music('silence')
-    g.aurora.to = 0.34
+    light(0.34)
     for (const id of five) P(id).hold = 0.47
     p.hold = 0.02
     looks(s, p.position)
@@ -210,7 +223,7 @@ function* song(s: Stage): Beat {
     yield bar(-0.02)
     let dancing = on('bram')
     shot('bram', { yaw: -0.52, pitch: -0.1, dist: 3.7, aim: [0.05, -0.2, 0], fov: 42 }, { yaw: -0.12, pitch: 0.06, dist: 3.05, aim: [0, -0.28, 0] }) // prettier-ignore
-    g.aurora.to = 0.36
+    light(0.36)
     yield bar(1.02)
     fountain(P('bram'), ['leaf', 'star'], ['#8ddc5a', '#ffd84a', '#ffffff'], 26)
     yield bar(1.98)
@@ -221,7 +234,7 @@ function* song(s: Stage): Beat {
     d.energy(0.42)
     if (d.sound) d.sound.score.whales = true
     shot('lagoon', { yaw: 0.6, pitch: 0.16, dist: 3.6, aim: [-0.05, -0.2, 0], fov: 42 }, { yaw: 0.16, pitch: -0.02, dist: 3.05, aim: [0, -0.28, 0] }) // prettier-ignore
-    g.aurora.to = 0.38
+    light(0.38)
     for (const [i, a] of [-0.95, 0.9, -1.25, 1.2].entries()) {
       yield bar(2.02 + i * 0.5)
       spout(s, P('lagoon'), a, 0.35 + 0.1 * (i % 2))
@@ -234,7 +247,7 @@ function* song(s: Stage): Beat {
     dancing = on('honey')
     d.energy(0.52)
     shot('honey', { yaw: -0.45, pitch: 0.26, dist: 3.5, aim: [0, -0.16, 0], fov: 41 }, { yaw: 0.22, pitch: 0.02, dist: 3.05, aim: [0, -0.28, 0] }) // prettier-ignore
-    g.aurora.to = 0.4
+    light(0.4)
     yield bar(4.5)
     fountain(P('honey'), ['petal', 'star'], ['#ffd34d', '#ff9a4a', '#fff1b8'], 30)
     yield bar(5.5)
@@ -246,7 +259,7 @@ function* song(s: Stage): Beat {
     dancing = on('frost')
     d.energy(0.56)
     shot('frost', { yaw: 0, pitch: -0.24, dist: 4, aim: [0, 0.22, 0], fov: 44 }, { yaw: 0, pitch: -0.2, dist: 3.5, aim: [0, 0.12, 0] }, 1.2) // prettier-ignore
-    g.aurora.to = 0.42
+    light(0.42)
     for (let i = 0; i < 7; i++)
       burst(P('frost'), v.randomDirection().setY(1.2).normalize().multiplyScalar(1.5), { kind: 'flake', n: 12, colour: ['#ffffff', '#d5efff'], size: 0.07, speed: 0.5, up: 0.1, life: 3.4, drag: 0.7, weight: 0.4, spin: 2, spread: 0.5, delay: 1.6 }) // prettier-ignore
     yield bar(6.06)
@@ -260,7 +273,7 @@ function* song(s: Stage): Beat {
     swirl(c)
     dancing.stop()
     // Only for as long as it takes to read a shopping list.
-    g.aurora.is = 0.66
+    if (!after) g.aurora.is = 0.66
     rows(s, crane)
     d.runner.run(over(BAR * 0.8, (k) => (u.uLit.value = k)))
     d.runner.run(
@@ -278,7 +291,7 @@ function* song(s: Stage): Beat {
     dancing = on('rose')
     d.energy(0.74)
     shot('rose', { yaw: 0.42, pitch: -0.12, dist: 3.4, aim: [0, -0.18, 0], fov: 42 }, { yaw: -0.2, pitch: 0, dist: 3.0, aim: [0, -0.26, 0] }, 1.5) // prettier-ignore
-    g.aurora.to = 0.44
+    light(0.44)
     const petals = d.runner.run(
       (function* (): Beat {
         for (;;) {
@@ -292,7 +305,7 @@ function* song(s: Stage): Beat {
     const wide = pose([0, 25, 30], [0, 1.5, -20], 50)
     crane.go(wide, BAR * 0.86)
     d.energy(0.95)
-    g.aurora.to = 0.47
+    light(0.47)
     yield bar(9.98)
     petals.stop()
     dancing.stop()
@@ -322,10 +335,10 @@ function* song(s: Stage): Beat {
     p.living.face.lookAt.copy(P('bram').position)
     yield bar(11.97)
     crane.cut(around(p, { yaw: 0.05, pitch: -0.05, dist: 4, aim: [0, 0.02, 0], fov: 42 }, { yaw: -0.03, pitch: -0.03, dist: 3.4, aim: [0, 0, 0] }, BAR * 2.1)) // prettier-ignore
-    g.aurora.to = 0.62
+    light(0.62)
     yield bar(13.15)
     // Something turns over, behind her.
-    her.hair.to = 0.32
+    if (!after) her.hair.to = 0.32
     her.roll.kick(0.9)
     her.u.uPuff.value = 0.5
     her.hop.kick(1.4)
@@ -338,18 +351,31 @@ function* song(s: Stage): Beat {
     g.stage.blink = 0.12
     const last = six.map((id) => jig(s, id))
     for (let i = 0; i < 7; i++) firework(s, v.set((i - 3) * 9, 13 + hash(i + 2) * 6, -40 - hash(i + 4) * 14), i + 2, BAR * (0.25 + i * 0.13)) // prettier-ignore
+    if (after) {
+      // And this is what it looks like from where they are.
+      yield bar(14.98)
+      her.face.express('bliss')
+      crane.cut(pose([15, 9.5, -56], [0.5, 0.5, -8], 40))
+      crane.go(pose([12, 8.5, -53], [0.5, 0.5, -8], 40), BAR * 1.2)
+    }
     yield bar(15.75)
     d.music('silence')
     for (const j of last) j.stop()
     yield bar(15.98)
-    g.aurora.to = 0.4
+    light(0.4)
     for (const id of six) P(id).living.face.burden({})
+    if (after) yield after(crane)
   })
   d.choir.together = false
 }
 
 /** Straight up out of the top of somebody. */
-function fountain(p: Place, kind: ('leaf' | 'star' | 'petal' | 'note')[], colour: string[], n: number) {
+export function fountain(
+  p: Place,
+  kind: ('leaf' | 'star' | 'petal' | 'note' | 'heart')[],
+  colour: string[],
+  n: number,
+) {
   for (const a of [-1.15, 1.15, -0.5, 0.5])
     burst(p, v.set(Math.sin(a), Math.cos(a) * 0.9, 0.25).normalize().multiplyScalar(1.05), { kind, n: Math.round(n / 4), colour, size: 0.055, speed: 0.3, up: 1.1, life: 1.9, drag: 0.9, weight: 0.9, spin: 5, spread: 0.1, delay: 0.3 }) // prettier-ignore
 }
@@ -371,7 +397,7 @@ function spout(s: Stage, p: Place, lon: number, lat: number) {
   })
 }
 /** In the wide open air, a long way from anybody. */
-function firework(s: Stage, at: T.Vector3, i: number, wait = 0) {
+export function firework(s: Stage, at: T.Vector3, i: number, wait = 0) {
   const e = s.d.sound?.engine
   const here = at.clone(),
     c = party[i % party.length]
@@ -920,7 +946,7 @@ function* dawn(s: Stage, dark: Eclipse, crane: Crane): Beat {
   const fly = new T.Vector3(-13, 25, -31),
     spin = new T.Vector3(2.3, 1.1, 3.1),
     turn = new T.Quaternion()
-  const flight = d.runner.run((dt) => {
+  d.runner.run((dt) => {
     b.group.position.addScaledVector(fly, dt)
     fly.multiplyScalar(Math.exp(-dt * 0.22))
     turn.setFromAxisAngle(w.copy(spin).normalize(), spin.length() * dt)
@@ -1035,7 +1061,6 @@ function* dawn(s: Stage, dark: Eclipse, crane: Crane): Beat {
   yield d.say('w11')
   yield () => seeing.done
   yield 0.7
-  void flight
 }
 
 // ---------------------------------------------------------------- small print

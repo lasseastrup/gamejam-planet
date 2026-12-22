@@ -16,6 +16,7 @@ import { Vector3 } from 'three'
 import { cast, PLANETS } from '../world/cast'
 import { loadWorld } from '../world/load'
 import type { Director } from './director'
+import type { Evening } from './free'
 import { PROPER, wear } from './frost'
 import type { Row } from './line'
 import { Manners } from './manners'
@@ -33,6 +34,9 @@ export class Company {
   rain!: Rain
   office!: Office
   row: Row | null = null
+  /** Once there is nothing left to do. */
+  evening: Evening | null = null
+  onEvening: ((e: Evening) => void) | null = null
   private boats: Fleet | null = null
 
   constructor(

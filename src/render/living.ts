@@ -42,6 +42,8 @@ export class Living {
   readonly sunDir = new T.Vector3()
   /** Drawn bigger than life when seen from far away. */
   mag = 1
+  /** Somebody very small, drawn a little larger on the map. */
+  big = 1
   private magWas = 1
   /** The lean of the axis, without the day. */
   readonly lean = this.tilt
@@ -96,6 +98,8 @@ export class Living {
   sunny: T.Vector3 | null = null
   /** And who lies still instead of turning round. */
   pose: T.Quaternion | null = null
+  /** Head back, to look at somebody up there. */
+  readonly nod = new T.Quaternion()
 
   /** Radius of the ground under a planet-local direction. */
   radiusAt(dir: T.Vector3): number {
@@ -152,7 +156,7 @@ export class Living {
     const flat = new T.Vector3(this.sunDir.x, 0, this.sunDir.z).normalize()
     const rise = Math.asin(clamp(this.sunDir.y, -1, 1))
     const axis = new T.Vector3().crossVectors(Y, flat)
-    this.tilt.setFromAxisAngle(axis, DECLINATION - rise)
+    this.tilt.setFromAxisAngle(axis, DECLINATION - rise).premultiply(this.nod)
     const s = this.sunDir.clone().applyQuaternion(this.tilt.clone().invert())
     this.sunLon = Math.atan2(s.x, s.z)
     v.root.position.copy(this.position)

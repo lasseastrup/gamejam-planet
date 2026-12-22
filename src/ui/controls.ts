@@ -42,6 +42,16 @@ export class Controls {
       g.keep()
       location.reload()
     }
+    c.onEvening = (e) => {
+      this.guide.order = (id) => e.order(id)
+      this.guide.recall = (id) => e.recall(id)
+      this.care.replay = () => {
+        for (const k of ['outside', 'sting']) delete g.save.flags[k]
+        g.save.chapter = 'finale'
+        g.keep()
+        location.reload()
+      }
+    }
     ui.onCard = (id) => {
       if (ui.buttons.guide.hidden) return
       this.guide.look(id)

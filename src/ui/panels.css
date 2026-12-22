@@ -259,6 +259,69 @@
   opacity: 0.2;
 }
 /* A hole the right shape. */
+.patch.two {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1.62;
+  border-radius: 999px;
+}
+.patch.two::before {
+  inset: -4px;
+  border: 5px dashed var(--edge);
+  border-radius: 999px;
+  background: none;
+  mask: none;
+  opacity: 0.9;
+}
+.patch.two svg {
+  width: 48%;
+  height: auto;
+  filter: drop-shadow(0 0.14em 0.14em rgb(70 30 40 / 0.4));
+}
+.patch.two svg + svg,
+.patch.two svg + b {
+  margin-left: -5%;
+}
+.patch.two.blank::before {
+  inset: 0;
+  border: 2px dashed currentColor;
+}
+.two.blank svg {
+  filter: brightness(0);
+  opacity: 0.22;
+}
+.stage.two {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.stage.two svg {
+  width: 43%;
+  height: auto;
+  filter: drop-shadow(0 0.4em 0.4em rgb(70 30 40 / 0.35));
+}
+.stage.two svg:first-child {
+  transform: rotate(-7deg);
+}
+.stage.two svg:last-child {
+  margin-left: -4%;
+  transform: rotate(8deg);
+}
+.about .said {
+  width: 100%;
+  overflow: hidden auto;
+  text-align: left;
+  scrollbar-width: thin;
+}
+.about .said p {
+  margin: 0.36em 0;
+  line-height: 1.32;
+}
+.about .said b {
+  font: 400 1em/1 var(--fat);
+  opacity: 0.72;
+}
 .patch.fresh {
   animation: button 0.7s 0.3s cubic-bezier(0.3, 1.9, 0.5, 1) backwards;
 }

@@ -8,6 +8,7 @@ import { items, products, type Mod } from '../play/catalog'
 import { colours, names, type Line } from '../story/lines'
 import { Studio } from '../render/studio'
 import type { PlanetId } from '../world/cast'
+import { badge, type Badge } from './badges'
 import { again, h, icon } from './dom'
 
 const at = new Vector3()
@@ -16,6 +17,17 @@ export interface Card {
   title: string
   text: string
   id: string
+  /** Faces, instead of a picture. */
+  who?: Badge[]
+}
+
+const first: Record<PlanetId, string> = {
+  bram: 'Bram',
+  lagoon: 'Lagoon',
+  honey: 'Honey',
+  frost: 'Frost',
+  rose: 'Rose',
+  mo: 'Maureen',
 }
 
 export class UI implements Part {
@@ -40,6 +52,8 @@ export class UI implements Part {
   private studioMade: Studio | null = null
   /** Names on the map. */
   private tags = new Map<PlanetId, HTMLElement>()
+  /** Everybody by their first name. */
+  friendly = false
   sound: Sound | null = null
   /** Told when somebody wants to know more about something new. */
   onCard: (id: string) => void = () => {}
@@ -182,13 +196,19 @@ export class UI implements Part {
       id: mod,
     })
   }
+  /** Two people who had never spoken. */
+  met(id: string, title: string, text: string, who: Badge[]) {
+    this.cards.push({ kicker: 'Neighbours', title, text, id, who })
+  }
   private next() {
     const c = this.cards.shift()
     if (!c) return
     this.cardBox.onclick = () => this.onCard(c.id)
     this.cardFor = this.cards.length > 2 ? 2.2 : 4.2
     this.cardBox.replaceChildren(
-      h('img', { src: this.studio.portrait(c.id === 'electric' ? 'thunder' : c.id), alt: '' }),
+      c.who
+        ? h('span', { class: 'pair' }, ...c.who.map((w) => badge(w)))
+        : h('img', { src: this.studio.portrait(c.id === 'electric' ? 'thunder' : c.id), alt: '' }),
       h('div', null, h('small', null, c.kicker), h('b', null, c.title), h('p', null, c.text)),
     )
     this.cardBox.classList.add('on')
@@ -226,7 +246,9 @@ export class UI implements Part {
   readonly known = new Set<PlanetId>(['bram'])
   private label() {
     const g = this.game
-    const on = g.rig.far > 0.55 && !this.veiled && !g.rig.film
+    const on = g.rig.far > 0.55 && g.rig.up < 0.3 && !this.veiled && !g.rig.film
+    this.trinket(on)
+    const placed: { x: number; y: number; w: number }[] = []
     for (const [id, p] of g.places) {
       let t = this.tags.get(id)
       const show = on && !p.secret && p.living.view.root.visible
@@ -240,16 +262,45 @@ export class UI implements Part {
         this.tags.set(id, t)
         this.root.append(t)
       }
-      const name = this.known.has(id) ? p.living.who.title : '?'
-      if (t.textContent !== name) t.textContent = name
+      const name = this.known.has(id) ? (this.friendly ? first[id] : p.living.who.title) : '?'
+      if (t.textContent !== name) {
+        t.textContent = name
+        t.dataset.w = String(t.offsetWidth / 2 + 5)
+      }
       const s = g.stage.project(at.copy(p.position))
       const cam = g.stage.camera
       const r = p.living.size / (p.position.distanceTo(cam.position) * Math.tan((cam.fov * Math.PI) / 360))
-      t.style.transform = `translate(-50%, 0) translate(${s.x * innerWidth}px, ${(1 - s.y) * innerHeight + r * innerHeight * 0.5 + 8}px)`
+      const w = Number(t.dataset.w),
+        x = s.x * innerWidth
+      let y = (1 - s.y) * innerHeight + r * innerHeight * 0.5 + 8
+      // Nobody stands on anybody else's name.
+      for (const q of placed.sort((a, b) => a.y - b.y))
+        if (Math.abs(q.x - x) < q.w + w && Math.abs(q.y - y) < 34) y = q.y + 34
+      placed.push({ x, y, w })
+      t.style.transform = `translate(-50%, 0) translate(${x}px, ${y}px)`
       t.classList.toggle('on', s.z > 0)
       const h0 = g.hand.hover
       t.classList.toggle('hot', h0.kind === 'world' && h0.place === p)
     }
+  }
+  /** Anything else up there only says who it is when asked. */
+  private other = h('div', { class: 'tag label other' })
+  private trinket(on: boolean) {
+    const g = this.game,
+      h0 = g.hand.hover
+    const what = on && !g.hand.tow && h0.kind === 'trinket' ? h0.what : null
+    this.other.classList.toggle('on', !!what)
+    if (!what) return
+    if (!this.other.isConnected) this.root.append(this.other)
+    if (this.other.dataset.is !== what.id + what.note) {
+      this.other.dataset.is = what.id + what.note
+      this.other.replaceChildren(what.title, what.note ? h('small', null, what.note) : '')
+    }
+    const s = g.stage.project(at.copy(what.position)),
+      cam = g.stage.camera
+    const r =
+      what.living.size / (what.position.distanceTo(cam.position) * Math.tan((cam.fov * Math.PI) / 360))
+    this.other.style.transform = `translate(-50%, 0) translate(${s.x * innerWidth}px, ${(1 - s.y) * innerHeight + r * innerHeight * 0.5 + 8}px)`
   }
   show(...which: string[]) {
     for (const k of which) this.buttons[k].hidden = false
