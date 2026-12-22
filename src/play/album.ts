@@ -44,6 +44,10 @@ export class Album {
   has(id: string) {
     return this.list.some((s) => s.id === id)
   }
+  /** Now, please. */
+  take(id: string, caption: string) {
+    if (!this.has(id)) this.due = { id, caption, at: 0, mine: false }
+  }
   /** One of the player's own. */
   mine(caption: string) {
     this.due = { id: 'mine' + Date.now().toString(36), caption, at: 0, mine: true }

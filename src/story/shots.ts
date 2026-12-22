@@ -1,5 +1,6 @@
 /** Pictures with more than one person in them. */
 import * as T from 'three'
+import { clamp, lerp } from '../core/util'
 import type { Place } from '../play/place'
 import type { Pose } from '../play/track'
 
@@ -41,3 +42,49 @@ export const pose = (at: [number, number, number], to: [number, number, number],
   to: new T.Vector3(...to),
   fov,
 })
+
+type XYZ = [number, number, number]
+/** A camera position measured from the end of somebody's nose: angles, and distances in their own radii. */
+export interface Around {
+  yaw?: number
+  pitch?: number
+  dist?: number
+  /** What to look at: sideways, up, and towards us. */
+  aim?: XYZ
+  fov?: number
+  /** Depth of field; 0 is none. */
+  soft?: number
+  /** What is sharp, in radii in front of the middle of them. */
+  sharp?: number
+}
+/** Round somebody, drifting from one position to another and then staying there. */
+export const around = (p: Place, a: Around, b: Around = a, seconds = 1) => {
+  let since = -1
+  return (): Pose => {
+    if (since < 0) since = p.game.time
+    const u = clamp((p.game.time - since) / seconds)
+    // Moving from the first frame, and slowing down at the end.
+    const k = 1 - (1 - u) ** 1.5
+    const mix = (x: number, y = x) => lerp(x, y, k)
+    const s = p.living.size
+    const yaw = mix(a.yaw ?? 0, b.yaw),
+      pitch = mix(a.pitch ?? 0.05, b.pitch),
+      dist = mix(a.dist ?? 3.3, b.dist)
+    const A = a.aim ?? [0, -0.25, 0],
+      B = b.aim ?? A
+    facing(p, f).setY(0).normalize()
+    x.crossVectors(Y, f).normalize()
+    const from = (r: number, u_: number, o: number) =>
+      p.position.clone().addScaledVector(x, r * s).addScaledVector(Y, u_ * s).addScaledVector(f, o * s) // prettier-ignore
+    const c = Math.cos(pitch)
+    const at = from(Math.sin(yaw) * c * dist, Math.sin(pitch) * dist, Math.cos(yaw) * c * dist)
+    const soft = mix(a.soft ?? 0, b.soft)
+    return {
+      at,
+      to: from(mix(A[0], B[0]), mix(A[1], B[1]), mix(A[2], B[2])),
+      fov: mix(a.fov ?? 38, b.fov),
+      aperture: soft * s,
+      focus: Math.max(0.05, at.distanceTo(p.position) - mix(a.sharp ?? 0.9, b.sharp) * s),
+    }
+  }
+}

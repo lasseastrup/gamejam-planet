@@ -45,6 +45,8 @@ export class Hand {
   post: [number, number] | null = null
   /** Somebody who has asked to be held on to. */
   grip: Place | null = null
+  /** Somebody small enough to be picked up from right here. */
+  lift: Place | null = null
   /** Told about every tap, whatever it was on. */
   onTap: (() => void) | null = null
   private fresh = false
@@ -67,7 +69,7 @@ export class Hand {
   private wants() {
     if (!this.enabled) return false
     if (this.held || this.tow) return true
-    if (this.grip && this.miss < 1.25) return true
+    if ((this.grip || this.lift) && this.miss < 1.25) return true
     const h = this.hover
     if (h.kind === 'thing' || h.kind === 'scenery') return true
     return h.kind === 'world' && this.game.canTow(h.place)
@@ -85,6 +87,12 @@ export class Hand {
       if (this.miss > 1.25) return
       this.tow = this.grip
       g.emit('tow', { id: this.grip.id, held: true })
+    } else if (this.lift && this.miss < 1.25) {
+      this.tow = this.lift
+      this.lift = null
+      this.fresh = true
+      this.last.copy(this.spot)
+      g.emit('tow', { id: this.tow.id, held: true })
     } else if (h.kind === 'thing') this.take(h.thing, false)
     else if (h.kind === 'scenery') this.take(place.uproot(h.scenery), true)
     else if (h.kind === 'face') g.emit('poke', { place, part: h.part })
@@ -104,6 +112,11 @@ export class Hand {
     const g = this.game
     if (this.tow) {
       const p = this.tow
+      if (tap && this.fresh && g.rig.far < 0.5) {
+        // One click is as good as holding on.
+        this.fresh = false
+        return
+      }
       if (tap && this.fresh) {
         this.tow = null
         g.emit('tow', { id: p.id, held: false })
@@ -399,7 +412,7 @@ export class Hand {
   private haul(p: Place, dt: number) {
     if (this.grip) return
     this.last.lerp(this.spot, ease(5, dt))
-    if (this.fresh && this.game.input.down === false) return
+    if (this.fresh && this.game.input.down === false && this.game.rig.far > 0.5) return
     this.game.haul(p, this.last, dt)
   }
 

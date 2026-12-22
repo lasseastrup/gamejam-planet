@@ -7,7 +7,7 @@ import type { Place } from '../play/place'
 import { Rain } from '../play/rain'
 import { Tide } from '../play/tide'
 import { Fleet } from '../render/fleet'
-import { Office } from '../render/office'
+import { Office, type Card } from '../render/office'
 import type { Old } from '../ui/old'
 import { Vector3 } from 'three'
 import { cast, PLANETS } from '../world/cast'
@@ -121,6 +121,23 @@ export class Company {
     )
     this.game.stage.scene.add(this.boats.mesh)
     return this.boats
+  }
+
+  /** Hang up everybody's pictures, in the order they happened, left to right. */
+  peg() {
+    const all = this.game.album.list
+    const last = all.find((s) => s.id === 'w5')
+    const rest = all.filter((s) => s !== last).slice(-(last ? 10 : 11))
+    const list: Card[] = []
+    const first = -Math.floor((rest.length - (last ? 1 : 0)) / 2)
+    // Slot nought is in the middle of her forehead.
+    rest.forEach((s, i) => {
+      let k = first + i
+      if (last && k >= 0) k++
+      list[k < 0 ? -k * 2 - 1 : k * 2] = s
+    })
+    if (last) list[0] = last
+    return this.office.hang(list)
   }
 
   private coming: Promise<void> | null = null

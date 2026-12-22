@@ -362,7 +362,10 @@ export class Stage {
   private ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private airScene = new T.Scene()
   private airs: Air[] = []
-  private pass: Record<'copy' | 'down' | 'up' | 'mask' | 'smear' | 'ao' | 'aoBlur' | 'dof' | 'final', T.ShaderMaterial>
+  private pass: Record<
+    'copy' | 'down' | 'up' | 'mask' | 'smear' | 'ao' | 'aoBlur' | 'dof' | 'final',
+    T.ShaderMaterial
+  >
   private sunScreen = new T.Vector3()
   private cssW = 1
   private cssH = 1
@@ -370,18 +373,38 @@ export class Stage {
 
   constructor(canvas: HTMLCanvasElement, tier: Tier) {
     this.tier = tier
-    this.renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false })
+    this.renderer = new T.WebGLRenderer({
+      canvas,
+      antialias: false,
+      powerPreference: 'high-performance',
+      stencil: false,
+      depth: false,
+    })
     this.renderer.toneMapping = T.NoToneMapping
     this.renderer.outputColorSpace = T.LinearSRGBColorSpace
     this.renderer.autoClear = false
     this.renderer.info.autoReset = false
     this.camera.layers.enable(0)
-    this.tri.geometry.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
+    this.tri.geometry.setAttribute(
+      'position',
+      new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3),
+    )
     this.tri.frustumCulled = false
     this.flat.add(this.tri)
     const depth = { uDepth: { value: null }, uClip: { value: new T.Vector2() } }
-    const mk = (fragmentShader: string, uniforms: Record<string, T.IUniform>, extra: Partial<T.ShaderMaterialParameters> = {}) =>
-      new T.ShaderMaterial({ vertexShader: TRI_VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, ...extra })
+    const mk = (
+      fragmentShader: string,
+      uniforms: Record<string, T.IUniform>,
+      extra: Partial<T.ShaderMaterialParameters> = {},
+    ) =>
+      new T.ShaderMaterial({
+        vertexShader: TRI_VERT,
+        fragmentShader,
+        uniforms,
+        depthTest: false,
+        depthWrite: false,
+        ...extra,
+      })
     const map = () => ({ uMap: { value: null }, uTexel: { value: new T.Vector2() } })
     this.pass = {
       copy: mk(COPY, map()),
@@ -407,7 +430,12 @@ export class Stage {
   addAir(view: PlanetView) {
     const material = new T.ShaderMaterial({
       name: 'Air',
-      defines: { ...this.tier.defines, SUN_SHADOWS: 0, SUN_STEPS: Math.min(4, this.tier.defines.SUN_STEPS), AIR_STEPS: this.tier.atmoSteps },
+      defines: {
+        ...this.tier.defines,
+        SUN_SHADOWS: 0,
+        SUN_STEPS: Math.min(4, this.tier.defines.SUN_STEPS),
+        AIR_STEPS: this.tier.atmoSteps,
+      },
       uniforms: {
         ...view.uniforms,
         uDepth: this.pass.final.uniforms.uDepth,
@@ -436,7 +464,11 @@ export class Stage {
     this.pass.ao.defines.AO_TAPS = Math.max(4, tier.ao)
     this.pass.ao.needsUpdate = true
     for (const a of this.airs) {
-      Object.assign(a.mesh.material.defines, tier.defines, { SUN_SHADOWS: 0, SUN_STEPS: Math.min(4, tier.defines.SUN_STEPS), AIR_STEPS: tier.atmoSteps })
+      Object.assign(a.mesh.material.defines, tier.defines, {
+        SUN_SHADOWS: 0,
+        SUN_STEPS: Math.min(4, tier.defines.SUN_STEPS),
+        AIR_STEPS: tier.atmoSteps,
+      })
       a.mesh.material.needsUpdate = true
     }
     this.resize(this.cssW, this.cssH, true)
@@ -445,7 +477,11 @@ export class Stage {
   resize(w: number, h: number, force = false) {
     this.cssW = w
     this.cssH = h
-    const ratio = Math.min(this.tier.pixelRatio, (globalThis.devicePixelRatio || 1) * (this.tier.name === 'AAAAA' ? 1.25 : 1)) * this.resolution
+    const ratio =
+      Math.min(
+        this.tier.pixelRatio,
+        (globalThis.devicePixelRatio || 1) * (this.tier.name === 'AAAAA' ? 1.25 : 1),
+      ) * this.resolution
     const W = Math.max(2, Math.round(w * ratio)),
       H = Math.max(2, Math.round(h * ratio))
     if (!force && W === this.width && H === this.height) return
@@ -455,14 +491,34 @@ export class Stage {
     this.renderer.setSize(W, H, false)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
-    for (const t of [this.target, this.lit, this.shaftA, this.shaftB, this.aoA, this.aoB, this.soft, ...this.mips]) {
+    for (const t of [
+      this.target,
+      this.lit,
+      this.shaftA,
+      this.shaftB,
+      this.aoA,
+      this.aoB,
+      this.soft,
+      ...this.mips,
+    ]) {
       t?.depthTexture?.dispose()
       t?.dispose()
     }
-    const o = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, generateMipmaps: false }
+    const o = {
+      type: T.HalfFloatType,
+      minFilter: T.LinearFilter,
+      magFilter: T.LinearFilter,
+      depthBuffer: false,
+      generateMipmaps: false,
+    }
     const depthTexture = new T.DepthTexture(W, H, T.UnsignedIntType)
     depthTexture.minFilter = depthTexture.magFilter = T.NearestFilter
-    this.target = new T.WebGLRenderTarget(W, H, { ...o, depthBuffer: true, depthTexture, samples: this.tier.msaa })
+    this.target = new T.WebGLRenderTarget(W, H, {
+      ...o,
+      depthBuffer: true,
+      depthTexture,
+      samples: this.tier.msaa,
+    })
     this.lit = new T.WebGLRenderTarget(W, H, o)
     const half = (k: number) => new T.WebGLRenderTarget(Math.max(1, W >> k), Math.max(1, H >> k), o)
     this.mips = []
@@ -584,7 +640,10 @@ export class Stage {
       this.draw(p.smear, this.shaftA)
     }
     // How much of the disc is actually showing.
-    this.flareNow += ((inShot > 0 && edge < 0.55 ? this.sunOpen(s) : 0) - this.flareNow) * Math.min(1, dt * 9)
+    const cut = cam.quaternion.angleTo(this.lastLook) > 0.35
+    this.lastLook.copy(cam.quaternion)
+    this.flareNow +=
+      ((inShot > 0 && edge < 0.55 ? this.sunOpen(s) : 0) - this.flareNow) * (cut ? 1 : Math.min(1, dt * 9))
 
     const dof = this.tier.dof > 0 && this.aperture > 0.01
     if (dof) {
@@ -607,7 +666,6 @@ export class Stage {
     f.uTime.value = time
     f.uExposure.value = this.exposure
     f.uFlash.value = Math.max(this.flash, this.blink)
-    this.blink = this.blink < 0.002 ? 0 : this.blink * Math.exp(-dt * 3.2)
     f.uFade.value = this.fade
     f.uIris.value = this.iris
     f.uAspect.value = cam.aspect
@@ -617,6 +675,13 @@ export class Stage {
     f.uSunScreen.value.set(s.x, s.y, this.flareNow * this.sunVisible)
     f.uShock.value.set(this.shock, this.shockPower)
     this.draw(p.final, null)
+  }
+
+  private readonly lastLook = new T.Quaternion()
+
+  /** A flash is over before you can say who blinked. */
+  tick(dt: number) {
+    this.blink = this.blink < 0.002 ? 0 : this.blink * Math.exp(-dt * 3.2)
   }
 
   /** The worlds decide whether they are in front of the sun; no pixels need to be read back. */

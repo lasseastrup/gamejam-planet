@@ -119,6 +119,7 @@ export function createSharedUniforms(): SharedUniforms {
     uGust: { value: new THREE.Vector4(0, 0, 1, 0) },
     uSlant: { value: 0 },
     uNight: { value: 1 },
+    uNightTint: { value: new THREE.Vector3(0.105, 0.225, 0.62) },
     uLamp: { value: new THREE.Vector4(0, 0, 0, 0) },
     uLampTint: { value: new THREE.Vector4(1, 0.62, 0.3, 1.5) },
   };

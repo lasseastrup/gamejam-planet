@@ -66,7 +66,8 @@ export class Fleet {
     const g = geometry()
     const park = new Float32Array(n * 3),
       seed = new Float32Array(n * 4),
-      tint = new Float32Array(n * 3)
+      tint = new Float32Array(n * 3),
+      turn = new Float32Array(n)
     const z = along.clone().setY(0).normalize(),
       x = new T.Vector3(z.z, 0, -z.x)
     const wide = Math.round(Math.sqrt(n * 0.55))
@@ -85,19 +86,22 @@ export class Fleet {
       v.toArray(park, i * 3)
       for (let j = 0; j < 4; j++) seed[i * 4 + j] = hash(i * 4.13 + j * 91.7)
       c.set(coats[Math.floor(hash(i + 0.5) * coats.length)]).toArray(tint, i * 3)
+      // Lamps come on from the front, more or less.
+      turn[i] = 0.06 + 0.72 * (row / (n / wide)) + 0.2 * hash(i + 3.3)
     }
     g.setAttribute('iPark', new T.InstancedBufferAttribute(park, 3))
     g.setAttribute('iSeed', new T.InstancedBufferAttribute(seed, 4))
     g.setAttribute('iTint', new T.InstancedBufferAttribute(tint, 3))
+    g.setAttribute('iTurn', new T.InstancedBufferAttribute(turn, 1))
     const yaw = Math.atan2(-z.x, -z.z)
     const m = new T.ShaderMaterial({
       name: 'Fleet',
       uniforms: { ...light, ...this.u, uYaw: { value: yaw } },
       vertexColors: true,
       vertexShader: /* glsl */ `
-        attribute vec4 aFx; attribute vec3 iPark, iTint; attribute vec4 iSeed;
+        attribute vec4 aFx; attribute vec3 iPark, iTint; attribute vec4 iSeed; attribute float iTurn;
         uniform float uTime, uWake, uBig, uYaw; uniform vec4 uRing;
-        varying vec3 vW, vN, vC; varying vec4 vF; varying float vUp, vId;
+        varying vec3 vW, vN, vC; varying vec4 vF; varying float vUp, vId, vTurn, vTall;
         mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
         vec3 way(float t) {
           // Everybody has their own way round.
@@ -123,19 +127,22 @@ export class Fleet {
           // Fast asleep, breathing.
           at.y += 0.004 * sin(uTime * 1.3 + iSeed.x * 40.0) * (1.0 - k);
           vec4 w = modelMatrix * vec4(pos + at, 1.0);
-          vW = w.xyz; vN = nor; vF = aFx; vC = mix(color, iTint, aFx.z); vUp = k; vId = iSeed.x;
+          vW = w.xyz; vN = nor; vF = aFx; vC = mix(color, iTint, aFx.z); vUp = k; vId = iSeed.x; vTurn = iTurn; vTall = position.y;
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: /* glsl */ `
         ${LIT_GLSL}
-        uniform float uTime, uLit; varying vec3 vW, vN, vC; varying vec4 vF; varying float vUp, vId;
+        uniform float uTime, uLit; varying vec3 vW, vN, vC; varying vec4 vF; varying float vUp, vId, vTurn, vTall;
         void main() {
           vec3 V = normalize(cameraPosition - vW);
           vec3 col = lit(vW, normalize(vN), V, vC * 0.8, vF.w, vF.y, 1.0);
-          float on = max(uLit * smoothstep(vId * 0.8, vId * 0.8 + 0.2, uLit), vUp);
+          float on = max(smoothstep(vTurn, vTurn + 0.012, uLit) * (1.0 + 5.0 * exp(-max(uLit - vTurn, 0.0) * 38.0)), vUp);
           // They hear it, in their sleep.
           on += exp(-pow((distance(uPing.xyz, vW) - uPing.w) * 0.5, 2.0)) * uPinged * 0.6;
           col += vC * vF.x * (on * (3.2 + 1.6 * sin(uTime * 3.0 + vId * 60.0)) + 0.012);
+          // Lit up by their own lamps, from below, like anybody telling a story.
+          vec3 n = normalize(vN);
+          col += vC * (1.0 - vF.x) * (vec3(0.045, 0.055, 0.085) * (0.6 + 0.4 * n.y) + on * vec3(0.62, 0.80, 0.78) * (0.2 + 0.5 * smoothstep(1.1, 0.2, vTall)) * (0.75 - 0.25 * n.y) * step(0.12, vTall) * (1.0 - 0.75 * vUp));
           gl_FragColor = vec4(col, 1.0);
         }`,
     })
@@ -143,5 +150,20 @@ export class Fleet {
     const one = new T.Matrix4()
     for (let i = 0; i < n; i++) this.mesh.setMatrixAt(i, one)
     this.mesh.frustumCulled = false
+    this.home = park.slice(0, 6)
+    this.due = [turn[0], turn[1]]
+  }
+  private readonly home: Float32Array
+  private readonly due: number[]
+
+  /** The first one ever sent, or the second, out and about with a lamp on; or back where it is parked. */
+  send(i: 0 | 1, at: T.Vector3 | null) {
+    const g = this.mesh.geometry
+    const park = g.getAttribute('iPark') as T.InstancedBufferAttribute,
+      turn = g.getAttribute('iTurn') as T.InstancedBufferAttribute
+    if (at) at.toArray(park.array, i * 3)
+    else park.array.set(this.home.subarray(i * 3, i * 3 + 3), i * 3)
+    turn.setX(i, at ? -9 : this.due[i])
+    park.needsUpdate = turn.needsUpdate = true
   }
 }

@@ -13,6 +13,7 @@ uniform vec3 uSunColor;
 uniform vec3 uAmbient;
 uniform vec3 uSkyLight;
 uniform float uNight; // how readable the dark side is
+uniform vec3 uNightTint; // moonlight, or whoever happens to be standing opposite
 uniform vec3 uPlanetCenter;
 uniform float uPlanetRadius;
 
@@ -171,7 +172,7 @@ vec3 skyLight(vec3 N, vec3 up, float sunDot) {
   // Pocket Industries also needs readable building sites on the night side.
   // Cool light from the opposite sky gives the clouds and forests relief.
   float moon = max(0.0, dot(N, -uSunDir));
-  vec3 night = vec3(0.105, 0.225, 0.62) * (0.6 + 1.15 * moon) * uNight;
+  vec3 night = uNightTint * (0.6 + 1.15 * moon) * uNight;
   return mix(night, uSkyLight, day) * (0.55 + 0.45 * dot(N, up)) + lampLight(N, up);
 }
 

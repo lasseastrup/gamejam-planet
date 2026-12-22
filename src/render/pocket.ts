@@ -716,9 +716,9 @@ export class Pocket {
         both: true,
         pale: 0.34,
       }))
-      // Nobody has ever noticed it. It is only a place with no stars.
       ;(n.uniforms as Record<string, T.IUniform>).uLamp = { value: new T.Vector4() }
       ;(n.uniforms as Record<string, T.IUniform>).uPinged = { value: 0 }
+      n.uniforms.uHush.value = 0
       this.ready = true
     })
     this.coin.material = bigMaterial(L, { kind: 'metal', grain: 1.1 })

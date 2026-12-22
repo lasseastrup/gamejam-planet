@@ -2,7 +2,7 @@
 import * as T from 'three'
 import type { Singer } from '../audio/theory'
 import { BEAT } from '../core/clock'
-import { clamp, ease, lerp, mod, smooth, wander } from '../core/util'
+import { clamp, ease, lerp, smooth, wander } from '../core/util'
 import { burst, party } from '../play/effects'
 import { geometryOf } from '../play/models'
 import type { Place } from '../play/place'
@@ -14,6 +14,7 @@ import { Torch } from '../render/torch'
 import { joins } from './bram'
 import type { Company } from './company'
 import type { Director } from './director'
+import { names } from './lines'
 import { over, type Beat } from './runner'
 import { close, pose } from './shots'
 
@@ -125,31 +126,48 @@ export class Row {
 
 // ---------------------------------------------------------------- everybody
 
-export function* line(d: Director, c: Company): Beat {
+/** Everything the last act needs, however the player got here. */
+export function gather(d: Director, c: Company): Row {
   const g = d.game
-  yield () => five.every((id) => g.places.has(id)) && g.places.has('mo')
-  const rig = g.rig
-  rig.overview = true
+  g.rig.overview = true
   g.power = 3
   for (const id of five) d.ui?.known.add(id)
   d.ui?.show('map', 'guide', 'photo', 'options')
-  const row = (c.row ??= new Row(d))
   g.sew()
+  const row = (c.row ??= new Row(d))
+  if (d.flag('inline'))
+    for (const [i, id] of five.entries()) {
+      const p = d.place(id)
+      const s = row.seats.slice(0, 5).find((s) => s.at.distanceTo(p.position) < 1) ?? row.seats[i]
+      s.who = p
+      p.position.copy(s.at)
+      p.hold = 0.445
+      row.on = 1
+    }
+  if (d.flag('home')) {
+    const p = d.place('mo')
+    row.front.who = p
+    p.position.copy(FRONT)
+    p.secret = false
+    p.living.view.root.visible = true
+    d.ui?.known.add('mo')
+    names.M = 'Mo'
+    d.talk.radio = false
+  }
+  return row
+}
+
+export function* line(d: Director, c: Company): Beat {
+  const g = d.game
+  yield () => five.every((id) => g.places.has(id)) && g.places.has('mo')
+  const row = gather(d, c)
   const mayVisit = g.mayVisit
   g.mayVisit = (p) => {
     p.living.squash.kick(1)
     return false
   }
-
   yield d.once('inline', () => lineUp(d, row))
-  for (const [i, id] of five.entries()) {
-    const p = d.place(id)
-    const s = row.seats.slice(0, 5).find((s) => s.at.distanceTo(p.position) < 1) ?? row.seats[i]
-    s.who = p
-    p.position.copy(s.at)
-    p.hold = 0.445
-  }
-  row.on = 1
+  gather(d, c)
   yield d.once('hole', () => hole(d, row))
   yield d.once('found', () => search(d, c, row))
   g.mayVisit = mayVisit
@@ -518,7 +536,7 @@ function* deadAir(d: Director, crane: Crane): Beat {
 
 // ---------------------------------------------------------------- after a tune
 
-const tune = [[67, 0, 1.5], [71, 1.5, 2], [70, 4, 2.6]] as const // prettier-ignore
+export const tune = [[67, 0, 1.5], [71, 1.5, 2], [70, 4, 2.6]] as const // prettier-ignore
 
 function* search(d: Director, c: Company, row: Row): Beat {
   const g = d.game,
@@ -527,6 +545,7 @@ function* search(d: Director, c: Company, row: Row): Beat {
   mo.living.view.root.visible = true
   mo.living.face.express('sad')
   void c.fleet
+  void c.peg()
   g.grand = 1
   d.music('silence')
   rig.locked = false
@@ -570,7 +589,7 @@ function* search(d: Director, c: Company, row: Row): Beat {
     (function* (): Beat {
       for (;;) {
         for (const [i, [note, beat, len]] of tune.entries()) {
-          if (i) yield (beat - tune[i - 1][0 + 1]) * BEAT
+          if (i) yield (beat - tune[i - 1][1]) * BEAT
           light.u.uBlink.value = 1
           light.u.uRing.value = 0
           const s = g.stage.project(mo.position, v)
@@ -883,4 +902,3 @@ function lost(d: Director) {
     },
   }
 }
-export const lookAhead = (p: Place) => mod(p.living.phase, 1)

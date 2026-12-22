@@ -120,7 +120,7 @@ const FRAG = /* glsl */ `
 ${NOISE_GLSL}
 ${WEAVE_GLSL}
 ${LIT_GLSL}
-uniform float uTime, uGrain, uShow; uniform vec4 uArtAt; uniform sampler2D uArt; uniform vec4 uTint;
+uniform float uTime, uGrain, uHush; uniform vec4 uArtAt; uniform sampler2D uArt; uniform vec4 uTint;
 varying vec3 vW, vN, vC, vL; varying vec4 vF;
 vec3 bent(vec3 N, float h, float k) {
   vec3 px = dFdx(vW), py = dFdy(vW);
@@ -192,22 +192,46 @@ void main() {
   // The morning, just as it gets here.
   col += vec3(1.0, 0.72, 0.36) * exp(-(uWave - length(vW)) * 0.16) * 1.6 * smoothstep(0.0, 1.0, uWave);
 #endif
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(mix(vec3(0.0035, 0.004, 0.011), col, uHush), 1.0);
 }`
 
 export type BigKind = 'toy' | 'cloth' | 'biscuit' | 'metal' | 'paper'
 const kinds: BigKind[] = ['toy', 'cloth', 'biscuit', 'metal', 'paper']
 export type Big = T.ShaderMaterial & {
-  uniforms: { uObj: T.IUniform<T.Vector4>; uTint: T.IUniform<T.Vector4>; uArt: T.IUniform<T.Texture | null>; uArtAt: T.IUniform<T.Vector4> }
+  uniforms: {
+    uObj: T.IUniform<T.Vector4>
+    uTint: T.IUniform<T.Vector4>
+    uArt: T.IUniform<T.Texture | null>
+    uArtAt: T.IUniform<T.Vector4>
+    uHush: T.IUniform<number>
+  }
 }
 /** `grain` is the size of one thread, one crumb or one scratch, in the model's own units. */
-export function bigMaterial(light: BigLight, o: { kind?: BigKind; grain?: number; art?: T.Texture; at?: [number, number, number, number]; back?: boolean; reveal?: boolean; both?: boolean; pale?: number } = {}): Big {
+export function bigMaterial(
+  light: BigLight,
+  o: {
+    kind?: BigKind
+    grain?: number
+    art?: T.Texture
+    at?: [number, number, number, number]
+    back?: boolean
+    reveal?: boolean
+    both?: boolean
+    pale?: number
+  } = {},
+): Big {
   return new T.ShaderMaterial({
     name: 'Big ' + (o.kind ?? 'toy'),
-    defines: { KIND: kinds.indexOf(o.kind ?? 'toy'), ...(o.art ? { ART: '' } : {}), ...(o.reveal ? { REVEAL: '' } : {}) },
+    defines: {
+      KIND: kinds.indexOf(o.kind ?? 'toy'),
+      ...(o.art ? { ART: '' } : {}),
+      ...(o.reveal ? { REVEAL: '' } : {}),
+    },
     uniforms: {
       ...light,
       uGrain: { value: o.grain ?? 1 },
+      /** 0 for something nobody has noticed yet. */
+      uHush: { value: 1 },
       uObj: { value: new T.Vector4(0, 0, 0, 0) },
       // Pale things would burn out next to dark blue ones.
       uTint: { value: new T.Vector4(o.pale ?? 1, o.pale ?? 1, o.pale ?? 1, o.back ? 1 : 0) },

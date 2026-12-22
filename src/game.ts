@@ -12,6 +12,7 @@ import { Place } from './play/place'
 import { Rig } from './play/rig'
 import { Saucer } from './play/saucer'
 import type { Thing } from './play/thing'
+import type { Big } from './render/big'
 import { Living } from './render/living'
 import { Pocket } from './render/pocket'
 import { paintSky, starField } from './render/sky'
@@ -252,12 +253,15 @@ export class Game {
       pk.light.uSun.value.set(lerp(0.1, 6.5, up), lerp(34, 175, up))
       pk.light.uSkyTint.value.setRGB(lerp(0.02, 0.2, up), lerp(0.025, 0.19, up), lerp(0.06, 0.3, up))
       pk.light.uFloorTint.value.setRGB(lerp(0.03, 0.26, up), lerp(0.015, 0.17, up), lerp(0.03, 0.18, up))
+      // Nobody has ever noticed it. It is only a place with no stars.
+      ;(pk.note.material as Big).uniforms.uHush.value = smooth(0.45, 0.95, a.is)
       pk.motesSize(this.stage.height)
       pk.update(dt, this.time)
     }
     if (this.saucer.alone) this.saucer.outside(a.is)
     else this.saucer.daylight(rig.place.living.view.uniforms)
     for (const p of this.parts) p.update(dt, this.time)
+    this.stage.tick(real)
   }
 
   draw(real: number) {

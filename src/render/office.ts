@@ -4,7 +4,7 @@ import { hash, TAU } from '../core/util'
 import type { Living } from './living'
 import { fromLonLat } from '../world/sculpt'
 import { Kit, type XYZ } from './kit'
-import { postcard } from './print'
+import { inks, postcard } from './print'
 import { toyMaterial, type Toy } from './toy'
 import type { Tier } from './tiers'
 
@@ -324,11 +324,11 @@ export class Office {
       new T.PlaneGeometry(1, 1),
       new T.ShaderMaterial({
         name: 'Lamplight',
-        uniforms: { uOn: { value: 1 } },
+        uniforms: { uOn: { value: 1 }, uS: { value: 1 } },
         vertexShader:
-          'varying vec2 vQ; void main(){ vQ = position.xy * 2.0; vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); mv.xy += position.xy * 2.3; mv.z += 0.2; gl_Position = projectionMatrix * mv; }',
+          'varying vec2 vQ; uniform float uS; void main(){ vQ = position.xy * 2.0; vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); mv.xy += position.xy * uS * 3.6; mv.z += 0.2 * uS; gl_Position = projectionMatrix * mv; }',
         fragmentShader:
-          'varying vec2 vQ; uniform float uOn; void main(){ float d = length(vQ); gl_FragColor = vec4(vec3(1.0, 0.62, 0.28) * (exp(-d * 5.0) * 0.55 + exp(-d * 18.0) * 1.5) * uOn * smoothstep(1.0, 0.7, d), 1.0); }',
+          'varying vec2 vQ; uniform float uOn; void main(){ float d = length(vQ); gl_FragColor = vec4(vec3(1.0, 0.62, 0.28) * (exp(-d * 5.0) * 0.34 + exp(-d * 18.0) * 1.1) * uOn * smoothstep(1.0, 0.7, d), 1.0); }',
         transparent: true,
         depthWrite: false,
         blending: T.AdditiveBlending,
@@ -342,6 +342,7 @@ export class Office {
 
   /** Peg them out, all the way round, like a crown. */
   async hang(list: Card[]) {
+    await inks()
     for (const m of this.made) {
       m.geometry.dispose()
       const q = m.material as T.MeshBasicMaterial
@@ -424,9 +425,11 @@ export class Office {
     const L = this.living,
       u = L.view.uniforms
     this.glow.getWorldPosition(at)
-    u.uLamp.value.set(at.x, at.y, at.z, 2.6 * f)
-    u.uLampTint.value.set(1, 0.6, 0.28, 1.15 * L.size)
-    ;(this.glow.material as T.ShaderMaterial).uniforms.uOn.value = f
+    u.uLamp.value.set(at.x, at.y, at.z, 1.9 * f)
+    u.uLampTint.value.set(1, 0.6, 0.28, 1.35 * L.size)
+    const g = (this.glow.material as T.ShaderMaterial).uniforms
+    g.uOn.value = f
+    g.uS.value = L.size
     for (const [i, m] of this.made.entries()) m.rotation.x = -0.1 + 0.05 * Math.sin(time * 0.9 + i * 1.7)
   }
 }

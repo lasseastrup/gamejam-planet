@@ -59,7 +59,15 @@ export class Living {
     this.baseSun = data.params.sunIntensity
     this.home = new T.Vector3(...this.who.home)
     this.position = this.home.clone()
-    this.face = new Face(this.who, this.view, data.terrain.mesh, data.heightScale, data.params.seaLevel, data.skin, tier.defines)
+    this.face = new Face(
+      this.who,
+      this.view,
+      data.terrain.mesh,
+      data.heightScale,
+      data.params.seaLevel,
+      data.skin,
+      tier.defines,
+    )
     this.ground = this.view.spin
     this.ground.add(this.face.group)
     this.grass = data.turf.count ? grassMesh(data.turf, this.view, tier.defines, data.id === 'honey') : null
@@ -73,6 +81,9 @@ export class Living {
       this.view.terrainMat.uniforms.uRainOn.value = 1
     }
   }
+
+  /** How much the neighbours shine on somebody's dark side, instead of the night. */
+  company = 0
 
   /** Radius of the ground under a planet-local direction. */
   radiusAt(dir: T.Vector3): number {
@@ -91,7 +102,10 @@ export class Living {
   seaRadius(dir: T.Vector3): number {
     if (this.data.params.liquid === 'none') return 0
     const t = this.view.uniforms.uTide.value
-    return 1 + (this.data.params.seaLevel + t.w * (dir.x * t.x + dir.y * t.y + dir.z * t.z)) * this.data.heightScale
+    return (
+      1 +
+      (this.data.params.seaLevel + t.w * (dir.x * t.x + dir.y * t.y + dir.z * t.z)) * this.data.heightScale
+    )
   }
 
   /** Radius in the world as drawn. */
@@ -141,7 +155,11 @@ export class Living {
     // Nobody has much of a morning, this far out.
     const near = smooth(84, 36, this.position.length())
     u.uNight.value = lerp(0.2, 1, near)
-    u.uSunColor.value.setRGB(1, lerp(0.7, 0.95, near), lerp(0.42, 0.86, near)).multiplyScalar(2 * this.baseSun * this.light * lerp(0.3, 1, near))
+    const by = this.company
+    u.uNightTint.value.set(lerp(0.105, 0.6, by), lerp(0.225, 0.39, by), lerp(0.62, 0.29, by))
+    u.uSunColor.value
+      .setRGB(1, lerp(0.7, 0.95, near), lerp(0.42, 0.86, near))
+      .multiplyScalar(2 * this.baseSun * this.light * lerp(0.3, 1, near))
     // Dawn travels the way the music reads: left to right.
     u.uDawn.value.set(0, -1, 0, u.uDawn.value.w)
     tmp.set(0, -1, 0).applyQuaternion(v.root.quaternion)

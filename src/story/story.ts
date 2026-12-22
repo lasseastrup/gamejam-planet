@@ -5,6 +5,7 @@ import { frost } from './frost'
 import { honey } from './honey'
 import { lagoon } from './lagoon'
 import { line } from './line'
+import { mo } from './mo'
 import { opening } from './opening'
 import { rose } from './rose'
 import type { Beat } from './runner'
@@ -70,5 +71,9 @@ export function* story(d: Director, c: Company): Beat {
   if (g.save.chapter === 'line') {
     yield line(d, c)
     d.chapter('mo')
+  }
+  if (g.save.chapter === 'mo') {
+    yield mo(d, c)
+    d.chapter('finale')
   }
 }
