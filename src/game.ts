@@ -204,6 +204,7 @@ export class Game {
   step(real: number) {
     const dt = clamp(real, 0, 0.05) * this.pace * this.rush
     this.time += dt
+    this.save.played += clamp(real, 0, 0.05)
     this.song.tick(clamp(real, 0, 0.05))
     const inp = this.input,
       rig = this.rig

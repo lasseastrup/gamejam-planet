@@ -26,6 +26,8 @@ export function* story(d: Director, c: Company): Beat {
       d.ui?.known.add(id)
     }
   if (!g.save.chapter) yield opening(d, c.old!, c.flotsam)
+  // Somebody coming back would like some music, too.
+  else d.music('bram', 0.3)
   c.manners.up.add('bram')
   if (g.save.chapter === 'bram') {
     yield bram(d)

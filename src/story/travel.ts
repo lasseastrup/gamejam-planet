@@ -25,6 +25,7 @@ export function* travel(
     // Picking up where they left off.
     g.visit(p)
     yield () => g.place === p && !g.rig.travelling
+    if (to !== 'mo') d.music(to, 0.3)
     return
   }
   let looked = false

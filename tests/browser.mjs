@@ -158,6 +158,57 @@ async function opening() {
   console.log('Clocking in, drilling, apologising and carrying on passed')
 }
 
+/** Coming back another day. */
+async function door() {
+  const page = await open({ save: evening({ played: 3700 }), worlds: true })
+  const sign = page.locator('.door')
+  assert.match(await sign.innerText(), /Good morning\.[^]*one hour and 2 min on the job · 10 of 115 found/)
+  await steps(page, 30)
+  // The letters swing, and he looks.
+  const lean = () => page.evaluate(() => window.welcome.title.lean)
+  const before = await lean()
+  const [x, y] = await page.evaluate(() => {
+    const p = window.welcome.title.spot(2)
+    return [((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight]
+  })
+  await page.mouse.move(x - 12, y)
+  await steps(page, 1)
+  await page.mouse.move(x, y)
+  await steps(page, 1)
+  await page.mouse.down()
+  await page.mouse.up()
+  await steps(page, 3)
+  assert.ok((await lean()) > before + 0.1, 'nothing swings')
+  // Left alone for long enough, he rests his eyes.
+  await steps(page, 30 * 27)
+  assert.ok(await page.evaluate(() => window.g.place.living.face.mood === 'asleep'))
+  await page.mouse.move(x + 40, y + 200)
+  await steps(page, 60)
+  assert.ok(await page.evaluate(() => window.g.place.living.face.mood !== 'asleep'))
+  await sign.getByText('Settings').click()
+  await page.locator('#desk').getByText('Care instructions').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('#desk').getByText('Care instructions').waitFor({ state: 'detached' })
+  // Nothing is thrown away without asking.
+  await sign.getByText('Start again').click()
+  await sign.getByText('No!').click()
+  assert.equal((await saved(page)).chapter, 'free')
+  // In, from the sofa.
+  await page.evaluate(() => {
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }))
+    window.pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons }
+    navigator.getGamepads = () => [window.pad]
+  })
+  await page.waitForTimeout(200)
+  await page.evaluate(() => (window.pad.buttons[0] = { pressed: true, value: 1 }))
+  await page.waitForTimeout(200)
+  await page.evaluate(() => (window.pad.buttons[0] = { pressed: false, value: 0 }))
+  await until(page, 'c.evening && g.stage.fade < 0.01', 60)
+  await page.locator('.door').waitFor({ state: 'detached' })
+  await page.context().close()
+  console.log('The front door passed')
+}
+
 /** Everything that can be opened, with a mouse, a keyboard and a gamepad. */
 async function panels() {
   const page = await open({ save: evening(), worlds: true })
@@ -410,7 +461,7 @@ async function story() {
   console.log(`The whole story passed: ${Math.round(total / 60)} minutes, ${said.size} lines`)
 }
 
-const parts = { opening, panels, sound, hole, story }
+const parts = { opening, door, panels, sound, hole, story }
 const wanted = process.argv.slice(2)
 let failed = 0
 /** Two at a time: the long one, and everything else. */
@@ -425,7 +476,7 @@ const queue = async (names) => {
     }
   }
 }
-await Promise.all([queue(['story']), queue(['opening', 'panels', 'sound', 'hole'])])
+await Promise.all([queue(['story']), queue(['opening', 'door', 'panels', 'sound', 'hole'])])
 await browser.close()
 await new Promise((r) => server.httpServer.close(r))
 if (errors.length) console.error('Errors on the page:\n' + [...new Set(errors)].slice(0, 6).join('\n'))

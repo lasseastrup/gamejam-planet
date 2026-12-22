@@ -9,7 +9,9 @@
   pointer-events: none;
   color: #fff9eb;
   text-shadow: 0 2px 6px #030823;
-  font: 750 16px/1.35 'Nunito Variable', sans-serif;
+  font:
+    750 16px/1.35 'Nunito Variable',
+    sans-serif;
   perspective: 900px;
 }
 #old .art {
@@ -106,13 +108,17 @@
   border-radius: 22px;
   font: 550 17px var(--round);
   background: linear-gradient(150deg, #233661e8, #111b37eb 75%), #101c3edd;
-  box-shadow: inset 0 2px 0 #ffffff0b, 0 6px 20px #040d2542;
+  box-shadow:
+    inset 0 2px 0 #ffffff0b,
+    0 6px 20px #040d2542;
   animation: old-in 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 #old .tool.active {
   background: #92622c;
   border-color: #ffd973;
-  box-shadow: 0 0 0 2px #713d21, 0 0 19px #ffbd4252;
+  box-shadow:
+    0 0 0 2px #713d21,
+    0 0 19px #ffbd4252;
 }
 #old .tool img {
   width: 48px;
@@ -192,7 +198,9 @@
   text-shadow: none;
   background: linear-gradient(#fffdf2, #f1e7cd);
   border-radius: 16px;
-  box-shadow: inset 0 9px 0 var(--badge), 0 4px 0 #0007;
+  box-shadow:
+    inset 0 9px 0 var(--badge),
+    0 4px 0 #0007;
 }
 #old .badge::before {
   content: '';
@@ -218,7 +226,9 @@
 }
 #old .badge small {
   display: block;
-  font: 800 12px/1.5 'Nunito Variable', sans-serif;
+  font:
+    800 12px/1.5 'Nunito Variable',
+    sans-serif;
   letter-spacing: 0.06em;
   color: #6a7391;
 }
@@ -250,7 +260,10 @@
   border-radius: 50%;
   border: 3px solid #ffffff2e;
   background: var(--c);
-  box-shadow: inset 0 -5px 0 #0003, inset 0 5px 0 #fff4, 0 3px 6px #0006;
+  box-shadow:
+    inset 0 -5px 0 #0003,
+    inset 0 5px 0 #fff4,
+    0 3px 6px #0006;
   transition: 0.15s;
 }
 #old .swatches button:hover,
@@ -290,15 +303,12 @@
     transform: scale(1.06) rotate(3deg);
   }
 }
-#boot h1 {
-  margin: 0;
-  font: 400 clamp(38px, 6vw, 76px) / 1 var(--fat);
-  color: #fff5cd;
-}
 #boot p {
   margin: 0;
   color: #adbedf;
-  font: 700 16px 'Nunito Variable', sans-serif;
+  font:
+    700 16px 'Nunito Variable',
+    sans-serif;
 }
 #boot .bar {
   width: 220px;
@@ -306,7 +316,9 @@
   border-radius: 9px;
   overflow: hidden;
   background: #09132e;
-  box-shadow: 0 1px 0 #acccff26, inset 0 1px 3px #01061388;
+  box-shadow:
+    0 1px 0 #acccff26,
+    inset 0 1px 3px #01061388;
 }
 #boot .bar i {
   display: block;
@@ -316,30 +328,22 @@
   background: linear-gradient(#8cf7ca, #33cd9f);
   transition: width 0.3s;
 }
-#boot .primary,
-.primary {
+#boot:not(.front) .primary {
   border-radius: 14px;
   padding: 13px 30px;
   font: 600 21px var(--round);
   color: #30251f;
   background: linear-gradient(#ffe286, #ffb531);
   border: 1.5px solid #ffdc81;
-  box-shadow: inset 0 -3px #c46b25, 0 3px #060e2a99;
+  box-shadow:
+    inset 0 -3px #c46b25,
+    0 3px #060e2a99;
   transition: 0.15s;
 }
-#boot .primary:hover {
+#boot:not(.front) .primary:hover {
   filter: brightness(1.1);
   transform: translateY(-2px);
 }
-#boot .plain {
-  border: 0;
-  background: none;
-  color: #adbedf;
-  font: 700 15px 'Nunito Variable', sans-serif;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
 /* How people talked in version one. */
 #ui.v1 #speech {
   bottom: 116px;
@@ -365,7 +369,9 @@
 #ui.v1 #speech .said {
   display: inline-block;
   padding: 13px 24px 14px;
-  font: 750 19px/1.35 'Nunito Variable', sans-serif;
+  font:
+    750 19px/1.35 'Nunito Variable',
+    sans-serif;
   -webkit-text-stroke: 0;
   text-shadow: 0 2px 4px #03082399;
   background: linear-gradient(150deg, #1b2c55f2, #111b37f5 75%);

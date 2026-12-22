@@ -1,6 +1,4 @@
-/** The name of the game, cut out of felt and sewn on. */
-import { h } from './dom'
-
+/** Names, cut out of felt and sewn on. */
 const NS = 'http://www.w3.org/2000/svg'
 const el = (tag: string, a: Record<string, string | number>, ...c: Node[]) => {
   const e = document.createElementNS(NS, tag)
@@ -73,23 +71,4 @@ export function felt(
   )
   svg.prepend(el('defs', {}, g))
   return svg as SVGSVGElement
-}
-
-export class Title {
-  readonly root: HTMLElement
-  constructor(colour: string) {
-    this.root = h('div', { id: 'title', role: 'heading', 'aria-label': 'Pocket Industries' })
-    this.root.append(
-      felt('POCKET', { colours: [colour], size: 170 }),
-      felt('INDUSTRIES', { colours: ['#2f3a78'], size: 110 }),
-    )
-    document.body.append(this.root)
-  }
-  drop() {
-    this.root.classList.add('on')
-  }
-  lift() {
-    this.root.classList.add('off')
-    setTimeout(() => this.root.remove(), 1200)
-  }
 }

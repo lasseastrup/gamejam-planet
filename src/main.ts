@@ -13,6 +13,7 @@ import type { TierName } from './render/tiers'
 import { Company } from './story/company'
 import { Director } from './story/director'
 import { story } from './story/story'
+import { door, Welcome } from './story/welcome'
 import { Controls } from './ui/controls'
 import { h } from './ui/dom'
 import { Old } from './ui/old'
@@ -60,48 +61,78 @@ async function start() {
     void sound?.engine.resume()
     return (on ??= sound?.start() ?? Promise.resolve())
   }
-  const go = async (again: boolean) => {
-    if (again) {
-      g.save = newGame(g.save)
-      g.keep()
-      location.reload()
-      return
-    }
-    await listen()
+  // Tests move the clock along themselves.
+  let going = q.has('still')
+  const run = () => {
+    if (!going) requestAnimationFrame(g.loop)
+    going = true
+  }
+  const again = () => {
+    g.save = newGame(g.save)
+    g.keep()
+    location.reload()
+  }
+  let welcome: Welcome | null = null
+  let gone = false
+  const go = async () => {
+    if (gone) return
+    gone = true
+    // Without any loudspeakers this may never happen.
+    await Promise.race([listen(), new Promise((r) => setTimeout(r, 1500))])
     boot.classList.add('gone')
     setTimeout(() => boot.remove(), 900)
     canvas.focus({ preventScroll: true })
-    d.runner.run(story(d, c))
     // Everybody else is made in the background, once things have settled down.
     setTimeout(() => void c.summon(), fresh ? 9000 : 1200)
-    // Tests move the clock along themselves.
-    if (!q.has('still')) requestAnimationFrame(g.loop)
+    await welcome?.leave()
+    d.runner.run(story(d, c))
+    run()
   }
-  boot.replaceChildren(
-    h('img', { src: './art/brand.svg', alt: '' }),
-    ...(fresh
-      ? [
-          h('p', null, 'Orientation for new employees'),
-          h('button', { class: 'primary', id: 'go', onclick: () => void go(false) }, 'Clock in'),
-        ]
-      : [
-          h('h1', null, 'Pocket Industries'),
-          h('button', { class: 'primary', id: 'go', onclick: () => void go(false) }, 'Carry on'),
-          h('button', { class: 'plain', onclick: () => void go(true) }, 'Start again'),
-        ]),
-  )
-  document.getElementById('go')!.focus({ preventScroll: true })
-  if (q.has('dev')) Object.assign(window, { g, d, c, sound, ui, controls, ready: true })
+  const open = () => {
+    if (q.has('dev')) Object.assign(window, { g, d, c, sound, ui, controls, welcome, ready: true })
+  }
   // Out of the hole again, and straight on, if that is allowed.
   if (q.has('back')) {
     q.delete('back')
     history.replaceState(null, '', location.pathname + (q.size ? '?' + q : ''))
-    if (!d.flag('evening')) return
-    c.back = true
-    const heard = listen().then(() => true)
-    if (await Promise.race([heard, new Promise<boolean>((r) => setTimeout(() => r(false), 600))]))
-      void go(false)
+    if (d.flag('evening')) {
+      c.back = true
+      const heard = listen().then(() => true)
+      if (await Promise.race([heard, new Promise<boolean>((r) => setTimeout(() => r(false), 600))])) {
+        await go()
+        return open()
+      }
+    }
   }
+  if (fresh)
+    boot.replaceChildren(
+      h('img', { src: './art/brand.svg', alt: '' }),
+      h('p', null, 'Orientation for new employees'),
+      h('button', { class: 'primary', id: 'go', onclick: () => void go() }, 'Clock in'),
+    )
+  else {
+    welcome = new Welcome(d, listen)
+    boot.classList.add('front')
+    boot.replaceChildren(
+      h('i'),
+      door(g.save, { go: () => void go(), again, settings: () => controls.act('options') }),
+    )
+    run()
+  }
+  document.getElementById('go')!.focus({ preventScroll: true })
+  // Somebody on the sofa. A gamepad does not count as touching the page, so the sound may have to wait.
+  let held = true
+  const sofa = () => {
+    if (gone) return
+    const down = !controls.desk.now && navigator.getGamepads?.().some((p) => p?.buttons[0]?.pressed)
+    if (down && !held) return void go()
+    held = !!down
+    requestAnimationFrame(sofa)
+  }
+  sofa()
+  for (const k of ['pointerdown', 'keydown'] as const)
+    addEventListener(k, () => void (gone && !g.paused && sound?.engine.resume()), { capture: true })
+  open()
 }
 start().catch((e) => {
   console.error(e)

@@ -9,7 +9,7 @@ import type { Crane, Pose } from '../play/track'
 import type { LipTrack } from '../render/face'
 import { Rays, type Outside } from '../render/outside'
 import { Credits, type Card } from '../ui/credits'
-import { Title } from '../ui/title'
+import { Title } from './title'
 import type { Director } from './director'
 import { all, looks, six, type Stage } from './finale'
 import { lines, names } from './lines'
@@ -82,8 +82,9 @@ export class Beyond {
   }
   private readonly tidy: Part = {
     update: () => {
-      const stay: T.Object3D[] = [this.o.group, this.o.home.view.root, this.s.air]
-      for (const k of this.s.d.game.stage.scene.children) {
+      const { scene, camera } = this.s.d.game.stage
+      const stay: T.Object3D[] = [this.o.group, this.o.home.view.root, this.s.air, camera]
+      for (const k of scene.children) {
         if (stay.includes(k)) continue
         if (!this.hidden!.has(k)) this.hidden!.set(k, k.visible)
         k.visible = false
@@ -1043,7 +1044,7 @@ function* again(s: Stage, b: Beyond, crane: Crane): Beat {
   d.strike(14, 1.6)
   e?.play('swell', { gain: 0.34, bus: 'effects', room: 0.7 })
   yield d.bar(-0.15)
-  const title = new Title(g.save.colour ?? '#ffb52e')
+  const title = new Title(g, d.sound, g.save.colour ?? '#ffb52e')
   // Everybody. Everybody there is.
   const notes = song.find((q) => q.who === 'all')!.notes
   const singing = d.runner.run(() => {

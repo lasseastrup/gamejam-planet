@@ -1,6 +1,6 @@
 /** Orientation. A perfectly ordinary game about drilling a planet. */
 import * as T from 'three'
-import { ease, hash, into, lerp } from '../core/util'
+import { clamp, ease, hash, into, lerp } from '../core/util'
 import type { Flotsam } from '../play/flotsam'
 import type { Place } from '../play/place'
 import type { Thing } from '../play/thing'
@@ -8,7 +8,7 @@ import { geometryOf } from '../play/models'
 import { burst } from '../play/effects'
 import { fromLonLat } from '../world/sculpt'
 import type { Old } from '../ui/old'
-import { Title } from '../ui/title'
+import { scissors, Title } from './title'
 import { decal } from '../render/decal'
 import { pilotGeometry } from '../play/saucer'
 import { portrait, type Director } from './director'
@@ -166,6 +166,8 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
     done: () => !!colour,
     solve: () => document.querySelectorAll<HTMLButtonElement>('#old .swatches button')[1]?.click(),
   }
+  // Behind the paperwork, somebody is cutting out letters.
+  d.runner.run(scissors())
   const said = d.say('o2')
   yield (dt) => said(dt) || !!colour
   if (!colour) {
@@ -374,6 +376,7 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
   f.express('worried')
   yield d.say('ow4', { tail: 0.5 })
   f.lookAt.copy(g.stage.camera.position)
+  const title = new Title(g, sound, colour).ready()
   yield d.say('ow5', { mood: 'shy' })
 
   // ---- the build-up
@@ -454,6 +457,8 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
     forward.clone().multiplyScalar(4.6).addScaledVector(side, 0.62).addScaledVector(above, 0.28),
     { size: 0.17, spin: 9, life: 22 },
   )
+  // And that is where the title was.
+  title.sneeze(from)
   s.velocity.copy(forward).multiplyScalar(5.4).addScaledVector(side, -1.5).addScaledVector(above, 1.25)
   s.tumbling = 3.4
   x.removeFromParent()
@@ -505,7 +510,8 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
 
   // ---- a title
   d.chapter('bram')
-  g.rig.frame({ dist: 4.6, yaw: 0, pitch: 0.1, aim: [0, 0, 0], shift: [0, -0.62], fov: 42, pace: 0.4 })
+  // From just over the top of somebody.
+  g.rig.frame({ dist: 3.9, yaw: 0, pitch: 0.06, aim: [0, 0, 0], shift: [0, -0.86], fov: 42, pace: 0.75 })
   if (sound) {
     sound.score.wantLevel = sound.score.level = 1
     g.song.position = Math.ceil(g.song.position / 40) * 40 - 0.3
@@ -514,12 +520,32 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
   }
   d.music('bram', 0.62)
   sound?.score.flourish('big')
-  const title = d.ui ? new Title(colour) : null
-  title?.drop()
-  yield over(5.4, (_, dt) => {
+  title.gather()
+  f.looking = true
+  const look = d.runner.run(() => {
+    f.lookAt.copy(cam.position).addScaledVector(above, 3.2)
+    return false
+  })
+  yield over(1.6, (_, dt) => {
     if (s.tumbling > 0) s.update(dt, g.time, s.position, above, forward, null, 0.1)
   })
-  title?.lift()
+  f.express('delight')
+  yield 2.9
+  title.under = { at: p.position, radius: p.living.size }
+  let hits = 0
+  title.onBonk = (hard, x) => {
+    if (!hits++) f.express('wince')
+    p.living.squash.kick(-1.1 * Math.min(1, hard))
+    p.living.hop.kick(-1.2 * Math.min(1, hard))
+    const e = sound?.engine
+    e?.play('bongo', { gain: 0.3 * Math.min(1, hard), rate: 0.6 + 0.3 * Math.random(), dark: 1500, bus: 'effects', room: 0.3, pan: clamp(x, -0.8, 0.8) }) // prettier-ignore
+  }
+  title.loosen()
+  yield 0.35
+  f.express('surprise')
+  yield 1.55
+  look.stop()
+  f.looking = false
   d.energy(0.3)
   s.tumbling = 0
   s.away = false
