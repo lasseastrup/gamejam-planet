@@ -52,6 +52,8 @@ export interface Film {
   /** Sharp at this distance; the thing looked at, if not said. */
   focus?: number
   aperture?: number
+  /** Nearest and furthest, for pictures of very large things. */
+  clip?: [number, number]
 }
 export const film = (): Film => ({ at: new T.Vector3(), to: new T.Vector3(), up: new T.Vector3(0, 1, 0), fov: 42 })
 const pose = (): Pose => ({ centre: new T.Vector3(), dist: 4, heading: 0, pitch: 0, tilt: new T.Quaternion() })
@@ -292,6 +294,7 @@ export class Rig {
       cam.fov = m.fov
       cam.far = 9000
       cam.near = clamp(m.at.distanceTo(m.to) * 0.008, 0.015, 1.2)
+      if (m.clip) [cam.near, cam.far] = m.clip
     }
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()

@@ -48,8 +48,53 @@ function geometry() {
   return k.geometry()
 }
 
+/** Where each of them is, once they are up. */
+const WAY = /* glsl */ `
+attribute vec4 iSeed;
+uniform float uTime, uWake, uHaul, uStrain; uniform vec4 uRing, uAim;
+mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+vec3 way(float t) {
+  float R = uRing.w;
+  // Most of them have rehearsed: three rings, tilted, waving as they go round.
+  if (gl_InstanceID < ${RINGS} && iSeed.w < 0.9) {
+    float k = floor(iSeed.w / 0.3), way_ = k == 1.0 ? -1.0 : 1.0;
+    float a = iSeed.x * 6.28318 + way_ * t * (0.15 + 0.03 * k);
+    float r = R * (1.0 + 0.17 * k + 0.06 * (iSeed.y - 0.5));
+    vec3 p = vec3(cos(a) * r, R * (0.05 * (iSeed.z - 0.5) + 0.028 * sin(a * 9.0 + t * 2.2 * way_)), sin(a) * r);
+    p.yz = turn((k - 1.0) * 0.3 - 0.16) * p.yz;
+    p.xy = turn((k - 1.0) * 0.2) * p.xy;
+    return p + uRing.xyz;
+  }
+  // The rest are simply very happy, all over the place.
+  float far = gl_InstanceID < ${RINGS} ? 1.0 : 1.2 + 2.0 * fract(iSeed.y * 7.7);
+  float r = R * far * (0.95 + 0.6 * iSeed.y);
+  float a = iSeed.x * 6.28318 + t * (0.3 + 0.3 * iSeed.z) / far * (iSeed.w < 0.95 ? 1.0 : -1.0);
+  vec3 p = vec3(cos(a) * r, 0.0, sin(a) * r);
+  p.y = (iSeed.z - 0.5) * R * 1.1 * far + sin(a * 2.0 + iSeed.y * 20.0) * R * 0.12;
+  p += vec3(sin(t * 1.7 + iSeed.x * 50.0), sin(t * 2.3 + iSeed.y * 50.0), cos(t * 1.9 + iSeed.z * 50.0)) * R * 0.035;
+  return p + uRing.xyz;
+}
+/** How far this one has got with joining in. */
+float joined() { return smoothstep(iSeed.w * 0.6, iSeed.w * 0.6 + 0.4, uHaul); }
+/** Everybody round the outside, leaning back. */
+vec3 haul(float t) {
+  float R = uAim.w, a = iSeed.x * 6.28318 + 0.03 * sin(t * 0.7 + iSeed.y * 9.0);
+  float far = gl_InstanceID < ${RINGS} ? 1.0 : 1.0 + 1.4 * fract(iSeed.y * 7.7);
+  float r = R * (1.62 + 1.9 * iSeed.y * far), out_ = R * (0.35 + (1.1 + 0.5 * far) * iSeed.z);
+  vec3 p = vec3(cos(a) * r, sin(a) * r, -out_ - R * 0.10 * uStrain);
+  p += uStrain * 0.035 * vec3(sin(t * 41.0 + iSeed.x * 60.0), sin(t * 47.0 + iSeed.y * 60.0), 0.0);
+  p.y += 0.12 * sin(t * 1.9 + iSeed.z * 40.0);
+  return p + uAim.xyz;
+}
+vec3 grip() {
+  float a = iSeed.x * 6.28318;
+  return uAim.xyz + vec3(cos(a), sin(a), 0.0) * uAim.w * (0.42 + 0.56 * fract(iSeed.y * 13.7)) - vec3(0.0, 0.0, 0.16 * uAim.w);
+}`
+
 export class Fleet {
   readonly mesh: T.InstancedMesh<T.BufferGeometry, T.ShaderMaterial>
+  /** One each. Hide them when nobody is pulling anything. */
+  readonly beams: T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial>
   readonly count: number
   readonly u = {
     /** 0 parked in rows, 1 everybody up and about. */
@@ -60,6 +105,12 @@ export class Fleet {
     uBig: { value: 0.043 },
     /** What they fly round, and how widely. */
     uRing: { value: new T.Vector4(0, 2, 0, 30) },
+    /** 0 flying about, 1 everybody in their place, pulling. */
+    uHaul: { value: 0 },
+    /** What they have hold of, and how wide it is. */
+    uAim: { value: new T.Vector4(0, 0, 0, 1) },
+    /** How hard, 0..1 and a bit. */
+    uStrain: { value: 0 },
   }
 
   /** Rows and rows, on a floor that starts at `at` and runs along `along`. */
@@ -101,38 +152,27 @@ export class Fleet {
       uniforms: { ...light, ...this.u, uYaw: { value: yaw } },
       vertexColors: true,
       vertexShader: /* glsl */ `
-        attribute vec4 aFx; attribute vec3 iPark, iTint; attribute vec4 iSeed; attribute float iTurn;
-        uniform float uTime, uWake, uBig, uYaw; uniform vec4 uRing;
+        ${WAY}
+        attribute vec4 aFx; attribute vec3 iPark, iTint; attribute float iTurn;
+        uniform float uBig, uYaw;
         varying vec3 vW, vN, vC; varying vec4 vF; varying float vUp, vId, vTurn, vTall;
-        mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
-        vec3 way(float t) {
-          float R = uRing.w;
-          // Most of them have rehearsed: three rings, tilted, waving as they go round.
-          if (gl_InstanceID < ${RINGS} && iSeed.w < 0.9) {
-            float k = floor(iSeed.w / 0.3), way_ = k == 1.0 ? -1.0 : 1.0;
-            float a = iSeed.x * 6.28318 + way_ * t * (0.15 + 0.03 * k);
-            float r = R * (1.0 + 0.17 * k + 0.06 * (iSeed.y - 0.5));
-            vec3 p = vec3(cos(a) * r, R * (0.05 * (iSeed.z - 0.5) + 0.028 * sin(a * 9.0 + t * 2.2 * way_)), sin(a) * r);
-            p.yz = turn((k - 1.0) * 0.3 - 0.16) * p.yz;
-            p.xy = turn((k - 1.0) * 0.2) * p.xy;
-            return p + uRing.xyz;
-          }
-          // The rest are simply very happy, all over the place.
-          float far = gl_InstanceID < ${RINGS} ? 1.0 : 1.2 + 2.0 * fract(iSeed.y * 7.7);
-          float r = R * far * (0.95 + 0.6 * iSeed.y);
-          float a = iSeed.x * 6.28318 + t * (0.3 + 0.3 * iSeed.z) / far * (iSeed.w < 0.95 ? 1.0 : -1.0);
-          vec3 p = vec3(cos(a) * r, 0.0, sin(a) * r);
-          p.y = (iSeed.z - 0.5) * R * 1.1 * far + sin(a * 2.0 + iSeed.y * 20.0) * R * 0.12;
-          p += vec3(sin(t * 1.7 + iSeed.x * 50.0), sin(t * 2.3 + iSeed.y * 50.0), cos(t * 1.9 + iSeed.z * 50.0)) * R * 0.035;
-          return p + uRing.xyz;
-        }
         void main() {
           float k = smoothstep(iSeed.w * 0.62, iSeed.w * 0.62 + 0.38, uWake);
           vec3 pos = position * uBig * mix(0.043 / uBig, 1.0, k);
           vec3 nor = normal;
           vec3 there = way(uTime), next = way(uTime + 0.08);
           vec3 go = normalize(next - there);
+          float j = joined();
           float lean = clamp(dot(normalize(cross(normalize(there - way(uTime - 0.08)), go)), vec3(0.0, 1.0, 0.0)), -1.0, 1.0);
+          if (j > 0.0) {
+            // Backs to it, and all their weight on the rope.
+            vec3 work = haul(uTime);
+            there = mix(there, work, j * j * (3.0 - 2.0 * j)) + vec3(0.0, 9.0 * j * (1.0 - j), 0.0);
+            go = normalize(mix(go, work - uAim.xyz, j) + 1e-4);
+            lean *= 1.0 - j;
+            float back = -(0.22 + 0.4 * uStrain) * j;
+            pos.yz = turn(back) * pos.yz; nor.yz = turn(back) * nor.yz;
+          }
           mat2 y = turn(mix(uYaw, atan(go.x, go.z), k));
           pos.xy = turn(0.5 * k * lean) * pos.xy; nor.xy = turn(0.5 * k * lean) * nor.xy;
           pos.xz = y * pos.xz; nor.xz = y * nor.xz;
@@ -164,8 +204,57 @@ export class Fleet {
     const one = new T.Matrix4()
     for (let i = 0; i < n; i++) this.mesh.setMatrixAt(i, one)
     this.mesh.frustumCulled = false
+    this.beams = this.ropes(g, n, m.uniforms.uTime)
     this.home = park.slice(0, 6)
     this.due = [turn[0], turn[1]]
+  }
+  private ropes(from: T.BufferGeometry, n: number, uTime: T.IUniform) {
+    const g = new T.InstancedBufferGeometry()
+    const strip = new T.PlaneGeometry(1, 1, 1, 10).translate(0, 0.5, 0)
+    g.setIndex(strip.getIndex())
+    g.setAttribute('position', strip.getAttribute('position'))
+    g.setAttribute('iSeed', from.getAttribute('iSeed'))
+    g.setAttribute('iTint', from.getAttribute('iTint'))
+    g.instanceCount = n
+    const m = new T.Mesh(
+      g,
+      new T.ShaderMaterial({
+        name: 'Many hands',
+        uniforms: { ...this.u, uTime, uThin: { value: (2400 / n) ** 0.7 } },
+        transparent: true,
+        depthWrite: false,
+        side: T.DoubleSide,
+        blending: T.AdditiveBlending,
+        vertexShader: /* glsl */ `
+          ${WAY}
+          attribute vec3 iTint; varying vec3 vC; varying vec2 vUv_; varying float vOn, vS;
+          void main() {
+            float j = joined(), t = position.y;
+            vec3 a = haul(uTime), b = grip();
+            vec3 p = mix(a, b, t);
+            // It sags until somebody pulls.
+            p.y -= sin(t * 3.14159) * 0.9 * (1.0 - min(uStrain * 1.4, 1.0));
+            vec3 side = normalize(cross(b - a, cameraPosition - p));
+            p += side * position.x * mix(0.16, 0.34, t);
+            vC = mix(iTint, vec3(0.62, 1.0, 0.95), 0.45); vUv_ = vec2(position.x * 2.0, t); vS = iSeed.x;
+            // Not until you are in position; and not through anybody's head.
+            vOn = smoothstep(0.93, 1.0, j) * smoothstep(1.5, 6.0, distance(p, cameraPosition));
+            gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+          }`,
+        fragmentShader: /* glsl */ `
+          uniform float uTime, uStrain, uThin; varying vec3 vC; varying vec2 vUv_; varying float vOn, vS;
+          void main() {
+            float across = 1.0 - vUv_.x * vUv_.x;
+            float ring = 0.5 + 0.5 * sin(vUv_.y * 46.0 + uTime * 17.0 + vS * 80.0);
+            float a = across * across * (0.45 + 0.75 * ring * ring) * vOn * (0.10 + 0.55 * uStrain) * uThin * smoothstep(0.0, 0.05, vUv_.y);
+            gl_FragColor = vec4(vC * a * 0.42, 1.0);
+          }`,
+      }),
+    )
+    m.frustumCulled = false
+    m.renderOrder = 5
+    m.visible = false
+    return m
   }
   private readonly home: Float32Array
   private readonly due: number[]

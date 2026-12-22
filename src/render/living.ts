@@ -90,6 +90,12 @@ export class Living {
   company = 0
   /** Something is in front of the sun. */
   dim = 0
+  /** More sky than usual, and whatever colour it is. */
+  readonly sky = new T.Color(0, 0, 0)
+  /** For somebody who has another sun altogether: which way it is. */
+  sunny: T.Vector3 | null = null
+  /** And who lies still instead of turning round. */
+  pose: T.Quaternion | null = null
 
   /** Radius of the ground under a planet-local direction. */
   radiusAt(dir: T.Vector3): number {
@@ -135,6 +141,12 @@ export class Living {
       this.magWas = this.mag
       v.setScale(this.who.scale * this.mag)
     }
+    if (this.pose && this.sunny) {
+      this.sunDir.copy(this.sunny)
+      v.root.position.copy(this.position)
+      v.root.quaternion.copy(this.pose)
+      return
+    }
     // Where the sun is from here, and the lean of our axis towards it.
     this.sunDir.copy(this.position).multiplyScalar(-1).normalize()
     const flat = new T.Vector3(this.sunDir.x, 0, this.sunDir.z).normalize()
@@ -159,7 +171,7 @@ export class Living {
     const u = v.uniforms
     u.uSunDir.value.copy(this.sunDir)
     // Nobody has much of a morning, this far out.
-    const near = smooth(84, 36, this.position.length())
+    const near = this.sunny ? 1 : smooth(84, 36, this.position.length())
     u.uNight.value = lerp(0.2, 1, near)
     const by = this.company
     u.uNightTint.value.set(lerp(0.105, 0.6, by), lerp(0.225, 0.39, by), lerp(0.62, 0.29, by))
@@ -169,6 +181,7 @@ export class Living {
     const t = u.uNightTint.value
     u.uSkyLight.value.copy(this.baseSky)
     if (this.dim) u.uSkyLight.value.lerp(dusk.setRGB(t.x * 0.75, t.y * 0.75, t.z * 0.75), this.dim)
+    u.uSkyLight.value.add(this.sky)
     // Dawn travels the way the music reads: left to right.
     u.uDawn.value.set(0, -1, 0, u.uDawn.value.w)
     tmp.set(0, -1, 0).applyQuaternion(v.root.quaternion)

@@ -220,7 +220,7 @@ void main() {
 const FINAL = /* glsl */ `
 ${DEPTH_GLSL}
 uniform sampler2D uMap, uBloom, uShafts, uSoft, uAO;
-uniform float uBloomAmount, uShaftAmount, uSoftOn, uAoOn, uTime, uExposure, uFlash, uFade, uIris, uAspect, uSat, uGrain, uWarmth;
+uniform float uBloomAmount, uShaftAmount, uSoftOn, uAoOn, uTime, uExposure, uFlash, uFade, uIris, uAspect, uSat, uGrain, uWarmth, uDay;
 uniform vec2 uIrisAt;
 uniform vec3 uSunScreen, uFadeColor, uFlashColor;
 uniform vec2 uShock; uniform vec2 uShockAt;
@@ -298,7 +298,7 @@ void main() {
   col = mix(vec3(l), col, uSat);
   col += (vec3(0.018, 0.004, -0.016) * smoothstep(0.35, 0.9, l) + vec3(-0.006, 0.0, 0.016) * (1.0 - smoothstep(0.0, 0.35, l))) * (0.6 + uWarmth);
   col = mix(col, col * vec3(1.06, 0.98, 0.88) + vec3(0.02, 0.008, 0.0), uWarmth);
-  float vig = 1.0 - smoothstep(0.30, 1.25, r2 * 1.6) * 0.42;
+  float vig = 1.0 - smoothstep(0.30, 1.25, r2 * 1.6) * mix(0.42, 0.13, uDay);
   col *= vig;
   if (uIris < 1.5) {
     float d = length((vUv - uIrisAt) * vec2(uAspect, 1.0));
@@ -326,6 +326,8 @@ export class Stage {
   exposure = 0.66
   saturation = 1.14
   warmth = 0
+  /** Out in broad daylight: the corners of the picture stay bright. */
+  day = 0
   bloom = 0.9
   shafts = 0.5
   grain = 0.016
@@ -419,7 +421,7 @@ export class Stage {
         ...depth, uMap: { value: null }, uBloom: { value: null }, uShafts: { value: null }, uSoft: { value: null }, uAO: { value: null },
         uBloomAmount: { value: 0.6 }, uShaftAmount: { value: 0.5 }, uSoftOn: { value: 0 }, uAoOn: { value: 0 }, uTime: { value: 0 },
         uExposure: { value: 1 }, uFlash: { value: 0 }, uFade: { value: 0 }, uIris: { value: 2 }, uIrisAt: { value: this.irisAt }, uAspect: { value: 1 },
-        uSat: { value: 1.1 }, uGrain: { value: 0.02 }, uWarmth: { value: 0 },
+        uSat: { value: 1.1 }, uGrain: { value: 0.02 }, uWarmth: { value: 0 }, uDay: { value: 0 },
         uSunScreen: { value: new T.Vector3() }, uFadeColor: { value: this.fadeColor }, uFlashColor: { value: this.flashColor },
         uShock: { value: new T.Vector2(9, 0) }, uShockAt: { value: this.shockAt },
       }),
@@ -537,6 +539,11 @@ export class Stage {
     this.renderer.render(this.flat, this.ortho)
   }
 
+  /** Get the paint ready before anybody looks. */
+  warm(o: T.Object3D) {
+    return this.renderer.compileAsync(o, this.camera, this.scene)
+  }
+
   /** Where a world position lands on screen, 0..1, z < 0 when behind the camera. */
   project(p: T.Vector3, target = new T.Vector3()) {
     target.copy(p).applyMatrix4(this.camera.matrixWorldInverse)
@@ -572,7 +579,7 @@ export class Stage {
       const c = u.uPlanetCenter.value
       const on = a.view.root.visible && u.uAtmoOn.value > 0.5
       const d = c.distanceTo(cam.position)
-      a.mesh.visible = on && d < 260
+      a.mesh.visible = on && d < 260 * Math.max(1, u.uAtmoInner.value / 4)
       if (!a.mesh.visible) continue
       any = true
       a.mesh.position.copy(c)
@@ -672,6 +679,7 @@ export class Stage {
     f.uSat.value = this.saturation
     f.uGrain.value = this.grain
     f.uWarmth.value = this.warmth
+    f.uDay.value = this.day
     f.uSunScreen.value.set(s.x, s.y, this.flareNow * this.sunVisible)
     f.uShock.value.set(this.shock, this.shockPower)
     this.draw(p.final, null)

@@ -23,7 +23,7 @@ export function drawPilot(k: Kit, colour: string, o: { detail?: number; arms?: b
     const z = [0.293, 0.327, 0.342][i]
     if (i === 1) {
       // Only a thread.
-      k.rope(cream, [[0.06, y, z], [0.075, y - 0.02, z + 0.03], [0.065, y - 0.06, z + 0.035]], 0.004, 0.004, { sway: 0.2 }, 6, 5) // prettier-ignore
+      k.rope('#e0341f', [[0.06, y, z], [0.075, y - 0.02, z + 0.03], [0.065, y - 0.06, z + 0.035]], 0.004, 0.004, { sway: 0.2 }, 6, 5) // prettier-ignore
       return
     }
     drawButton(k, [0.06, y, z], 0.042, [-0.12, 0.18, 0])
@@ -57,7 +57,7 @@ export function pilotGeometry(colour: string) {
   }
   return g
 }
-function saucerGeometry(colour: string) {
+export function saucerGeometry(colour: string) {
   let g = cache.get('s' + colour)
   if (g) return g
   const k = new Kit(5)

@@ -13,10 +13,13 @@ import { joins } from './bram'
 import type { Company } from './company'
 import type { Director } from './director'
 import { five, gather, type Row } from './line'
+import { giant, outside, sting } from './outside'
+import { labelDir, wall } from '../render/pocket'
+import { seamPole } from '../render/sky'
 import { over, type Beat } from './runner'
 import { around, pose, type Around, type Sitter } from './shots'
 
-const six: Singer[] = [...five, 'mo']
+export const six: Singer[] = [...five, 'mo']
 const Y = new T.Vector3(0, 1, 0)
 const v = new T.Vector3(),
   w = new T.Vector3()
@@ -24,7 +27,7 @@ const v = new T.Vector3(),
 const PRONE = -Math.PI / 2
 
 /** What a scene in the middle of everything has to hand. */
-interface Stage {
+export interface Stage {
   d: Director
   c: Company
   row: Row
@@ -69,7 +72,25 @@ export function* finale(d: Director, c: Company): Beat {
   d.talk.rest.M = 'tender'
   d.talk.radio = false
   g.sew().far(true)
+  row.on = 0
   for (const id of six) joins(d, id, 1)
+  if (d.flag('fromthetop')) {
+    // Nobody is going back to sleep after that.
+    const u = c.fleet.u
+    u.uLit.value = u.uWake.value = 1
+    swirl(c)
+  }
+  if (d.flag('awake')) {
+    mo.position.copy(GAP)
+    mo.hold = 0.47
+    her.yaw.set(Math.PI)
+    her.pitch.set(0)
+    her.hair.set(1)
+    her.face.snap('happy')
+    her.face.asleep = false
+    g.aurora.is = g.aurora.to = 1
+    g.sew().lit()
+  }
   her.view.root.visible = true
   her.yaw.set(Math.PI)
   if (!d.flag('awake')) {
@@ -80,10 +101,21 @@ export function* finale(d: Director, c: Company): Beat {
   }
   yield d.once('fromthetop', () => song(s))
   yield d.once('awake', () => waking(s))
+  yield d.once('label', () => label(s))
+  yield d.once('giant', () => giant(s))
+  yield d.once('outside', () => outside(s))
+  yield d.once('sting', () => sting(s))
 }
 
-const all = (s: Stage, f: (p: Place, id: Singer) => void) => six.forEach((id) => f(s.P(id), id))
-const looks = (s: Stage, at: T.Vector3) =>
+/** There was a gap in the row, between Bram and Rose, and it was exactly this big. */
+const GAP = new T.Vector3(7.1, -0.3, -30.3)
+/** Formation flying. */
+const swirl = (c: Company) => {
+  c.fleet.u.uBig.value = 0.42
+  c.fleet.u.uRing.value.set(0, 6, -14, 41)
+}
+export const all = (s: Stage, f: (p: Place, id: Singer) => void) => six.forEach((id) => f(s.P(id), id))
+export const looks = (s: Stage, at: T.Vector3) =>
   all(s, (p) => {
     p.living.face.looking = true
     p.living.face.lookAt.copy(at)
@@ -135,8 +167,8 @@ function* song(s: Stage): Beat {
       })
 
     // ---- the conductor, from behind
-    crane.cut(pose([4.6, 5, -7.6], [-0.9, -1, -25], 58))
-    crane.go(pose([3, 3.4, -8.9], [-0.6, -0.4, -25], 56), 7.5)
+    crane.cut(pose([6.4, 6.6, -6.4], [0.3, -1.2, -25], 56))
+    crane.go(pose([5, 5, -8.2], [0.2, -0.6, -25], 54), 7.5)
     yield 0.9
     yield d.cue(0, 4 * BEAT + 0.15, 2)
     for (let i = 0; i < 4; i++) {
@@ -225,9 +257,10 @@ function* song(s: Stage): Beat {
     const fleet = c.fleet,
       u = fleet.u
     u.uLit.value = 0
-    u.uBig.value = 0.42
-    u.uRing.value.set(0, 6, -14, 41)
+    swirl(c)
     dancing.stop()
+    // Only for as long as it takes to read a shopping list.
+    g.aurora.is = 0.66
     rows(s, crane)
     d.runner.run(over(BAR * 0.8, (k) => (u.uLit.value = k)))
     d.runner.run(
@@ -288,7 +321,7 @@ function* song(s: Stage): Beat {
     p.living.face.looking = true
     p.living.face.lookAt.copy(P('bram').position)
     yield bar(11.97)
-    crane.cut(around(p, { yaw: 0.05, pitch: -0.05, dist: 3.9, aim: [0, -0.16, 0], fov: 42 }, { yaw: -0.03, pitch: -0.03, dist: 3.2, aim: [0, -0.2, 0] }, BAR * 2.1)) // prettier-ignore
+    crane.cut(around(p, { yaw: 0.05, pitch: -0.05, dist: 4, aim: [0, 0.02, 0], fov: 42 }, { yaw: -0.03, pitch: -0.03, dist: 3.4, aim: [0, 0, 0] }, BAR * 2.1)) // prettier-ignore
     g.aurora.to = 0.62
     yield bar(13.15)
     // Something turns over, behind her.
@@ -300,8 +333,8 @@ function* song(s: Stage): Beat {
 
     // ---- all of them, and this is what it looks like from where she is
     d.music('finale', 0.9)
-    crane.cut(pose([0, 5.4, -9.4], [0, 0.4, -30], 62))
-    crane.go(pose([0, 3.4, -10.6], [0, 0.6, -30], 56), BAR * 2)
+    crane.cut(pose([0, 8.6, -6.4], [0, 0.2, -33], 62))
+    crane.go(pose([0, 7.2, -8.4], [0, 0.6, -33], 58), BAR * 2)
     g.stage.blink = 0.12
     const last = six.map((id) => jig(s, id))
     for (let i = 0; i < 7; i++) firework(s, v.set((i - 3) * 9, 13 + hash(i + 2) * 6, -40 - hash(i + 4) * 14), i + 2, BAR * (0.25 + i * 0.13)) // prettier-ignore
@@ -463,8 +496,8 @@ function* waking(s: Stage): Beat {
       )
       g.aurora.to = 0.56
       yield 0.95
-      crane.cut(pose([0, 4.4, -10], [0, 0.3, -30], 58))
-      crane.go(pose([0, 3.8, -11], [0, 0.4, -30], 55), 3)
+      crane.cut(pose([0, 8, -7], [0, 0.4, -33], 60))
+      crane.go(pose([0, 7.4, -8], [0, 0.6, -33], 58), 3)
       all(s, (q) => {
         q.living.face.express('delight')
         q.living.hop.kick(3.4)
@@ -479,6 +512,20 @@ function* waking(s: Stage): Beat {
       crane.cut(pose([9, 13.5, -59], [0, 0.6, -6], 42))
       crane.go(pose([6.5, 11.5, -56], [0, 0.4, -6], 42), 8)
       yield 0.45
+      // There is backing away slowly, and there is this.
+      const from = p.position.clone()
+      d.runner.run(
+        (function* (): Beat {
+          yield 0.7
+          p.living.face.express('worried', { lid: 0.2 })
+          yield over(2.3, (k) => {
+            const q = k * k * (3 - 2 * k)
+            p.position.lerpVectors(from, GAP, q)
+            p.position.y += Math.abs(Math.sin(k * Math.PI * 5)) * 0.7 * (1 - k)
+          })
+          p.living.squash.kick(2.4)
+        })(),
+      )
       her.pitch.to = 0
       her.roll.kick(-1.2)
       e?.whoosh({ from: 120, to: 420, time: 1.7, gain: 0.34, attack: 0.7, room: 0.6 })
@@ -499,9 +546,8 @@ function* waking(s: Stage): Beat {
       dark.shade = 1
 
       // ---- hello?
-      const face = pose([5.4, 5.2, -29], [-0.2, -1.4, 0], 50)
-      crane.cut(pose([5.8, 5.6, -31], [-0.2, -1.2, 0], 50))
-      crane.go(face, 6)
+      crane.cut(pose([4.4, 3.2, -26.6], [0, -1.2, 0], 50))
+      crane.go(pose([3.6, 2.4, -24.6], [0, -1.2, 0], 50), 6)
       yield 0.7
       f.asleep = false
       f.express('sleepy')
@@ -527,8 +573,8 @@ function* waking(s: Stage): Beat {
       yield 0.7
       yield d.say('w8')
       yield 0.5
-      crane.cut(pose([-37, 15, -39], [1, -1, -12], 44))
-      crane.go(pose([-33, 13, -41], [0, -1, -13], 44), 5)
+      crane.cut(pose([-24, 13.5, -40], [2, -1, -12], 50))
+      crane.go(pose([-20, 12.5, -42.5], [1, -1, -13], 50), 5)
       yield 2.1
 
       // ---- it takes a moment
@@ -540,7 +586,7 @@ function* waking(s: Stage): Beat {
       yield 0.55
       yield d.say('w9')
       yield 0.45
-      her.yaw.to = Math.PI + 0.1
+      her.yaw.to = Math.PI - 0.4
       crane.cut(around(P('rose'), { yaw: -0.3, pitch: 0.02, dist: 3.2, aim: [0, -0.24, 0], fov: 38 }, { yaw: -0.16, pitch: 0.02, dist: 2.9 }, 5)) // prettier-ignore
       P('rose').living.face.express('shock')
       yield 0.3
@@ -557,8 +603,7 @@ function* waking(s: Stage): Beat {
       yield 1.2
 
       // ---- well, then
-      crane.cut(pose([6.4, 5, -27.6], [-0.3, -1.5, -1.5], 54))
-      yield pull(s, dark)
+      yield pull(s, dark, crane)
       yield dawn(s, dark, crane)
       void sun
       void button
@@ -568,26 +613,32 @@ function* waking(s: Stage): Beat {
   dark.stop()
 }
 
-/** The last thing anybody has to grab hold of. */
-function* pull(s: Stage, dark: Eclipse): Beat {
-  const { d, her, button: b } = s
+/** The last thing anybody has to grab hold of, and then everybody does. */
+function* pull(s: Stage, dark: Eclipse, crane: Crane): Beat {
+  const { d, c, her, button: b, P } = s
   const g = d.game,
     e = d.sound?.engine,
     inp = g.input,
     cam = g.stage.camera,
     sc = g.saucer,
-    f = her.face
+    f = her.face,
+    fleet = c.fleet
   const wants = inp.wants
   inp.wants = () => true
   inp.moved = true
-  const limits = [0.3, 0.5, 0.72, 0.96]
+  /** How far it comes before each thread has had enough. */
+  const limits = [0.26, 0.42, 0.58, 0.8]
   let held = false,
     robot = false,
     t = 0,
     snapped = 0,
     straining = 0,
+    help = 0,
     last = false,
-    over_ = 0
+    bump = 0,
+    creak = 0,
+    bed = 0,
+    idle = 0
   const off = new T.Vector2(),
     lean = new T.Vector2(),
     goal = new T.Vector3(),
@@ -599,84 +650,138 @@ function* pull(s: Stage, dark: Eclipse): Beat {
   her.yaw.to = Math.PI
   her.pitch.to = 0
   f.express('worried')
-  let creak = 0
+  const seats = six.map((id) => P(id).position.clone())
+  // The camera hangs back as the strain comes on, like everybody else.
+  const near = pose([4.6, 3.6, -26.2], [0, -1.6, 0], 54),
+    wide = pose([3.6, 17.5, -47], [0, -1.6, -8], 48)
+  let back = 0,
+    backTo = 0
+  crane.cut((): Pose => {
+    const k = smooth(0, 1, back)
+    return {
+      at: v
+        .lerpVectors(near.at, wide.at, k)
+        .addScaledVector(Z, -2.6 * t)
+        .clone(),
+      to: w.lerpVectors(near.to, wide.to, k).clone(),
+      fov: lerp(near.fov, wide.fov, k),
+    }
+  })
+  const chat = (id: string, who: Singer | null, wait = 0) =>
+    d.runner.run(
+      (function* (): Beat {
+        yield wait
+        yield () => !d.talk.now
+        all(s, (q) => {
+          q.living.squash.kick(-2.2)
+          q.living.hop.kick(1.4)
+        })
+        if (who) P(who).living.hop.kick(3)
+        yield d.say(id)
+      })(),
+    )
   const hands = d.runner.run((dt) => {
-    const c = g.stage.project(b.group.position, v)
-    off.set((inp.pointer.x - (c.x * 2 - 1)) * cam.aspect, inp.pointer.y - (c.y * 2 - 1))
-    if (robot) off.set(0.7, -0.5)
+    back = lerp(back, backTo, ease(1.5, dt))
+    const c0 = g.stage.project(b.group.position, v),
+      bx = c0.x * 2 - 1,
+      by = c0.y * 2 - 1
+    off.set((inp.pointer.x - bx) * cam.aspect, inp.pointer.y - by)
+    if (robot) off.set(0.55, -0.62)
     const was = held
     held = robot || last || (inp.down && (held || off.length() < 0.95))
-    const far = smooth(0.12, 0.95, off.length())
+    const far = smooth(0.08, 0.75, off.length())
+    idle = held ? 0 : idle + dt
     if (held && !was) {
       sc.jolt.kick(3)
-      f.express('surprise')
       e?.play('wood', { gain: 0.3, rate: 0.7, bus: 'effects' })
-      if (!d.talk.said('w16')) d.runner.run(shout(s, 'w16'))
+      if (!d.talk.said('w16')) chat('w16', 'bram')
     }
-    if (!held && was) {
+    if (!held && was && t > 0.12) {
       // It goes back where it was, all at once.
-      if (t > 0.12) {
-        b.wobble.kick(-t * 26)
-        her.squash.kick(t * 5)
-        f.express('wince')
-        g.rig.shake(0.2 + t * 0.4)
-        e?.play('tom', { gain: 0.5, rate: 0.62, bus: 'effects', room: 0.4 })
-        e?.play('pizz', { note: 38, gain: 0.5, bus: 'effects', room: 0.3 })
-        for (const th of b.threads) if (!th.snapped) th.yarn.shiver = 1.2
-      }
-      straining = 0
+      b.wobble.kick(-t * 26)
+      her.squash.kick(t * 5)
+      g.rig.shake(0.2 + t * 0.4)
+      e?.play('tom', { gain: 0.5, rate: 0.62, bus: 'effects', room: 0.4 })
+      e?.play('pizz', { note: 40, gain: 0.5, bus: 'effects', room: 0.3 })
+      for (const th of b.threads) if (!th.snapped) th.yarn.shiver = 1.2
     }
     const lim = limits[Math.min(3, snapped)]
     if (held) {
-      t = Math.min(last ? 1.12 : lim, t + dt * (last ? 0.16 : 0.12 + 0.34 * far))
+      t = Math.min(lim + (last ? 0.2 : 0), t + dt * (last ? 0.2 : 0.1 + 0.26 * far + 0.12 * help))
       straining = t >= lim - 1e-3 ? straining + dt : 0
-    } else t = lerp(t, snapped * 0.045, ease(11, dt))
-    if (held && straining > 0.42 && snapped < 3) {
+    } else {
+      t = lerp(t, snapped * 0.03, ease(11, dt))
+      straining = 0
+    }
+    // Not while somebody is in the middle of a sentence, unless they go on a bit.
+    const ripe = straining > 0.75 && (!d.talk.now || straining > 2.6)
+    if (ripe && (snapped < 2 || (snapped === 2 && help > 0.98))) {
       snap(s, snapped)
+      bump = 1
+      if (snapped === 0) (chat('w17', 'honey', 0.3), chat('w20', 'lagoon', 0.8))
+      if (snapped === 1) chat('w22', null, 0.3)
+      if (snapped === 2) chat('w18', 'frost', 0.15)
       snapped++
       straining = 0
-      t += 0.06
-      over_ = 1
     }
-    over_ *= Math.exp(-dt * 5)
+    bump *= Math.exp(-dt * 5)
     const tight = straining > 0 || last ? 1 : 0.25
-    lean.x = lerp(lean.x, held ? off.x : 0, ease(6, dt))
-    lean.y = lerp(lean.y, held ? off.y : 0, ease(6, dt))
-    const buzz = held ? (0.006 + 0.012 * tight) * (0.3 + t) : 0
-    b.pull.set(
-      lean.x * t * 0.42 + Math.sin(g.time * 47) * buzz,
-      lean.y * t * 0.36 + Math.sin(g.time * 53) * buzz,
-      t * 1.25,
-    )
+    lean.x = lerp(lean.x, held ? clamp(off.x, -0.9, 0.9) : 0, ease(6, dt))
+    lean.y = lerp(lean.y, held ? clamp(off.y, -0.9, 0.9) : 0, ease(6, dt))
+    const buzz = held ? (0.005 + 0.013 * tight) * (0.3 + t) : 0
+    const s1 = Math.sin(g.time * 47) * buzz,
+      s2 = Math.sin(g.time * 53) * buzz
+    b.pull.set(lean.x * t * 0.3 + s1, lean.y * t * 0.26 + s2, t * 0.95)
     b.tilt.set(lean.x * 0.34 * t, lean.y * 0.34 * t)
     her.yaw.to = Math.PI + lean.x * 0.1 * t
     her.pitch.to = lean.y * 0.07 * t
-    her.squash.to = -0.11 * t
-    if (held) f.express(t > 0.35 ? 'wince' : 'surprise', { lid: 0.2 })
+    her.squash.to = -0.1 * t
+    her.glare = 1 + 3.2 * smooth(0.05, 0.8, t) + bump
     f.looking = true
     f.lookAt.copy(b.group.position)
-    dark.glow = 1 + 0.75 * t + 0.5 * over_
-    dark.beams = 1 + 0.7 * t
-    dark.shade = 1 - 0.42 * t
+    if (!f.speaking) f.express(held && t > 0.2 ? 'wince' : 'worried', { lid: held ? 0.2 : 0 })
+    dark.glow = 1 + 0.9 * t + 0.5 * bump
+    dark.beams = 1 + 0.9 * t
+    dark.shade = 1 - 0.55 * t
+    fleet.u.uStrain.value = lerp(fleet.u.uStrain.value, held ? 0.35 + t : 0, ease(7, dt))
+    fleet.u.uAim.value.set(b.group.position.x, b.group.position.y, b.group.position.z, her.radius * 1.1)
     if (d.sound) d.sound.strain = held ? 0.25 + t : 0
+    // Everybody leans back.
+    six.forEach((id, i) => {
+      const q = P(id)
+      const k = held ? 1.5 * t : 0
+      w.copy(seats[i]).setY(0).normalize().multiplyScalar(k)
+      w.x += s1 * 9 * (i % 2 ? 1 : -1)
+      q.position.lerp(v.copy(seats[i]).add(w), ease(8, dt))
+    })
     if (held && (creak -= dt) <= 0) {
-      creak = lerp(0.34, 0.08, tight * t)
+      creak = lerp(0.34, 0.09, tight * t)
       e?.play('ratchet', { gain: 0.05 + 0.08 * t, rate: 0.5 + 0.5 * t + 0.2 * Math.random(), bus: 'effects', room: 0.3 }) // prettier-ignore
+    }
+    // Something in the strings, that would very much like to be somewhere else.
+    if (held && (bed -= dt) <= 0) {
+      bed = 0.45
+      const [lo, hi] = [
+        [52, 71],
+        [56, 74],
+        [59, 76],
+        [62, 80],
+      ][Math.min(3, snapped)]
+      for (const [note, gain] of [[40, 0.24], [lo, 0.2], [hi, 0.16]])
+        e?.play('tremolo', { note, gain: gain * (0.3 + 0.9 * t), len: 0.62, attack: 0.16, release: 0.3, bus: 'things', room: 0.5 }) // prettier-ignore
     }
 
     // The saucer, out in front, at the other end of all this.
-    const reach = (z: number) => {
-      ray
-        .set(robot ? c.x * 2 - 1 + 0.4 : inp.pointer.x, robot ? c.y * 2 - 1 - 0.5 : inp.pointer.y, 0.5)
-        .unproject(cam)
-        .sub(cam.position)
-        .normalize()
-      return goal.copy(cam.position).addScaledVector(ray, (z - cam.position.z) / ray.z)
-    }
-    reach(held ? -18.5 : -17)
+    ray
+      .set(robot ? bx + 0.32 : inp.pointer.x, robot ? by - 0.52 : inp.pointer.y, 0.5)
+      .unproject(cam)
+      .sub(cam.position)
+      .normalize()
+    const z = lerp(held ? -19 : -17.5, -23, smooth(0, 1, back))
+    goal.copy(cam.position).addScaledVector(ray, (z - cam.position.z) / ray.z)
     if (held)
       goal
-        .lerp(w.copy(b.group.position).setZ(-16.5), 0.3 - 0.2 * far)
+        .lerp(w.copy(b.group.position).setZ(z), 0.34 - 0.2 * far)
         .addScaledVector(w.randomDirection(), 0.05 * tight)
     sc.radius = 0.92
     see.copy(cam.position).sub(sc.position).setY(0).normalize()
@@ -685,12 +790,39 @@ function* pull(s: Stage, dark: Eclipse): Beat {
     sc.update(dt, g.time, goal, Y, see, b.group.position, her.radius * 0.8, held ? 9 : 14)
     return false
   })
+  // It is one thing to be strong, and another to have four thousand friends.
+  d.runner.run(
+    (function* (): Beat {
+      yield () => snapped >= 2 && d.talk.said('w22') && !d.talk.now && straining > 0.9
+      const mo = P('mo')
+      mo.living.face.express('cross')
+      const said = d.runner.run(d.say('w19'))
+      yield 0.5
+      backTo = 1
+      swirl(c)
+      fleet.beams.visible = true
+      yield 1.9
+      mo.living.face.express('tender')
+      e?.whoosh({ from: 240, to: 1400, time: 2.6, gain: 0.3, attack: 1.6, room: 0.6 })
+      for (let i = 0; i < 26; i++)
+        e?.play('dink', { gain: 0.06, rate: 0.6 + (i / 26) * 1.2 + 0.1 * hash(i), at: e.now + 0.2 + i * 0.085, bus: 'effects', room: 0.7, pan: hash(i + 9) * 1.8 - 0.9 }) // prettier-ignore
+      yield over(2.8, (k) => {
+        fleet.u.uHaul.value = k
+        help = k
+      })
+      for (const [i, n] of [64, 68, 71, 76, 80, 83].entries())
+        e?.play('aah', { note: n, at: e.now + i * 0.04, gain: 0.12, len: 1.4, attack: 0.08, release: 0.8, bus: 'things', room: 0.8, pan: (i - 2.5) * 0.3 }) // prettier-ignore
+      g.rig.shake(0.25)
+      yield () => said.done
+      yield d.say('w21')
+    })(),
+  )
   yield d.ask({
     who: 'A',
     text: 'some light',
     of: 4,
     have: () => snapped + (last ? 1 : 0),
-    done: () => snapped >= 3 && straining > 0.3,
+    done: () => snapped >= 3 && straining > 0.35 && d.talk.said('w18') && !d.talk.now,
     hints: [
       'Point at the button, and hold.',
       'Take hold of the button, drag it away from her, and don’t let go.',
@@ -698,9 +830,9 @@ function* pull(s: Stage, dark: Eclipse): Beat {
     solve: () => (robot = true),
     keep: true,
   })
+  void idle
   // The band has been waiting ten thousand years for this. Give them a bar.
   last = true
-  f.express('wince')
   if (d.sound) d.sound.score.key = 2
   d.strike(8, 1.15)
   e?.play('timproll', { gain: 0.5, len: 1.15, bus: 'effects', room: 0.5 })
@@ -714,24 +846,20 @@ function* pull(s: Stage, dark: Eclipse): Beat {
   inp.wants = wants
   if (d.sound) d.sound.strain = 0
   sc.pullTo = 0
+  sc.beam.visible = false
   her.squash.to = 0
   her.yaw.to = Math.PI
   her.pitch.to = 0
+  six.forEach((id, i) => P(id).position.copy(seats[i]))
+  // Nobody was expecting it to come off all at once.
+  fleet.u.uStrain.value = 0
+  fleet.beams.visible = false
+  d.runner.run(over(2.4, (k) => (fleet.u.uHaul.value = 1 - k)))
   d.ui?.granted()
 }
+const Z = new T.Vector3(0, 0, 1)
 const X = new T.Vector3(1, 0, 0)
 
-/** As soon as nobody else is saying anything. */
-function* shout(s: Stage, id: string): Beat {
-  yield () => !s.d.talk.now
-  const who = { w16: 'bram', w17: 'honey', w18: 'frost' }[id] as Singer
-  all(s, (q) => {
-    q.living.squash.kick(-2.6)
-    q.living.hop.kick(1.6)
-  })
-  s.P(who).living.hop.kick(3)
-  yield s.d.say(id)
-}
 function snap(s: Stage, i: number) {
   const { d, button: b, her, air } = s,
     g = d.game,
@@ -756,8 +884,6 @@ function snap(s: Stage, i: number) {
     air.emit({ at: th.end, vel: w, kind: j % 2 ? 'sparkle' : 'star', colour: j % 3 ? '#ffd76a' : '#ff8f4a', size: 0.3 + Math.random() * 0.35, life: 0.7 + Math.random() * 0.8, drag: 2.2, weight: 2, spin: 5 }) // prettier-ignore
   }
   air.emit({ at: th.end, kind: 'ring', colour: '#ffe9a8', size: 3.4, life: 0.5 })
-  if (i === 0) d.runner.run(shout(s, 'w17'))
-  if (i === 1) d.runner.run(shout(s, 'w18'))
 }
 
 // ---------------------------------------------------------------- and there was
@@ -789,8 +915,9 @@ function* dawn(s: Stage, dark: Eclipse, crane: Crane): Beat {
   her.squash.kick(-5)
   her.hop.kick(6)
   f.snap('shock')
+  her.glare = 5
   // Off it goes, over everybody's heads.
-  const fly = new T.Vector3(9, 15, -30),
+  const fly = new T.Vector3(-13, 25, -31),
     spin = new T.Vector3(2.3, 1.1, 3.1),
     turn = new T.Quaternion()
   const flight = d.runner.run((dt) => {
@@ -806,26 +933,29 @@ function* dawn(s: Stage, dark: Eclipse, crane: Crane): Beat {
     w.randomDirection().multiplyScalar(8 + 22 * Math.random())
     air.emit({ at: v.set(0, 0, -7), vel: w, kind: j % 3 ? 'sparkle' : 'star', colour: party[j % 6], size: 0.4 + Math.random() * 0.7, life: 1 + Math.random() * 1.6, drag: 1.2, weight: 0.6, spin: 4 }) // prettier-ignore
   }
-  crane.cut(pose([2.2, 1.6, -30], [0, 1.2, 0], 52))
-  crane.go(pose([1.2, 0.6, -25.5], [0, 0.6, 0], 52), 2.6)
   g.saucer.group.visible = false
-  yield 0.34
-  f.express('wince')
-  yield 0.4
-  f.express('delight')
-  f.looking = true
-  f.lookAt.set(0, 0, -40)
   // The light goes out, and does not come back.
-  pk.dawn(34)
+  pk.dawn(27)
   const light = d.runner.run(() => {
     dark.wave = Math.max(dark.wave, pk.reach)
     return false
   })
-  yield 1.15
+  yield bar(0.5)
+  // And there, after ten thousand years of the back of her head, is the front of it.
+  crane.cut(pose([2.4, 0.8, -26.4], [0, 0.9, 0], 52))
+  crane.go(pose([1.2, 0.2, -22.6], [0, 0.3, 0], 52), 2.6)
+  d.runner.run(over(0.9, (k) => (her.glare = 1 + 3 * (1 - k) ** 3)))
+  yield 0.22
+  f.express('wince')
+  yield 0.36
+  f.express('delight')
+  f.looking = true
+  f.lookAt.set(0, 0, -40)
+  yield bar(1)
 
   // ---- who gets it first
-  crane.cut(pose([0, 6.4, -9.6], [0, 0.6, -30], 60))
-  crane.go(pose([0, 9.5, -8.4], [0, 1.4, -34], 62), 3)
+  crane.cut(pose([0, 5, -10.5], [0, 0.9, -32], 58))
+  crane.go(pose([0, 7.5, -9], [0, 1.6, -34], 62), 3)
   all(s, (q, id) => {
     const wait = Math.max(0, (q.position.length() - pk.reach) / 30)
     d.runner.run(
@@ -841,11 +971,11 @@ function* dawn(s: Stage, dark: Eclipse, crane: Crane): Beat {
       })(),
     )
   })
-  yield bar(1.05)
+  yield bar(2)
 
   // ---- and then it gets to places it has never been
   let k = 0
-  d.runner.run(over(BAR * 2.9, (q) => void (k = q)))
+  d.runner.run(over(BAR * 2.02, (q) => void (k = q)))
   crane.cut((): Pose => {
     const a = smooth(0, 1, k)
     const out = lerp(-22, -66, a)
@@ -866,8 +996,19 @@ function* dawn(s: Stage, dark: Eclipse, crane: Crane): Beat {
 
   // ---- all of it
   d.energy(1)
-  crane.cut(pose([-26, 30, 58], [4, 6, -40], 62))
-  crane.go(pose([-62, 58, 96], [6, 4, -26], 66), BAR * 2.3)
+  // From in front of everybody, straight up over her head and out, until there is no more pocket.
+  let up = 0
+  d.runner.run(over(BAR * 2.35, (q) => (up = q)))
+  crane.cut((): Pose => {
+    const q = smooth(-0.05, 1, up)
+    v.set(0, 5.6, -9.8).multiplyScalar((1 - q) ** 2)
+    v.addScaledVector(w.set(0, 41, -15), 2 * q * (1 - q)).addScaledVector(w.set(0, 41, 27), q * q)
+    return {
+      at: v.clone(),
+      to: new T.Vector3(0, lerp(1.2, 6, q), lerp(-32, -47, q)),
+      fov: lerp(62, 72, q),
+    }
+  })
   const jigs = six.map((id) => jig(s, id))
   for (let i = 0; i < 12; i++) firework(s, v.set((hash(i + 31) - 0.5) * 120, 16 + hash(i + 35) * 60, -30 - hash(i + 38) * 70), i, i * 0.3) // prettier-ignore
   yield bar(8.05)
@@ -880,7 +1021,7 @@ function* dawn(s: Stage, dark: Eclipse, crane: Crane): Beat {
   light.stop()
   looks(s, her.position)
   all(s, (q) => q.living.face.express('tender'))
-  f.express('tender')
+  f.express('tender', { lid: 0.62, smile: 0.15 })
   crane.cut(around(sun, { yaw: 0.22, pitch: -0.02, dist: 3.6, aim: [0, 0.02, 0], fov: 44 }, { yaw: 0.08, pitch: 0, dist: 3.2 }, 7)) // prettier-ignore
   const seeing = d.runner.run(
     (function* (): Beat {
@@ -895,4 +1036,81 @@ function* dawn(s: Stage, dark: Eclipse, crane: Crane): Beat {
   yield () => seeing.done
   yield 0.7
   void flight
+}
+
+// ---------------------------------------------------------------- small print
+
+/** A spot on the stitching. `u` goes round the sky, and arrives at the label at nought. */
+const east = new T.Vector3().crossVectors(seamPole, labelDir).normalize()
+const seam = (u: number, o: T.Vector3) => {
+  // The label hangs from it, near enough.
+  o.copy(labelDir).multiplyScalar(Math.cos(u)).addScaledVector(east, Math.sin(u)).normalize()
+  return o.multiplyScalar(wall(o))
+}
+
+function* label(s: Stage): Beat {
+  const { d, c, P } = s
+  const g = d.game,
+    e = d.sound?.engine,
+    pk = g.sew(),
+    p = P('mo')
+  void c.outside()
+  yield d.film(
+    function* (crane) {
+      d.music('space', 0.18)
+      const tag = pk.label
+      tag.updateWorldMatrix(true, false)
+      const out = new T.Vector3(0, 0, 1).transformDirection(tag.matrixWorld)
+      const mid = new T.Vector3(0, -24.5, 0).applyMatrix4(tag.matrixWorld)
+      // She has been looking at it for ten thousand years, and only just thought to ask.
+      const L = P('lagoon')
+      looks(s, mid)
+      all(s, (q) => q.living.face.express('curious'))
+      L.living.face.lookAt.copy(seam(-1.1, v))
+      crane.cut(around(L, { yaw: 0.34, pitch: -0.2, dist: 3.4, aim: [0, -0.06, 0], fov: 38 }, { yaw: 0.22, pitch: -0.24, dist: 3 }, 5)) // prettier-ignore
+      yield 0.8
+      yield d.say('w12')
+      yield 0.35
+
+      // ---- it goes all the way round, and somebody did it by hand
+      let k = 0
+      const from = new T.Vector3(),
+        look = new T.Vector3()
+      d.runner.run(over(5.4, (q) => (k = q)))
+      crane.cut((): Pose => {
+        const q = smooth(0, 1, k)
+        const near = smooth(0.62, 1, q)
+        const u = lerp(-1.5, -0.02, q)
+        seam(u, from)
+        const r = from.length()
+        from.multiplyScalar(1 - lerp(34, 46, q) / r).addScaledVector(seamPole, lerp(12, -8, q))
+        seam(Math.min(0, u + 0.34), look)
+        from.lerp(v.copy(mid).addScaledVector(out, 58).addScaledVector(Y, -5), near)
+        look.lerp(mid, near)
+        return { at: from.clone(), to: look.clone(), fov: lerp(58, 46, near) }
+      })
+      for (let i = 0; i < 15; i++)
+        e?.play('harp', { note: [55, 59, 62, 66, 69, 71, 74, 78, 81, 83, 86, 90, 93, 95, 98][i], at: e.now + 0.25 + i * 0.3, gain: 0.16 + 0.006 * i, bus: 'things', room: 0.8, pan: -0.5 + i / 15 }) // prettier-ignore
+      yield 5.6
+      yield 1.5
+      yield d.say('w13')
+      yield 1.1
+
+      // ---- everybody has one thing they would rather not have said out loud
+      looks(s, p.position)
+      const f = p.living.face
+      f.looking = true
+      f.lookAt.copy(mid)
+      f.express('surprise')
+      crane.cut(around(p, { yaw: -0.2, pitch: 0.02, dist: 3.5, aim: [0, -0.2, 0], fov: 37 }, { yaw: -0.12, pitch: 0.02, dist: 3.2 }, 5)) // prettier-ignore
+      yield 0.9
+      f.blink()
+      f.express('shy')
+      f.lookAt.copy(p.position).add(v.set(-14, -5, 9))
+      yield 0.6
+      yield d.say('w14')
+      yield 1.5
+    },
+    { saucer: false },
+  )
 }

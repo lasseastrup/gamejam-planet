@@ -229,6 +229,10 @@ w15|M|worried|I haven't done my hair.|[fretting, tiny voice] I haven't done my h
 w16|B|happy|Heave!|[shouting encouragement, straining] Heave!
 w17|H|happy|Put your back into it, darling!|[shouting, southern diva, enjoying herself] Put your back into it, darling!
 w18|F|calm|Pull.|[deep, calm] Pull.
+w19|M|tender|Head Office to all units. ...Lend us a hand.|[into a microphone, official] Head Office to all units. [pause] [softly, warm] Lend us a hand.
+w20|L|curious|Which way are we pulling?|[dreamy, earnest, shouting from far away] Which way are we pulling?
+w21|R|happy|Once more! With FEELING!|[theatrical, shouting like a stage director] Once more! With FEELING!
+w22|A|wince|That's my hair. ...Do carry on.|[slightly squashed, very polite] That's my hair. [pause] [amused] Do carry on.
 g1|G|calm|Is somebody singing in there?|[a giant, very gentle, curious, slow] Is somebody... singing in there?
 g2|G|calm|There you are.|[a giant, relieved, tender] There you are.
 g3|G|calm|I put you somewhere safe. And then I forgot which pocket.|[a giant, sheepish, gentle] I put you somewhere safe. [sighs] And then I forgot which pocket.

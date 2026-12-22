@@ -126,15 +126,17 @@ export function starField(radius: number, count: number) {
   g.setAttribute('mag', new T.BufferAttribute(mag, 2))
   g.setAttribute('color', new T.BufferAttribute(col, 3))
   const m = new T.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uPx: { value: 1 }, uOn: { value: 1 }, uStick: { value: 0 } },
+    uniforms: { uTime: { value: 0 }, uPx: { value: 1 }, uOn: { value: 1 }, uStick: { value: 0 }, uOpen: { value: 0 } },
     vertexShader: /* glsl */ `
-      attribute vec2 mag; attribute vec3 color; attribute vec3 cloth; uniform float uTime, uPx, uOn, uStick; varying vec3 vC; varying float vM;
+      attribute vec2 mag; attribute vec3 color; attribute vec3 cloth; uniform float uTime, uPx, uOn, uStick, uOpen; varying vec3 vC; varying float vM;
       void main() {
         vec4 mv = modelViewMatrix * vec4(mix(position, cloth, uStick), 1.0);
         gl_Position = projectionMatrix * mv;
         float tw = 0.75 + 0.25 * sin(uTime * (1.0 + 3.0 * fract(mag.y)) + mag.y);
         vM = mag.x;
         vC = color * (0.35 + 4.2 * mag.x) * tw * uOn;
+        // There is no cloth where the way out is.
+        vC *= 1.0 - uOpen * smoothstep(120.0, 158.0, cloth.y);
         gl_PointSize = uPx * (1.5 + 5.5 * mag.x);
       }`,
     fragmentShader: /* glsl */ `

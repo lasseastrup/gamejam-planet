@@ -212,9 +212,11 @@ export class UI implements Part {
       if (this.cardFor <= 0) this.cardBox.classList.remove('on')
     } else if (this.cards.length && !this.veiled && (this.cardFor -= dt) < -0.35) this.next()
     if (this.titleFor > 0 && (this.titleFor -= dt) <= 0) this.titleBox.classList.remove('on')
-    this.root.classList.toggle('film', !!this.game.rig.film)
+    this.root.classList.toggle('film', this.hushed || !!this.game.rig.film)
     this.label()
   }
+  /** Nothing in the corners, as if this were a film. */
+  hushed = false
   /** Who has been woken up, and may be called by name. */
   readonly known = new Set<PlanetId>(['bram'])
   private label() {

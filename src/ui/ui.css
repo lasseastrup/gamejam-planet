@@ -157,14 +157,15 @@ button {
   letter-spacing: 0.02em;
 }
 #speech.giant {
-  bottom: 38vh;
+  bottom: 9vh;
   width: 96vw;
 }
 #speech.giant .said {
-  font: 300 calc(var(--fs) * 1.8) / 1.25 var(--round);
-  letter-spacing: 0.08em;
+  font: 500 calc(var(--fs) * 2.05) / 1.16 var(--round);
+  letter-spacing: 0.045em;
+  text-align: center;
   -webkit-text-stroke: 0;
-  text-shadow: 0 0 0.6em rgb(0 0 0 / 0.75), 0 0 1.6em rgb(255 220 170 / 0.5);
+  text-shadow: 0 0.05em 0.14em rgb(20 8 50 / 0.85), 0 0 0.7em rgb(20 8 50 / 0.8), 0 0 1.6em rgb(255 200 140 / 0.55);
 }
 #speech.giant .said span {
   transform: none;
@@ -496,5 +497,75 @@ button {
   50% {
     transform: scale(1.22) rotate(-6deg);
     box-shadow: 0 0 0 6px rgb(255 226 122 / 0.5), 0 6px 18px rgb(3 5 24 / 0.5);
+  }
+}
+
+/* Who was in it. */
+#credits {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  color: #fff8e6;
+  font-family: var(--fat);
+  text-shadow: 0 0.12em 0 rgb(48 26 72 / 0.55), 0 0.3em 0.7em rgb(30 12 60 / 0.45);
+}
+#credits .card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(44vw, 760px);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+#credits .card.left {
+  left: 27%;
+}
+#credits .card.right {
+  left: 73%;
+}
+#credits .felt {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: clamp(64px, 15vh, 190px);
+  overflow: visible;
+  filter: drop-shadow(0 0.5vh 0 rgb(40 22 60 / 0.5)) drop-shadow(0 1.2vh 1.8vh rgb(30 12 60 / 0.45));
+}
+#credits p {
+  margin: 0.32em 0;
+  font-size: clamp(17px, 2.9vh, 36px);
+  line-height: 1.25;
+  opacity: 0;
+  transform: translateY(0.7em);
+  transition: opacity 0.5s, transform 0.6s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+#credits p.over {
+  font-size: clamp(15px, 2.3vh, 28px);
+  letter-spacing: 0.04em;
+}
+#credits .card.in p {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(0.35s + var(--i, -1) * 0.12s);
+}
+#credits .card.in .l {
+  animation: patch 0.6s calc(var(--i) * 45ms) cubic-bezier(0.25, 1.75, 0.45, 1) backwards;
+}
+#credits .card:not(.in) .l {
+  opacity: 0;
+}
+#credits .card.out {
+  opacity: 0;
+  transform: translate(-50%, -58%);
+  transition: opacity 0.45s, transform 0.6s ease-in;
+}
+@media (max-width: 820px) {
+  #credits .card,
+  #credits .card.left,
+  #credits .card.right {
+    left: 50%;
+    top: 24%;
+    width: 88vw;
   }
 }

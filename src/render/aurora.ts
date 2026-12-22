@@ -34,9 +34,17 @@ const own = () => ({
 })
 type Own = ReturnType<typeof own>
 
+/** Too much light is not a brighter orange. It is the colour of the inside of a lemon. */
+const GLARE_GLSL = /* glsl */ `
+vec3 glare(vec3 c, float g) {
+  float l = dot(c, vec3(0.42, 0.46, 0.12));
+  return mix(c, vec3(1.50, 1.16, 0.46) * (0.30 + 0.85 * l), smoothstep(1.2, 4.2, g) * 0.78) * mix(g, 1.0 + (g - 1.0) * 0.62, smoothstep(1.2, 4.0, g));
+}`
+
 const SKIN_FRAG = /* glsl */ `
 ${NOISE_GLSL}
 ${MELT_GLSL}
+${GLARE_GLSL}
 uniform float uTime, uAwake, uGlare; uniform vec4 uBlush;
 #ifndef SKIN
 varying vec3 vSkinPos;
@@ -77,11 +85,11 @@ void main() {
   // Her edges are the part that is still on fire.
   col += vec3(1.9, 0.62, 0.09) * pow(1.0 - mu, 2.8) * 0.9;
   col *= mix(vec3(0.66, 0.50, 0.42), vec3(1.16), uAwake);
-  col *= uGlare;
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(glare(col, uGlare), 1.0);
 }`
 
 const BLAZE = /* glsl */ `
+${GLARE_GLSL}
 uniform float uAwake, uGlare;
 varying vec3 vW, vN; varying float vT, vS;
 void main() {
@@ -96,8 +104,8 @@ void main() {
   col *= (0.50 + 0.72 * form) * mix(vec3(1.2, 0.68, 0.5), vec3(1.0), smoothstep(0.1, 0.75, form));
   // Fire is brightest where you look through the most of it.
   col += vec3(1.25, 0.50, 0.07) * pow(1.0 - mu, 2.0) * (1.0 - 0.6 * vT) * 0.8;
-  col *= mix(vec3(0.64, 0.46, 0.40), vec3(1.2), uAwake) * uGlare;
-  gl_FragColor = vec4(col, 1.0);
+  col *= mix(vec3(0.64, 0.46, 0.40), vec3(1.2), uAwake);
+  gl_FragColor = vec4(glare(col, uGlare), 1.0);
 }`
 
 /** Lashes and eyebrows: small flames that stay where they are put. */
@@ -224,6 +232,8 @@ export class Aurora extends Living {
   readonly hair = new Spring(0, 26, 0.36)
   /** Her size in the world. */
   radius = 4.6
+  /** Too bright to look at, for one reason or another. */
+  glare = 1
 
   constructor(data: WorldData, tier: Tier) {
     const u = own()

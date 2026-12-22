@@ -12,6 +12,8 @@ export const createBigLight = () => ({
   uSunTint: { value: new T.Color(1, 0.76, 0.46) },
   /** How far out the morning has got. */
   uWave: { value: 0 },
+  /** How bright the morning outside is. */
+  uBright: { value: 1 },
   /** The little light on the front of a saucer. */
   uLamp: { value: new T.Vector4(0, 0, 0, 0) },
   uLampAim: { value: new T.Vector3(0, 0, -1) },
@@ -55,6 +57,8 @@ vec3 lit(vec3 P, vec3 N, vec3 V, vec3 base, float soft, float gloss, float shade
   float d = length(P);
   vec3 S = -P / max(d, 1e-3);
   vec3 sun = uSunTint * uSun.x / (1.0 + (d * d) / (uSun.y * uSun.y));
+  // The morning gets here when it gets here, and is brightest when it is new.
+  if (uWave > 0.0) sun *= mix(0.05, 1.0, smoothstep(uWave + 1.0, uWave - 9.0, d)) + 1.3 * exp(-max(uWave - d, 0.0) * 0.09) * step(d, uWave) * smoothstep(420.0, 250.0, uWave);
   vec3 toLamp = uLamp.xyz - P;
   float dl = length(toLamp);
   toLamp /= max(dl, 1e-3);
@@ -89,16 +93,42 @@ vec3 lit(vec3 P, vec3 N, vec3 V, vec3 base, float soft, float gloss, float shade
   return col;
 }`
 
+/** What there is instead of night, further out. */
+export const MORNING_GLSL = /* glsl */ `
+vec3 morning(vec3 d, vec3 sunAt) {
+  float s = max(dot(d, sunAt), 0.0), y = d.y;
+  vec3 zenith = vec3(0.055, 0.27, 0.80), blue = vec3(0.22, 0.60, 0.98), peach = vec3(1.0, 0.70, 0.46), rose = vec3(0.94, 0.42, 0.50), deep = vec3(0.11, 0.17, 0.62);
+  vec3 col = mix(blue, zenith, smoothstep(0.12, 0.85, y));
+  col = mix(col, mix(peach, vec3(1.0, 0.84, 0.56), pow(s, 3.0)), smoothstep(0.34, 0.02, y) * smoothstep(-0.30, 0.0, y));
+  col = mix(col, rose, smoothstep(0.0, -0.24, y));
+  col = mix(col, deep, smoothstep(-0.12, -0.70, y));
+  return col + vec3(1.0, 0.76, 0.42) * (pow(s, 6.0) * 0.38 + pow(s, 60.0) * 0.7);
+}`
+
 const VERT = /* glsl */ `
 attribute vec4 aFx; attribute vec4 aFace;
 uniform float uTime; uniform vec4 uObj;
 varying vec3 vW, vN, vC, vL; varying vec4 vF;
+#ifdef CROWD
+attribute float aWake;
+#endif
 void main() {
   vec3 pos = position;
+  float shut = uObj.y;
+#ifdef CROWD
+  // Everybody in their own time.
+  shut = 1.0 - smoothstep(aWake, aWake + 0.02, uObj.y);
+#endif
   if (aFace.w > 0.5) {
     vec3 d = pos - aFace.xyz;
-    if (aFace.w < 1.5) d.y *= 1.0 - 0.93 * uObj.y;
-    else d *= vec3(1.0 - 0.18 * uObj.x + 0.5 * uObj.z, 0.32 + 1.5 * uObj.x, 1.0);
+#ifdef CROWD
+    // Eyes are either there or a line.
+    if (aFace.w < 1.5) d *= max(1.0 - shut, 0.001);
+    else if (aFace.w > 4.5) d *= max(shut, 0.001);
+#else
+    if (aFace.w < 1.5) d.y *= 1.0 - 0.93 * shut;
+#endif
+    if (aFace.w > 1.5 && aFace.w < 2.5) d *= vec3(1.0 - 0.18 * uObj.x + 0.5 * uObj.z, 0.32 + 1.5 * uObj.x, 1.0);
     pos = aFace.xyz + d;
   }
   pos.x += aFx.z * sin(uTime * 0.9 + uObj.w) * 0.05;
@@ -120,7 +150,14 @@ const FRAG = /* glsl */ `
 ${NOISE_GLSL}
 ${WEAVE_GLSL}
 ${LIT_GLSL}
-uniform float uTime, uGrain, uHush; uniform vec4 uArtAt; uniform sampler2D uArt; uniform vec4 uTint;
+#ifdef FLOOR
+uniform float uFloor;
+#endif
+#ifdef CROWD
+uniform float uHaze, uBright;
+${MORNING_GLSL}
+#endif
+uniform float uTime, uGrain, uHush; uniform mat4 modelMatrix; uniform vec4 uArtAt; uniform sampler2D uArt; uniform vec4 uTint;
 varying vec3 vW, vN, vC, vL; varying vec4 vF;
 vec3 bent(vec3 N, float h, float k) {
   vec3 px = dFdx(vW), py = dFdy(vW);
@@ -133,23 +170,26 @@ void main() {
 #ifdef REVEAL
   if (length(vW) > uWave) discard;
 #endif
+#ifdef FLOOR
+  if (vW.y < uFloor) discard;
+#endif
   vec3 N = normalize(vN);
   if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(cameraPosition - vW);
   vec3 base = vC * uTint.rgb;
   float soft = vF.w, gloss = vF.y, shade = 1.0;
   float px = length(fwidth(vL)) / max(uGrain, 1e-4);
-  float fine = 1.0 - smoothstep(0.4, 1.2, px);
+  float fine = 1.0 - smoothstep(0.28, 0.85, px);
 #if KIND == 1
   // Cloth, seen from close enough to count the threads.
   vec3 an = abs(normalize(cross(dFdx(vL), dFdy(vL))));
   vec2 q = an.z > max(an.x, an.y) ? vL.xy : an.x > an.y ? vL.zy : vL.xz;
   if (fine > 0.0 && soft > 0.3) {
     vec3 k = weave(q / uGrain);
-    N = bent(N, k.z * uGrain, 0.8 * fine);
+    N = bent(N, k.z * uGrain * length(modelMatrix[0].xyz), 0.8 * fine);
     base *= mix(1.0, 0.62 + 0.55 * k.z, fine);
   }
-  base *= 0.93 + 0.14 * snoise(vL * 0.35 / uGrain * 0.12);
+  base *= 0.965 + 0.07 * snoise(vL * 0.35 / uGrain * 0.12);
 #elif KIND == 2
   // Baked: bumpy, browner at the edges.
   float n1 = snoise(vL / uGrain), n2 = snoise(vL / uGrain * 3.1 + 4.0), n3 = snoise(vL / uGrain * 9.0);
@@ -192,6 +232,10 @@ void main() {
   // The morning, just as it gets here.
   col += vec3(1.0, 0.72, 0.36) * exp(-(uWave - length(vW)) * 0.16) * 1.6 * smoothstep(0.0, 1.0, uWave);
 #endif
+#ifdef CROWD
+  // The further, the more morning in between.
+  col = mix(col, mix(vec3(0.10, 0.045, 0.20), morning(-V, uKey), smoothstep(0.1, 1.0, uBright)), 1.0 - exp(-length(cameraPosition - vW) / uHaze));
+#endif
   gl_FragColor = vec4(mix(vec3(0.0035, 0.004, 0.011), col, uHush), 1.0);
 }`
 
@@ -218,6 +262,10 @@ export function bigMaterial(
     reveal?: boolean
     both?: boolean
     pale?: number
+    /** Nothing below this height, wherever it is at the moment. */
+    floor?: T.IUniform<number>
+    /** One of very many, seen through this much air. */
+    haze?: number
   } = {},
 ): Big {
   return new T.ShaderMaterial({
@@ -226,6 +274,8 @@ export function bigMaterial(
       KIND: kinds.indexOf(o.kind ?? 'toy'),
       ...(o.art ? { ART: '' } : {}),
       ...(o.reveal ? { REVEAL: '' } : {}),
+      ...(o.floor ? { FLOOR: '' } : {}),
+      ...(o.haze ? { CROWD: '' } : {}),
     },
     uniforms: {
       ...light,
@@ -235,6 +285,8 @@ export function bigMaterial(
       uObj: { value: new T.Vector4(0, 0, 0, 0) },
       // Pale things would burn out next to dark blue ones.
       uTint: { value: new T.Vector4(o.pale ?? 1, o.pale ?? 1, o.pale ?? 1, o.back ? 1 : 0) },
+      ...(o.floor ? { uFloor: o.floor } : {}),
+      ...(o.haze ? { uHaze: { value: o.haze } } : {}),
       uArt: { value: o.art ?? null },
       uArtAt: { value: new T.Vector4(...(o.at ?? [0, 0, 1, 1])) },
     },

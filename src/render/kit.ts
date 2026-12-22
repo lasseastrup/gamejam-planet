@@ -247,9 +247,12 @@ export class Kit {
       cheeks?: boolean
       tilt?: number
       white?: boolean
+      /** Smoother, for somebody who will be looked at from close up. */
+      detail?: number
     } = {},
   ) {
-    const [x, y, z] = pos
+    const [x, y, z] = pos,
+      fine = o.detail ?? 1
     const tag = (g: T.BufferGeometry, c: XYZ, kind: number) => {
       const m = this.stack[this.stack.length - 1]
       const v = new T.Vector3(...c).applyMatrix4(m)
@@ -260,7 +263,14 @@ export class Kit {
       const c: XYZ = [x + s * r * 0.5, y, z]
       if (o.white)
         tag(
-          this.ball('#fffaf0', [c[0], c[1], c[2] - r * 0.05], r * 0.26, [1, 1.1, 0.6], { gloss: 0.5 }, 0.7),
+          this.ball(
+            '#fffaf0',
+            [c[0], c[1], c[2] - r * 0.05],
+            r * 0.26,
+            [1, 1.1, 0.6],
+            { gloss: 0.5 },
+            0.7 * fine,
+          ),
           c,
           1,
         )
@@ -271,7 +281,7 @@ export class Kit {
           r * (o.white ? 0.15 : 0.19),
           [1, 1.25, 0.65],
           { gloss: 0.95 },
-          0.7,
+          0.7 * fine,
         ),
         c,
         1,
@@ -283,7 +293,7 @@ export class Kit {
           r * 0.055,
           [1, 1, 0.6],
           { glow: 0.35 },
-          0.4,
+          0.4 * fine,
         ),
         c,
         1,
@@ -295,7 +305,7 @@ export class Kit {
           r * 0.13,
           [1.2, 0.8, 0.35],
           { soft: 1 },
-          0.5,
+          0.5 * fine,
         )
     }
     if (o.beak)
@@ -310,9 +320,16 @@ export class Kit {
       )
     else if (o.mouth !== false) {
       const c: XYZ = [x, y - r * 0.46, z + r * 0.02]
-      tag(this.ball('#5a1420', c, r * 0.16, [1.15, 1, 0.45], { gloss: 0.2 }, 0.6), c, 2)
+      tag(this.ball('#5a1420', c, r * 0.16, [1.15, 1, 0.45], { gloss: 0.2 }, 0.6 * fine), c, 2)
       tag(
-        this.ball('#ff7d86', [c[0], c[1] - r * 0.05, c[2] + r * 0.035], r * 0.09, [1.1, 0.7, 0.4], {}, 0.5),
+        this.ball(
+          '#ff7d86',
+          [c[0], c[1] - r * 0.05, c[2] + r * 0.035],
+          r * 0.09,
+          [1.1, 0.7, 0.4],
+          {},
+          0.5 * fine,
+        ),
         c,
         2,
       )

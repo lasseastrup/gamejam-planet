@@ -470,12 +470,13 @@ export class Pocket {
               N = normalize(N + (slope - N * dot(slope, N)) * 0.5 * fine);
             }
             // Midnight blue, printed with something rather beautiful.
-            vec3 dye = vec3(0.075, 0.105, 0.300);
+            vec3 dye = vec3(0.040, 0.070, 0.270);
             vec3 print = night / (0.10 + dot(night, vec3(0.45)));
+            print = max(mix(vec3(dot(print, vec3(0.3333))), print, 1.45), 0.0);
             vec3 base = mix(dye, print * 0.75, clamp(dot(night, vec3(1.6)) * 1.9, 0.0, 0.88) * uPrint);
             float fleck = hash21(floor(vW.xy / GRAIN) + floor(vW.z / GRAIN) * 17.0);
             base *= (0.92 + 0.16 * fleck * fine) * mix(1.0, 0.52 + 0.72 * h, fine);
-            float shade = clamp(0.86 - vU.z * 0.75, 0.32, 1.15);
+            float shade = clamp(0.86 - vU.z * 0.75, 0.32, 1.15) * mix(1.0, 0.36, smoothstep(70.0, 235.0, d));
             // A row of stitches along the hem, and the piping.
             float t = vU.y;
             float dash = smoothstep(0.16, 0.22, abs(fract(vU.x / 7.0) - 0.5)) ;
@@ -756,6 +757,7 @@ export class Pocket {
     this.open = lerp(this.open, this.openTo, ease(1.1, dt))
     this.cloth.material.uniforms.uOpen.value = smooth(0, 1, this.open)
     this.stars.material.uniforms.uStick.value = smooth(20, 200, this.wave)
+    this.stars.material.uniforms.uOpen.value = smooth(0, 1, this.open)
     this.seam.visible = this.label.visible = this.wave > 60
     if (this.crumbs.visible) {
       const n = this.crumbs.count

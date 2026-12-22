@@ -72,7 +72,12 @@ export class Sound implements Part {
   readonly score: Score
   ready = false
   private hum: { osc: OscillatorNode[]; gain: GainNode; filter: BiquadFilterNode } | null = null
-  private pullTone: { osc: OscillatorNode[]; gain: GainNode; filter: BiquadFilterNode; lfo: OscillatorNode } | null = null
+  private pullTone: {
+    osc: OscillatorNode[]
+    gain: GainNode
+    filter: BiquadFilterNode
+    lfo: OscillatorNode
+  } | null = null
   private wind: { gain: GainNode; filter: BiquadFilterNode } | null = null
   private chirpAt = 4
   /** Underwater, or inside a coat. */
@@ -171,19 +176,44 @@ export class Sound implements Part {
     if (m.has('hat')) base.dark = 1500
     if (m.has('ice')) base.bright = 900
     const one = (n: number, k = 1, more: Play = {}) => {
-      if (m.has('electric') || !w.play) this.synth(n, base.at!, (base.gain ?? 0.4) * k, base.pan ?? 0, m.has('big'))
+      if (m.has('electric') || !w.play)
+        this.synth(n, base.at!, (base.gain ?? 0.4) * k, base.pan ?? 0, m.has('big'))
       else e.play(w.play, { ...base, ...more, note: n, gain: base.gain! * k })
     }
     one(note)
     // In love: never alone again.
-    if (m.has('rose')) one(nearest(chordAt(o.chordStep ?? this.game.song.position / STEP), note + 4), 0.7, { at: base.at! + 0.03, pan: clamp((base.pan ?? 0) + 0.25, -1, 1) })
-    if (m.has('ice')) e.play('glock', { at: base.at, note: note + (note < 72 ? 24 : 12), gain: 0.16 * loud, bus: 'things', room: 0.9, pan: base.pan })
+    if (m.has('rose'))
+      one(nearest(chordAt(o.chordStep ?? this.game.song.position / STEP), note + 4), 0.7, {
+        at: base.at! + 0.03,
+        pan: clamp((base.pan ?? 0) + 0.25, -1, 1),
+      })
+    if (m.has('ice'))
+      e.play('glock', {
+        at: base.at,
+        note: note + (note < 72 ? 24 : 12),
+        gain: 0.16 * loud,
+        bus: 'things',
+        room: 0.9,
+        pan: base.pan,
+      })
     if (m.has('bubble')) this.pop(base.at! + 0.02, 0.16 * loud, base.pan)
   }
   private synth(note: number, at: number, gain: number, pan: number, big: boolean) {
     const f = 440 * 2 ** ((note - 69) / 12)
     const e = this.engine
-    for (const d of [-7, 6]) e.tone({ from: f * 2 ** (d / 1200), time: big ? 0.7 : 0.42, type: 'sawtooth', gain: gain * 0.3, at, bus: 'things', room: 0.4, pan, dark: 2600, attack: 0.004 })
+    for (const d of [-7, 6])
+      e.tone({
+        from: f * 2 ** (d / 1200),
+        time: big ? 0.7 : 0.42,
+        type: 'sawtooth',
+        gain: gain * 0.3,
+        at,
+        bus: 'things',
+        room: 0.4,
+        pan,
+        dark: 2600,
+        attack: 0.004,
+      })
     e.tone({ from: f / 2, time: 0.3, type: 'square', gain: gain * 0.16, at, bus: 'things', pan, dark: 900 })
   }
   private beat(t: Thing, at: number, loud: number) {
@@ -212,10 +242,30 @@ export class Sound implements Part {
     this.engine.tone({ from: 320 + Math.random() * 160, to: 1250, time: 0.07, gain, at, pan })
   }
   /** The only thing the pilot can say. */
-  beep(mood: 'hi' | 'ask' | 'yes' | 'ow' | 'ooh' = 'hi') {
+  beep(mood: 'hi' | 'ask' | 'yes' | 'ow' | 'ooh' = 'hi', huge = false) {
     const e = this.engine
     const t = e.now + 0.02
     const say = (from: number, to: number, time: number, at: number) => {
+      if (huge) {
+        // Exactly the same thing, from somebody a good deal larger.
+        const k = 1 / 7
+        from *= k
+        to *= k
+        time *= 2.3
+        at *= 2.3
+        e.tone({ from, to, time, at: t + at, type: 'square', gain: 0.2, room: 0.9, dark: 620 })
+        e.tone({ from: from * 2, to: to * 2, time, at: t + at, type: 'triangle', gain: 0.34, room: 0.9 })
+        e.tone({
+          from: from / 2,
+          to: to / 2,
+          time: time * 1.4,
+          at: t + at,
+          type: 'sine',
+          gain: 0.5,
+          room: 0.3,
+        })
+        return
+      }
       e.tone({ from, to, time, at: t + at, type: 'square', gain: 0.075, room: 0.12, dark: 2700 })
       e.tone({ from: from * 2, to: to * 2, time, at: t + at, type: 'triangle', gain: 0.08, room: 0.12 })
     }
@@ -224,7 +274,7 @@ export class Sound implements Part {
     if (mood === 'yes') (say(880, 900, 0.07, 0), say(880, 900, 0.07, 0.09), say(1180, 1200, 0.14, 0.18)) // prettier-ignore
     if (mood === 'ow') say(1100, 380, 0.24, 0)
     if (mood === 'ooh') say(420, 900, 0.34, 0)
-    this.game.saucer.singing = 0.3
+    if (!huge) this.game.saucer.singing = 0.3
   }
   /** Somebody has pulled the plug out of the record player. */
   windDown(seconds = 1.15) {
@@ -237,12 +287,15 @@ export class Sound implements Part {
     this.score.style = 'silence'
     const g = this.engine.duck.music.gain
     g.setTargetAtTime(0, now + seconds * 0.62, seconds * 0.13)
-    setTimeout(() => {
-      const t = this.engine.now
-      d.cancelScheduledValues(t)
-      d.setValueAtTime(0, t)
-      this.engine.lean('music', 1, 0.05)
-    }, seconds * 1000 + 700)
+    setTimeout(
+      () => {
+        const t = this.engine.now
+        d.cancelScheduledValues(t)
+        d.setValueAtTime(0, t)
+        this.engine.lean('music', 1, 0.05)
+      },
+      seconds * 1000 + 700,
+    )
   }
   /** Company property. */
   drill(on: boolean) {
@@ -289,7 +342,12 @@ export class Sound implements Part {
     noise.start()
     this.motor = { osc, lfo, noise, gain }
   }
-  private motor: { osc: OscillatorNode; lfo: OscillatorNode; noise: AudioBufferSourceNode; gain: GainNode } | null = null
+  private motor: {
+    osc: OscillatorNode
+    lfo: OscillatorNode
+    noise: AudioBufferSourceNode
+    gain: GainNode
+  } | null = null
   /** The loudest thing that happens in this game. */
   choo() {
     const e = this.engine
@@ -297,7 +355,15 @@ export class Sound implements Part {
     e.play('thunder', { gain: 0.9, bus: 'effects', room: 0.6 })
     e.whoosh({ from: 2600, to: 130, time: 1.9, gain: 1.1, attack: 0.012, q: 0.5, room: 0.8 })
     e.tone({ from: 120, to: 30, time: 1, gain: 0.8 })
-    for (let i = 0; i < 9; i++) e.play(['smash', 'bells', 'cowbell', 'dink', 'wood', 'spoons', 'triangle'][i % 7], { at: e.now + 0.12 + i * 0.13 + Math.random() * 0.1, gain: 0.3 * (1 - i * 0.07), rate: 0.8 + Math.random() * 0.9, pan: Math.random() * 1.8 - 0.9, bus: 'effects', room: 0.6 })
+    for (let i = 0; i < 9; i++)
+      e.play(['smash', 'bells', 'cowbell', 'dink', 'wood', 'spoons', 'triangle'][i % 7], {
+        at: e.now + 0.12 + i * 0.13 + Math.random() * 0.1,
+        gain: 0.3 * (1 - i * 0.07),
+        rate: 0.8 + Math.random() * 0.9,
+        pan: Math.random() * 1.8 - 0.9,
+        bus: 'effects',
+        room: 0.6,
+      })
   }
   /** A light tick for buttons. */
   tick(kind: 'over' | 'press' | 'open' | 'close' = 'press') {
@@ -305,8 +371,14 @@ export class Sound implements Part {
     if (!this.ready) return
     if (kind === 'over') e.play('dink', { gain: 0.05, bus: 'effects', rate: 1.6 })
     if (kind === 'press') e.play('wood', { gain: 0.32, bus: 'effects', rate: 1.5 })
-    if (kind === 'open') [0, 4, 7].forEach((k, i) => e.play('marimba', { note: 74 + k, at: e.now + i * 0.045, gain: 0.3, bus: 'effects' }))
-    if (kind === 'close') [7, 0].forEach((k, i) => e.play('marimba', { note: 69 + k, at: e.now + i * 0.05, gain: 0.26, bus: 'effects' }))
+    if (kind === 'open')
+      [0, 4, 7].forEach((k, i) =>
+        e.play('marimba', { note: 74 + k, at: e.now + i * 0.045, gain: 0.3, bus: 'effects' }),
+      )
+    if (kind === 'close')
+      [7, 0].forEach((k, i) =>
+        e.play('marimba', { note: 69 + k, at: e.now + i * 0.05, gain: 0.26, bus: 'effects' }),
+      )
   }
 
   private listen() {
@@ -321,7 +393,13 @@ export class Sound implements Part {
       const crowd = thing.place.things.length
       const room = 1 / (1 + Math.max(0, crowd - 14) * 0.022)
       if (kind === 'lap') this.beat(thing, at, 0.8 * near * room)
-      else this.voice(thing, at, (kind === 'dawn' ? 1 : 0.34) * near * room, kind === 'dusk' ? { chordStep: when / STEP } : { chordStep: when / STEP })
+      else
+        this.voice(
+          thing,
+          at,
+          (kind === 'dawn' ? 1 : 0.34) * near * room,
+          kind === 'dusk' ? { chordStep: when / STEP } : { chordStep: when / STEP },
+        )
     })
     g.on('grab', ({ thing, scenery }) => {
       const pan = this.where(thing)
@@ -333,7 +411,9 @@ export class Sound implements Part {
       }
       this.voice(thing, e.now + 0.03, 0.55, { chordStep: here(), short: true })
     })
-    g.on('release', ({ thing }) => e.tone({ from: 760, to: 240, time: 0.16, type: 'triangle', gain: 0.12, pan: this.where(thing) }))
+    g.on('release', ({ thing }) =>
+      e.tone({ from: 760, to: 240, time: 0.16, type: 'triangle', gain: 0.12, pan: this.where(thing) }),
+    )
     g.on('land', ({ thing, speed, water }) => {
       const pan = this.where(thing)
       const k = clamp(0.35 + speed * 0.4, 0.3, 1)
@@ -374,7 +454,8 @@ export class Sound implements Part {
       if (mod === 'ice') e.play('smash', { gain: 0.14, rate: 1.7, bus: 'effects' })
       if (mod === 'electric') e.play('zap', { gain: 0.4, bus: 'effects' })
       if (mod === 'bubble') e.play('bubbles', { gain: 0.5, bus: 'effects' })
-      if (mod === 'big') e.tone({ from: 90, to: 380, time: 0.6, type: 'triangle', gain: 0.35, wobble: [9, 24] })
+      if (mod === 'big')
+        e.tone({ from: 90, to: 380, time: 0.6, type: 'triangle', gain: 0.35, wobble: [9, 24] })
       if (mod === 'hat') e.play('sleigh', { gain: 0.3, bus: 'effects' })
       this.voice(thing, e.now + 0.45, 0.9, { chordStep: here() })
     })
@@ -408,13 +489,35 @@ export class Sound implements Part {
     g.on('sprout', ({ thing }) => {
       const pan = this.where(thing)
       if (thing.id === 'bubble') return e.play('bubbles', { gain: 0.3, bus: 'effects', pan })
-      if (thing.id === 'ice') return e.play('glock', { note: nearest(chordAt(here()), 91), gain: 0.16, bus: 'effects', pan, room: 0.6 })
-      e.play('harp', { note: nearest(chordAt(here()), 74 + Math.random() * 14), gain: 0.22, bus: 'effects', pan, room: 0.5 })
+      if (thing.id === 'ice')
+        return e.play('glock', {
+          note: nearest(chordAt(here()), 91),
+          gain: 0.16,
+          bus: 'effects',
+          pan,
+          room: 0.6,
+        })
+      e.play('harp', {
+        note: nearest(chordAt(here()), 74 + Math.random() * 14),
+        gain: 0.22,
+        bus: 'effects',
+        pan,
+        room: 0.5,
+      })
     })
     g.on('smash', ({ thing }) => {
       const pan = this.where(thing)
       e.play('smash', { gain: 0.6, bus: 'effects', pan, rate: 1.15 })
-      ;[96, 91, 88, 84, 79].forEach((n, i) => e.play('glock', { note: nearest(chordAt(here()), n), at: e.now + 0.05 + i * 0.05, gain: 0.2, bus: 'effects', pan, room: 0.7 }))
+      ;[96, 91, 88, 84, 79].forEach((n, i) =>
+        e.play('glock', {
+          note: nearest(chordAt(here()), n),
+          at: e.now + 0.05 + i * 0.05,
+          gain: 0.2,
+          bus: 'effects',
+          pan,
+          room: 0.7,
+        }),
+      )
     })
     g.on('chew', ({ place, thing }) => {
       const pan = this.where(thing) * 0.5
@@ -422,7 +525,17 @@ export class Sound implements Part {
       e.play('spoons', { gain: 0.4, bus: 'effects', pan, rate: 0.62 * low + Math.random() * 0.12 })
       e.tone({ from: 210 * low, to: 120 * low, time: 0.12, type: 'triangle', gain: 0.25, pan })
     })
-    g.on('count', ({ thing, left }) => e.tone({ from: 440, to: 440, time: 0.14, type: 'square', gain: 0.06 + 0.02 * (3 - left), pan: this.where(thing), dark: 1800 }))
+    g.on('count', ({ thing, left }) =>
+      e.tone({
+        from: 440,
+        to: 440,
+        time: 0.14,
+        type: 'square',
+        gain: 0.06 + 0.02 * (3 - left),
+        pan: this.where(thing),
+        dark: 1800,
+      }),
+    )
     g.on('launch', ({ thing }) => {
       const pan = this.where(thing)
       e.play('thunder', { gain: 0.35, bus: 'effects', pan, rate: 1.4 })
@@ -489,14 +602,22 @@ export class Sound implements Part {
     if (this.hum) {
       const v = clamp(s.velocity.length() / Math.max(0.001, s.radius * 30), 0, 1.6)
       this.hum.gain.gain.setTargetAtTime(s.group.visible ? 0.012 + 0.03 * v : 0, t, 0.08)
-      this.hum.osc.forEach((o, i) => o.frequency.setTargetAtTime([146.8, 147.9, 220.4][i] * (1 + v * 0.35), t, 0.07))
+      this.hum.osc.forEach((o, i) =>
+        o.frequency.setTargetAtTime([146.8, 147.9, 220.4][i] * (1 + v * 0.35), t, 0.07),
+      )
       this.hum.filter.frequency.setTargetAtTime(420 + v * 900, t, 0.08)
     }
     if (this.pullTone) {
       const c = chordAt(g.song.position / STEP)
       const root = nearest(c, 62)
       this.pullTone.gain.gain.setTargetAtTime(s.pull * (0.017 + 0.03 * this.strain), t, 0.05)
-      ;[root, root + 0.09, nearest(c, root + 7)].forEach((n, i) => this.pullTone!.osc[i].frequency.setTargetAtTime(440 * 2 ** ((n - 69 - 12 * this.strain) / 12), t, 0.06))
+      ;[root, root + 0.09, nearest(c, root + 7)].forEach((n, i) =>
+        this.pullTone!.osc[i].frequency.setTargetAtTime(
+          440 * 2 ** ((n - 69 - 12 * this.strain) / 12),
+          t,
+          0.06,
+        ),
+      )
     }
     this.weather(dt, time)
   }
@@ -507,7 +628,16 @@ export class Sound implements Part {
     const near = clamp(1.25 - g.rig.reach / (g.place.living.size * 6)) * (g.rig.travelling ? 0.4 : 1)
     const gust = 0.6 + 0.4 * Math.sin(time * 0.37) * Math.sin(time * 0.23 + 1)
     const id = g.place.id
-    const [f, a] = id === 'lagoon' ? [520 + 260 * Math.sin(time * 0.7), 0.05 * (0.55 + 0.45 * Math.sin(time * 0.7))] : id === 'honey' ? [420, 0.026] : id === 'frost' ? [760 + 260 * gust, 0.045] : id === 'mo' ? [200, 0.01] : [620, 0.018]
+    const [f, a] =
+      id === 'lagoon'
+        ? [520 + 260 * Math.sin(time * 0.7), 0.05 * (0.55 + 0.45 * Math.sin(time * 0.7))]
+        : id === 'honey'
+          ? [420, 0.026]
+          : id === 'frost'
+            ? [760 + 260 * gust, 0.045]
+            : id === 'mo'
+              ? [200, 0.01]
+              : [620, 0.018]
     this.wind.gain.gain.setTargetAtTime(a * near * gust, this.engine.now, 0.3)
     this.wind.filter.frequency.setTargetAtTime(Math.max(80, f), this.engine.now, 0.3)
     // Birds in the hedge by day, crickets by night.
@@ -515,14 +645,35 @@ export class Sound implements Part {
     if (this.chirpAt < 0) {
       this.chirpAt = 1.2 + Math.random() * 5
       if (near < 0.3 || (id !== 'bram' && id !== 'rose')) return
-      const day = smooth(0.24, 0.3, mod(g.place.living.phase, 1)) * (1 - smooth(0.7, 0.76, mod(g.place.living.phase, 1)))
+      const day =
+        smooth(0.24, 0.3, mod(g.place.living.phase, 1)) *
+        (1 - smooth(0.7, 0.76, mod(g.place.living.phase, 1)))
       const pan = Math.random() * 1.6 - 0.8
       const at = this.engine.now
       if (day > 0.5) {
         const f0 = 2300 + Math.random() * 1700
         const n = 2 + Math.floor(Math.random() * 4)
-        for (let i = 0; i < n; i++) this.engine.tone({ from: f0 * (1 + 0.1 * i * (Math.random() - 0.3)), to: f0 * (0.8 + Math.random() * 0.5), time: 0.07 + Math.random() * 0.05, at: at + i * 0.1, gain: 0.02 * near, pan, room: 0.5 })
-      } else for (let i = 0; i < 5; i++) this.engine.tone({ from: 4300, to: 4250, time: 0.03, at: at + i * 0.052, gain: 0.012 * near, pan, room: 0.4 })
+        for (let i = 0; i < n; i++)
+          this.engine.tone({
+            from: f0 * (1 + 0.1 * i * (Math.random() - 0.3)),
+            to: f0 * (0.8 + Math.random() * 0.5),
+            time: 0.07 + Math.random() * 0.05,
+            at: at + i * 0.1,
+            gain: 0.02 * near,
+            pan,
+            room: 0.5,
+          })
+      } else
+        for (let i = 0; i < 5; i++)
+          this.engine.tone({
+            from: 4300,
+            to: 4250,
+            time: 0.03,
+            at: at + i * 0.052,
+            gain: 0.012 * near,
+            pan,
+            room: 0.4,
+          })
     }
   }
   /** One bar in seconds, for anyone who wants to wait for the beat. */

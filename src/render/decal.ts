@@ -1,9 +1,9 @@
 /** Paint on the ground: a small picture that follows the hills. */
 import * as T from 'three'
-import type { Place } from '../play/place'
+import type { Living } from './living'
 
 export function decal(
-  p: Place,
+  p: { living: Living },
   dir: T.Vector3,
   radius: number,
   draw: (c: CanvasRenderingContext2D, n: number) => void,

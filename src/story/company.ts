@@ -8,6 +8,7 @@ import { Rain } from '../play/rain'
 import { Tide } from '../play/tide'
 import { Fleet } from '../render/fleet'
 import { Office, type Card } from '../render/office'
+import { Outside } from '../render/outside'
 import { Aurora } from '../render/aurora'
 import { Button } from '../render/button'
 import type { Old } from '../ui/old'
@@ -122,7 +123,7 @@ export class Company {
         .add(w.set(0, -0.85, 0)),
       back,
     )
-    this.game.stage.scene.add(this.boats.mesh)
+    this.game.stage.scene.add(this.boats.mesh, this.boats.beams)
     return this.boats
   }
 
@@ -153,6 +154,25 @@ export class Company {
       g.stage.scene.add(her.view.root, ...button.parts)
       for (const p of button.parts) p.visible = false
       g.sun.rouse(her, button)
+    })())
+  }
+
+  /** What is on the other side of the lining. */
+  out: Outside | null = null
+  private beyond: Promise<void> | null = null
+  outside() {
+    return (this.beyond ??= (async () => {
+      const g = this.game
+      const o = new Outside(g.tier, g.save.colour ?? g.saucer.colour)
+      const breathe = () => new Promise((r) => setTimeout(r, 24))
+      await breathe()
+      await o.build(g.places.get('bram')!.living.data, breathe)
+      g.stage.scene.add(o.group, o.home.view.root)
+      await g.stage.warm(o.group)
+      await g.stage.warm(o.home.view.root)
+      g.stage.addAir(o.home.view)
+      g.parts.push({ update: (dt, time) => o.update(dt, time, g.stage.height) })
+      this.out = o
     })())
   }
 

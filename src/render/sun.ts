@@ -117,7 +117,7 @@ export class Sun extends T.Group {
     her.awake = this.u.uAwake.value
     // From further away than you could sensibly look at her, she is mostly light.
     const far = smooth(4.2, 7.5, eye.distanceTo(this.position) / her.radius)
-    her.u.uGlare.value = lerp(1, 1.55 + 1.1 * her.awake, far)
+    her.u.uGlare.value = Math.max(her.glare, lerp(1, 1.55 + 1.1 * her.awake, far))
     her.update(time, dt)
     this.button?.update(dt, time, her)
   }
