@@ -18,11 +18,11 @@ import {
   collect,
   unlocked,
   rate,
-} from '../src/sim.ts'
-import { connect } from '../src/network.ts'
-import { beltPath, beltLength, smoothBends, sampleStroke, maxStroke, maxBends } from '../src/belts.ts'
-import { decode } from '../src/storage.ts'
-import { machines, kinds } from '../src/catalog.ts'
+} from '../../src/classic/sim.ts'
+import { connect } from '../../src/classic/network.ts'
+import { beltPath, beltLength, smoothBends, sampleStroke, maxStroke, maxBends } from '../../src/classic/belts.ts'
+import { decode } from '../../src/classic/storage.ts'
+import { machines, kinds } from '../../src/classic/catalog.ts'
 
 function start(linked = true) {
   const g = fresh()

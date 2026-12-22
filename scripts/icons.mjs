@@ -9,7 +9,7 @@ try {
   const page = await browser.newPage()
   await page.goto(process.argv[2] || 'http://localhost:5173/icons.html')
   const icons = await page.evaluate(async () => {
-    const { miniature, sunshine } = await import('/src/models.ts')
+    const { miniature, sunshine } = await import('/src/classic/models.ts')
     const T = window.THREE
     const canvas = document.createElement('canvas')
     const r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true })

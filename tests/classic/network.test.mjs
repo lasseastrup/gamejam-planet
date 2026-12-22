@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { beltPath, smoothBends } from '../src/belts.ts'
+import { beltPath, smoothBends } from '../../src/classic/belts.ts'
 import {
   beltPrice,
   connect,
@@ -10,9 +10,9 @@ import {
   removeSection,
   segments,
   validNetwork,
-} from '../src/network.ts'
-import { build, colony, fresh, missing, recycle, tick } from '../src/sim.ts'
-import { decode } from '../src/storage.ts'
+} from '../../src/classic/network.ts'
+import { build, colony, fresh, missing, recycle, tick } from '../../src/classic/sim.ts'
+import { decode } from '../../src/classic/storage.ts'
 
 function factory() {
   const g = fresh()

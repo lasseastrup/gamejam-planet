@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Raycaster, Vector2, Vector3 } from 'three'
-import { OrbitCamera } from '../src/orbit.ts'
+import { OrbitCamera } from '../../src/classic/orbit.ts'
 
 const viewportHeight = 880
 const halfTurn = viewportHeight / 1.1

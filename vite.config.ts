@@ -4,6 +4,8 @@ export default defineConfig({
   base: './',
   build: {
     rolldownOptions: {
+      // The game, and the game it grew out of.
+      input: ['index.html', 'classic.html'],
       output: {
         codeSplitting: {
           groups: [

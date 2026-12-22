@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { build, colony, crafts, dot, fresh, handcraft } from '../src/sim.ts'
-import { patches, nextPick, sourceFor, recipeHint, isSource } from '../src/forage.ts'
-import { machines } from '../src/catalog.ts'
+import { build, colony, crafts, dot, fresh, handcraft } from '../../src/classic/sim.ts'
+import { patches, nextPick, sourceFor, recipeHint, isSource } from '../../src/classic/forage.ts'
+import { machines } from '../../src/classic/catalog.ts'
 
 const coast = { ground: ([x]) => ({ water: x > 0 }), crowded: () => false }
 

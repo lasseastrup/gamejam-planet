@@ -9,9 +9,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs tests/classic/*.test.mjs",
     "icons": "node scripts/icons.mjs",
-    "test:browser": "npm run build && node tests/browser.mjs"
+    "test:browser": "npm run build && node tests/browser.mjs && node tests/classic/browser.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fredoka": "^5.3.1",

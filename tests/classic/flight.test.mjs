@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
-import { layout, Flight } from '../src/flight.ts'
-import { OrbitCamera } from '../src/orbit.ts'
+import { layout, Flight } from '../../src/classic/flight.ts'
+import { OrbitCamera } from '../../src/classic/orbit.ts'
 
 const sizes = [
   [1280, 800, 227, 372.5],

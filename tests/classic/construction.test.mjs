@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Vector3 } from 'three'
-import { cellAngle, construct, gridSlots, placementAt, planConstruction } from '../src/construction.ts'
-import { build, handcraft, colony, fresh, dot, recycle } from '../src/sim.ts'
-import { decode } from '../src/storage.ts'
+import { cellAngle, construct, gridSlots, placementAt, planConstruction } from '../../src/classic/construction.ts'
+import { build, handcraft, colony, fresh, dot, recycle } from '../../src/classic/sim.ts'
+import { decode } from '../../src/classic/storage.ts'
 
 const front = [0, 0, 1],
   right = [1, 0, 0],

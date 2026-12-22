@@ -246,7 +246,7 @@ export class UI implements Part {
   readonly known = new Set<PlanetId>(['bram'])
   private label() {
     const g = this.game
-    const on = g.rig.far > 0.55 && g.rig.up < 0.3 && !this.veiled && !g.rig.film
+    const on = g.rig.far > 0.55 && g.rig.up < 0.3 && g.stage.fade < 0.4 && !this.veiled && !g.rig.film
     this.trinket(on)
     const placed: { x: number; y: number; w: number }[] = []
     for (const [id, p] of g.places) {

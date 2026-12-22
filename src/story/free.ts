@@ -746,6 +746,7 @@ export class Evening {
       this.filming = true
       return void (this.wide = false)
     }
+    if (this.filming) this.tea = false
     this.filming = false
     s.P('mo').living.big = 1.5
     g.sun.blaze = lerp(1, 0.32, rig.far)

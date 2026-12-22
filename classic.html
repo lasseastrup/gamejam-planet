@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#091834" />
+    <link rel="icon" href="./art/brand.svg" />
+    <title>Pocket Industries</title>
+  </head>
+  <body>
+    <main id="stage">
+      <canvas id="sky" aria-hidden="true"></canvas>
+      <div id="world">
+        <canvas
+          id="planet"
+          aria-label="Factory planet. Steer with WASD or drag the saucer. Tap a plant to fly and harvest. Drag elsewhere to orbit. Tap to build or drag on the planet to preview a row. With Belt selected, drag from a supplier to draw a route."
+        ></canvas>
+        <canvas id="fx" aria-hidden="true"></canvas>
+      </div>
+      <div id="forage" role="group" aria-label="Harvest on the planet"></div>
+      <button id="saucer" hidden>
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="14" r="8" fill="#6efaff" stroke="#1b5781" stroke-width="2" />
+          <ellipse cx="16" cy="20" rx="14" ry="5" fill="#ff6137" stroke="#fff4d8" stroke-width="2" />
+          <path d="M9 20h1m5 1h2m5-1h1" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </button>
+    </main>
+    <div id="hud">
+      <header>
+        <button id="location" title="Star map" aria-label="Star map" data-do="map"></button>
+        <div id="inventory" role="group" aria-label="Shared inventory"></div>
+        <nav id="controls" aria-label="Game controls"></nav>
+      </header>
+      <aside id="missions">
+        <button id="order" data-do="order"></button>
+        <button id="power" data-do="stats" title="Production"></button>
+      </aside>
+      <footer>
+        <div id="dock">
+          <div id="mode" hidden></div>
+          <div id="tools" role="toolbar" aria-label="Construction tools"></div>
+        </div>
+      </footer>
+      <section id="inspect" hidden></section>
+    </div>
+    <section id="system" aria-label="Aurora system" hidden>
+      <nav id="worlds" aria-label="Planets"></nav>
+      <div id="systemBar"></div>
+      <div id="approach"></div>
+    </section>
+    <div id="help" role="tooltip" hidden></div>
+    <div id="message" role="status" hidden></div>
+    <dialog id="dialog"></dialog>
+    <div id="boot"><img src="./art/brand.svg" alt="" /> Growing your world…</div>
+    <script type="module" src="/src/classic/main.ts"></script>
+  </body>
+</html>

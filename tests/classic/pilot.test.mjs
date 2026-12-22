@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Quaternion, Vector3 } from 'three'
-import { Pilot, beamSeconds } from '../src/pilot.ts'
-import { OrbitCamera } from '../src/orbit.ts'
-import { build, colony, fresh, route, tick } from '../src/sim.ts'
-import { harvest, patches, inReach, regrow, regrowTime, collectPort } from '../src/forage.ts'
-import { decode } from '../src/storage.ts'
+import { Pilot, beamSeconds } from '../../src/classic/pilot.ts'
+import { OrbitCamera } from '../../src/classic/orbit.ts'
+import { build, colony, fresh, route, tick } from '../../src/classic/sim.ts'
+import { harvest, patches, inReach, regrow, regrowTime, collectPort } from '../../src/classic/forage.ts'
+import { decode } from '../../src/classic/storage.ts'
 
 const dry = { ground: () => ({ water: false }), crowded: () => false }
 const front = new Quaternion()
