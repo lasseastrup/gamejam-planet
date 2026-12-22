@@ -11,6 +11,8 @@ export interface Card {
   under?: string[]
   /** Which side of the picture is free. */
   side?: 'left' | 'right' | 'middle'
+  /** Woven, with stitches round it. */
+  label?: boolean
 }
 
 export class Credits {
@@ -22,7 +24,7 @@ export class Credits {
   }
   card(c: Card) {
     this.clear()
-    const e = h('div', { class: 'card ' + (c.side ?? 'middle') })
+    const e = h('div', { class: `card ${c.side ?? 'middle'} ${c.label ? 'woven' : ''}` })
     if (c.over) e.append(h('p', { class: 'over' }, c.over))
     if (c.name) {
       const f = felt(c.name, { colours: [c.colour ?? '#ff5a3c'], size: 120 })

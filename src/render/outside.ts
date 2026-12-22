@@ -60,9 +60,9 @@ export class Morning {
           }
           // It gets dark a long way out, and bluer.
           float l = dot(col, vec3(0.3, 0.5, 0.2));
-          vec3 night = mix(vec3(0.15, 0.055, 0.25), vec3(0.018, 0.022, 0.11), smoothstep(-0.25, 0.6, y));
-          night = mix(night, vec3(0.42, 0.13, 0.20), exp(-pow((y + 0.04) * 4.2, 2.0)) * (0.35 + 0.65 * pow(s, 1.5)));
-          col = mix(night * (0.55 + 0.75 * l), col, smoothstep(0.1, 1.0, uBright));
+          vec3 night = mix(vec3(0.050, 0.022, 0.150), vec3(0.008, 0.012, 0.062), smoothstep(-0.15, 0.5, y));
+          night += vec3(0.30, 0.085, 0.12) * exp(-pow((y + 0.10) * 5.0, 2.0)) * (0.22 + 0.78 * pow(s, 1.5));
+          col = mix(night * (0.45 + 1.1 * l * l), col, smoothstep(0.1, 1.0, uBright));
           // It goes all the way round, if you know where to look.
           if (uSeam > 0.001) {
             float b = dot(d, uPole);
@@ -485,9 +485,9 @@ export class Outside {
   set dusk(k: number) {
     const L = this.light
     L.uBright.value = 1 - 0.8 * k
-    L.uKeyTint.value.setRGB(1.02, 0.86, 0.66).multiplyScalar(1 - 0.72 * k)
-    L.uSkyTint.value.setRGB(0.42, 0.55, 0.8).multiplyScalar(1 - 0.6 * k)
-    L.uFloorTint.value.setRGB(0.46, 0.3, 0.3).multiplyScalar(1 - 0.5 * k)
+    L.uKeyTint.value.setRGB(1.02, 0.86, 0.66).multiplyScalar(1 - 0.84 * k)
+    L.uSkyTint.value.setRGB(0.42, 0.55, 0.8).multiplyScalar(1 - 0.72 * k)
+    L.uFloorTint.value.setRGB(0.46, 0.3, 0.3).multiplyScalar(1 - 0.6 * k)
     this.dark = k
     if (this.ready) this.home.dim = 0.72 * k
   }
@@ -511,7 +511,7 @@ export class Outside {
       .multiply(this.upright)
     this.parked.daylight(h.view.uniforms)
     this.others.lamps.material.uniforms.uPx.value = px
-    this.others.lamps.material.uniforms.uOn.value = 1 + 2.4 * this.dark
+    this.others.lamps.material.uniforms.uOn.value = 1 + 3.6 * this.dark
   }
 }
 /** X. */

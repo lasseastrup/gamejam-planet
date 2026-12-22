@@ -234,7 +234,7 @@ void main() {
 #endif
 #ifdef CROWD
   // The further, the more morning in between.
-  col = mix(col, mix(vec3(0.10, 0.045, 0.20), morning(-V, uKey), smoothstep(0.1, 1.0, uBright)), 1.0 - exp(-length(cameraPosition - vW) / uHaze));
+  col = mix(col, mix(vec3(0.040, 0.020, 0.105), morning(-V, uKey), smoothstep(0.1, 1.0, uBright)), 1.0 - exp(-length(cameraPosition - vW) / uHaze));
 #endif
   gl_FragColor = vec4(mix(vec3(0.0035, 0.004, 0.011), col, uHush), 1.0);
 }`

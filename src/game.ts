@@ -261,6 +261,7 @@ export class Game {
     if (this.saucer.alone) this.saucer.outside(a.is)
     else this.saucer.daylight(rig.place.living.view.uniforms)
     for (const p of this.parts) p.update(dt, this.time)
+    rig.expose()
     this.stage.tick(real)
   }
 

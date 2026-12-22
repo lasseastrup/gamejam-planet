@@ -55,8 +55,19 @@ export interface Film {
   /** Nearest and furthest, for pictures of very large things. */
   clip?: [number, number]
 }
-export const film = (): Film => ({ at: new T.Vector3(), to: new T.Vector3(), up: new T.Vector3(0, 1, 0), fov: 42 })
-const pose = (): Pose => ({ centre: new T.Vector3(), dist: 4, heading: 0, pitch: 0, tilt: new T.Quaternion() })
+export const film = (): Film => ({
+  at: new T.Vector3(),
+  to: new T.Vector3(),
+  up: new T.Vector3(0, 1, 0),
+  fov: 42,
+})
+const pose = (): Pose => ({
+  centre: new T.Vector3(),
+  dist: 4,
+  heading: 0,
+  pitch: 0,
+  tilt: new T.Quaternion(),
+})
 
 export class Rig {
   place: Place
@@ -132,7 +143,20 @@ export class Rig {
   /** Be there already. */
   cut(s: Shot) {
     this.frame(s)
-    for (const q of [this.yaw, this.pitch, this.zoom, this.aimX, this.aimY, this.aimZ, this.fov, this.roll, this.shiftX, this.shiftY, this.aperture]) q.set(q.to)
+    for (const q of [
+      this.yaw,
+      this.pitch,
+      this.zoom,
+      this.aimX,
+      this.aimY,
+      this.aimZ,
+      this.fov,
+      this.roll,
+      this.shiftX,
+      this.shiftY,
+      this.aperture,
+    ])
+      q.set(q.to)
   }
   /** Give it back to the player, from wherever it is now. */
   free() {
@@ -207,7 +231,14 @@ export class Rig {
     this.lastA = to.living.angle
     this.cut({ yaw: 0, pitch: 0.08, dist: 3.6, aim: [0, 0, 0], shift: [0, 0.05], fov: 42, roll: 0, ...s })
     const gap = from.centre.distanceTo(to.position)
-    this.trip = { from, t: 0, time: s.pace ? 2.6 / s.pace : 1.9 + Math.min(1.6, gap * 0.022), delta: NaN, arc: Math.min(9, gap * 0.16), done }
+    this.trip = {
+      from,
+      t: 0,
+      time: s.pace ? 2.6 / s.pace : 1.9 + Math.min(1.6, gap * 0.022),
+      delta: NaN,
+      arc: Math.min(9, gap * 0.16),
+      done,
+    }
   }
   get travelling() {
     return !!this.trip
@@ -234,7 +265,20 @@ export class Rig {
         this.pitch.to = l.pitch + clamp(this.pitch.to - l.pitch, -l.reach, l.reach)
       }
     }
-    for (const q of [this.yaw, this.pitch, this.zoom, this.aimX, this.aimY, this.aimZ, this.roll, this.shiftX, this.shiftY, this.aperture, this.round]) q.step(dt)
+    for (const q of [
+      this.yaw,
+      this.pitch,
+      this.zoom,
+      this.aimX,
+      this.aimY,
+      this.aimZ,
+      this.roll,
+      this.shiftX,
+      this.shiftY,
+      this.aperture,
+      this.round,
+    ])
+      q.step(dt)
     const fov = this.fov.step(dt)
 
     const h = this.here
@@ -244,7 +288,10 @@ export class Rig {
     h.heading = a + this.yaw.x
     if (this.far > 0) h.heading += wrap(this.round.x - h.heading) * this.far
     h.pitch = this.pitch.x
-    va.set(this.aimX.x, this.aimY.x, this.aimZ.x).multiplyScalar(size).applyQuaternion(L.view.root.quaternion).add(L.position)
+    va.set(this.aimX.x, this.aimY.x, this.aimZ.x)
+      .multiplyScalar(size)
+      .applyQuaternion(L.view.root.quaternion)
+      .add(L.position)
     h.centre.copy(va).lerp(this.wide.centre, this.far)
     h.dist = Math.exp(lerp(Math.log(this.dist * size), Math.log(this.wide.dist), this.far))
 
@@ -275,38 +322,50 @@ export class Rig {
       t = this.time * 22
     const cam = this.game.stage.camera
     qa.copy(h.tilt).multiply(qb.setFromAxisAngle(Y, h.heading)).multiply(qb.setFromAxisAngle(X, -h.pitch))
-    cam.quaternion.copy(qa).multiply(qb.setFromAxisAngle(Z, this.roll.x + wander(t, 1) * s * 0.05 + kick * 0.002))
-    cam.quaternion.multiply(qb.setFromAxisAngle(X, wander(t, 2) * s * 0.035)).multiply(qb.setFromAxisAngle(Y, wander(t, 3) * s * 0.035))
+    cam.quaternion
+      .copy(qa)
+      .multiply(qb.setFromAxisAngle(Z, this.roll.x + wander(t, 1) * s * 0.05 + kick * 0.002))
+    cam.quaternion
+      .multiply(qb.setFromAxisAngle(X, wander(t, 2) * s * 0.035))
+      .multiply(qb.setFromAxisAngle(Y, wander(t, 3) * s * 0.035))
     cam.position.copy(Z).multiplyScalar(h.dist).applyQuaternion(qa).add(h.centre)
     cam.fov = fov + kick
     const k = Math.tan((cam.fov * Math.PI) / 360) * h.dist
     cam.position.add(va.set(-this.shiftX.x * k * cam.aspect, -this.shiftY.x * k, 0).applyQuaternion(qa))
     cam.near = clamp(h.dist * 0.008, 0.012, 0.6)
     cam.far = 1600
-    const m = this.film
-    if (m) {
-      cam.position.copy(m.at)
-      cam.up.copy(m.up)
-      cam.lookAt(m.to)
-      cam.up.set(0, 1, 0)
-      cam.quaternion.multiply(qb.setFromAxisAngle(Z, wander(t, 1) * s * 0.05))
-      cam.quaternion.multiply(qb.setFromAxisAngle(X, wander(t, 2) * s * 0.035)).multiply(qb.setFromAxisAngle(Y, wander(t, 3) * s * 0.035))
-      cam.fov = m.fov
-      cam.far = 9000
-      cam.near = clamp(m.at.distanceTo(m.to) * 0.008, 0.015, 1.2)
-      if (m.clip) [cam.near, cam.far] = m.clip
-    }
+    this.reach = h.dist
+    if (this.film) return this.expose()
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
-    this.reach = h.dist
     const st = this.game.stage
-    if (m) {
-      st.aperture = m.aperture ?? 0
-      st.focus = m.focus ?? m.at.distanceTo(m.to)
-      return
-    }
     st.aperture = this.aperture.x * (1 - this.far)
     st.focus = lerp(st.focus, Math.max(0.2, h.dist - size * 0.92), ease(8, dt))
+  }
+  /** Point the camera where the film says. Also at the very end of a frame, or cuts would come one picture late. */
+  expose() {
+    const m = this.film
+    if (!m) return
+    const st = this.game.stage,
+      cam = st.camera,
+      s = this.trauma ** 2,
+      t = this.time * 22
+    cam.position.copy(m.at)
+    cam.up.copy(m.up)
+    cam.lookAt(m.to)
+    cam.up.set(0, 1, 0)
+    cam.quaternion.multiply(qb.setFromAxisAngle(Z, wander(t, 1) * s * 0.05))
+    cam.quaternion
+      .multiply(qb.setFromAxisAngle(X, wander(t, 2) * s * 0.035))
+      .multiply(qb.setFromAxisAngle(Y, wander(t, 3) * s * 0.035))
+    cam.fov = m.fov
+    cam.far = 9000
+    cam.near = clamp(m.at.distanceTo(m.to) * 0.008, 0.015, 1.2)
+    if (m.clip) [cam.near, cam.far] = m.clip
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
+    st.aperture = m.aperture ?? 0
+    st.focus = m.focus ?? m.at.distanceTo(m.to)
   }
 
   get centre() {

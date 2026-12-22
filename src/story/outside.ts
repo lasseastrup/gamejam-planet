@@ -104,9 +104,12 @@ class Beyond {
       this.hidden = null
     }
   }
-  /** More light on everybody. */
-  sky(r: number, g: number, b: number) {
-    all(this.s, (p) => p.living.sky.setRGB(r, g, b))
+  /** More sky for everybody, and less of anything else to make up for it. */
+  sky(r: number, g: number, b: number, dim = 0) {
+    all(this.s, (p) => {
+      p.living.sky.setRGB(r, g, b)
+      p.living.dim = dim
+    })
   }
   /** Out of the pocket, or back in. */
   out(on: boolean) {
@@ -219,7 +222,7 @@ export function* giant(s: Stage): Beat {
     d.runner.run(over(4.6, (k) => {
       b.day = smooth(0, 1, k)
       b.rays.on = 0.8 * smooth(0.1, 1, k)
-      b.sky(0.13 * k, 0.15 * k, 0.19 * k)
+      b.sky(0.07 * k, 0.09 * k, 0.13 * k, 0.24 * k)
     })) // prettier-ignore
     e?.whoosh({ from: 180, to: 700, time: 2.6, gain: 0.32, attack: 1.2, room: 0.5 })
     for (const n of [1, 2, 4]) {
@@ -483,7 +486,7 @@ export function* giant(s: Stage): Beat {
       b.sink = 460 * lift
       gi.group.position.set(0, lerp(start.y, start.y - 250, lift), lerp(start.z, start.z - 90, lift))
       b.day = lerp(0.6, 1.5, lift)
-      b.sky(lerp(0.13, 0.5, lift), lerp(0.15, 0.52, lift), lerp(0.19, 0.56, lift))
+      b.sky(lerp(0.07, 0.3, lift), lerp(0.09, 0.32, lift), lerp(0.13, 0.36, lift), 0.24)
       st.fade = smooth(0.52, 0.97, k)
     })
     yield 0.6
@@ -551,30 +554,13 @@ const players: { id: Singer | 'aurora'; bar: number; until: number; card: Card; 
 ] // prettier-ignore
 
 const small: Card[] = [
-  { over: 'and you', name: 'You', under: ['as You,', 'but lots'] },
-  {
-    under: [
-      'No planets were drilled in the making of this game.',
-      'One was drilled a little,',
-      'and has been very nice about it.',
-    ],
-  },
-  {
-    over: 'The band',
-    under: [
-      'VSCO 2 Community Edition, by Versilian Studios',
-      'Upright piano and organ recorded by',
-      'Simon Dalzell of Ivy Audio',
-    ],
-  },
-  { over: 'The voices', under: ['Spoken by ElevenLabs', 'Sung, one note at a time, by the band'] },
-  {
-    over: 'The lettering',
-    under: ['Lilita One · Fredoka · Nunito · Gaegu', '', 'Drawn sixty times a second with three.js'],
-  },
-  { over: 'Planned, planted, painted, composed', under: ['and sewn together', 'with Claude Code'] },
-  { under: ['For anybody who has ever', 'checked their pockets.'] },
-]
+  { label: true, under: ['No planets were drilled in the making of this game.', 'One was drilled a little,', 'and has been very nice about it.'] },
+  { label: true, over: 'The band', under: ['VSCO 2 Community Edition', 'by Versilian Studios', 'Upright piano and organ recorded by', 'Simon Dalzell of Ivy Audio'] },
+  { label: true, over: 'The voices', under: ['Spoken by ElevenLabs', 'Sung, one note at a time, by the band'] },
+  { label: true, over: 'The lettering', under: ['Lilita One · Fredoka · Nunito · Gaegu', 'and all of it drawn sixty times a second', 'with three.js'] },
+  { label: true, over: 'Planned, planted, painted, composed', under: ['and sewn together', 'with Claude Code'] },
+  { label: true, under: ['For anybody who has ever', 'checked their pockets.'] },
+] // prettier-ignore
 
 export function* outside(s: Stage): Beat {
   const { d, c, P, her } = s
@@ -594,10 +580,10 @@ export function* outside(s: Stage): Beat {
     const film = g.rig.film!
     b.out(true)
     b.day = 1
-    b.sky(0.24, 0.26, 0.3)
+    b.sky(0.06, 0.07, 0.1, 0.48)
     d.choir.front = 'all'
     all(s, (p) => {
-      p.living.company = 0.7
+      p.living.company = p.id === 'mo' ? 0.8 : 0.35
       p.living.face.looking = true
     })
     gi.group.position.set(0, -525, -420)
@@ -686,12 +672,16 @@ export function* outside(s: Stage): Beat {
     }
     yield race(() => bored, (function* (): Beat {
       const styles = { bram: 'bram', lagoon: 'lagoon', honey: 'honey', frost: 'frost', rose: 'rose', mo: 'mo', aurora: 'finale' } as const // prettier-ignore
-      film.clip = [0.4, 600000]
+      crane.cut(way(1))
       d.choir.together = true
       d.music('bram', 1)
-      d.strike(0, 0.9)
+      d.strike(0, 1.3)
+      st.fadeColor.set('#fff4dc')
+      yield over(0.7, (k) => (st.fade = smooth(0, 1, k)))
+      film.clip = [0.4, 600000]
       yield () => d.sofar >= -0.05
       o.dusk = o.morning.u.uSeam.value = 0
+      d.runner.run(over(0.4, (k) => (st.fade = 1 - k)))
       for (const p of players) {
         yield d.bar(p.bar)
         d.music(styles[p.id], 1)
@@ -710,12 +700,35 @@ export function* outside(s: Stage): Beat {
       }
       d.choir.together = false
       all(s, (q) => (q.living.view.root.visible = true))
-      // ---- and who did what
+      // ---- and somebody else we know
       yield d.bar(16)
+      gi.gaze.set(420, 420, 1500)
+      gi.joy = false
+      crane.cut(pose([430, 330, 1420], [330, 150, -300], 46))
+      crane.go(pose([330, 320, 1330], [310, 150, -300], 46), 6)
+      credits.card({ over: 'and', name: 'You', colour: g.save.colour ?? '#ffb52e', under: ['as You,', 'but lots'], side: 'right' }) // prettier-ignore
+      d.music('mo', 0.9)
+      yield 0.5
+      const hand = gi.reach[1],
+        home = hand.clone()
+      gi.haste = 7
+      yield over(2.6, (k) => {
+        gi.eye(v)
+        const up = smooth(0, 0.16, k) * smooth(1, 0.84, k)
+        hand.lerpVectors(home, w.set(v.x - 330, v.y + 40 + 24 * Math.sin(k * 40), v.z + 160 + 40 * Math.cos(k * 40)), up) // prettier-ignore
+        gi.palm[1] = 1 - up
+        gi.tilt.to = 0.16 * up
+        if (k > 0.3) gi.joy = true
+      })
+      gi.haste = 3
+      gi.palm[1] = 1
+      hand.copy(home)
+      // ---- and who did what
+      yield d.bar(18)
       d.music('honey', 0.9)
       for (const id of six) d.choir.resting.add(id)
       const drift = (): Pose => {
-        const t = d.sofar - 16 * BAR
+        const t = d.sofar - 18 * BAR
         const a = -0.55 + t * 0.021
         return { at: at(Math.sin(a) * 47000, 9000 + t * 260, Math.cos(a) * 47000 + 6000), to: at(Math.sin(a - 0.75) * 24000, 1500 + t * 60, Math.cos(a - 0.75) * 24000 - 9000), fov: 52 } // prettier-ignore
       }
@@ -723,13 +736,13 @@ export function* outside(s: Stage): Beat {
       o.dusk = 0.62
       crane.cut(drift)
       for (const [i, card] of small.entries()) {
-        yield d.bar(16 + i * 2)
+        yield d.bar(18 + i * 2)
         if (i === 4) d.music('lagoon', 0.8)
         credits.card(card)
-        yield d.bar(16 + i * 2 + 1.8)
+        yield d.bar(18 + i * 2 + 1.8)
         credits.clear()
       }
-      yield d.bar(16 + small.length * 2)
+      yield d.bar(18 + small.length * 2)
     })()) // prettier-ignore
     credits.end()
     all(s, (q) => (q.living.view.root.visible = true))
