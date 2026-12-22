@@ -86,6 +86,8 @@ export class UI implements Part {
       this.corner.append(b)
     }
     this.options()
+    for (const k of ['pointermove', 'pointerdown'] as const)
+      window.addEventListener(k, () => void (this.still = 0), { passive: true })
     game.parts.push(this)
   }
   /** Whatever was chosen in the settings. */
@@ -233,15 +235,23 @@ export class UI implements Part {
   update(dt: number) {
     if (this.fading > 0 && (this.fading -= dt) <= 0) this.speech.classList.remove('on')
     if (this.cardFor > 0) {
-      this.cardFor -= dt
+      if (!this.cutaway) this.cardFor -= dt
       if (this.cardFor <= 0) this.cardBox.classList.remove('on')
     } else if (this.cards.length && !this.veiled && (this.cardFor -= dt) < -0.35) this.next()
     if (this.titleFor > 0 && (this.titleFor -= dt) <= 0) this.titleBox.classList.remove('on')
     this.root.classList.toggle('film', this.hushed || !!this.game.rig.film)
+    this.root.classList.toggle('aside', this.cutaway)
+    // While somebody is talking there is nothing to press, until you go looking for it.
+    this.still = this.game.hand.enabled ? 0 : this.still + dt
+    this.root.classList.toggle('quiet', this.still > 1.6)
     this.label()
   }
   /** Nothing in the corners, as if this were a film. */
   hushed = false
+  /** And nothing sewn to the top of the picture either. */
+  cutaway = false
+  /** Seconds since the pointer last moved during a conversation. */
+  private still = 0
   /** Who has been woken up, and may be called by name. */
   readonly known = new Set<PlanetId>(['bram'])
   private label() {

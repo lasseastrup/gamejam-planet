@@ -5,11 +5,14 @@ import { clamp, ease, lerp, out, smooth, wrap } from '../core/util'
 import { burst } from '../play/effects'
 import type { Place } from '../play/place'
 import type { Thing } from '../play/thing'
+import type { Pose } from '../play/track'
 import { Cosy, Ice } from '../render/ice'
+import { fromLonLat } from '../world/sculpt'
 import { joins, over_ } from './bram'
 import type { Company } from './company'
 import { DAY, type Director } from './director'
 import { over, race, type Beat } from './runner'
+import { around } from './shots'
 
 const v = new T.Vector3(),
   w = new T.Vector3()
@@ -164,7 +167,7 @@ export function* frost(d: Director, c: Company): Beat {
           if (small) p.remove(small)
           yield d.scene(
             p,
-            { dist: 5.1, pitch: 0.1, pace: 0.9, aim: [0, 0.42, 0], shift: [0, 0.02] },
+            { dist: 5.5, pitch: 0.1, pace: 0.9, aim: [0, 0.5, 0], shift: [0, 0.02] },
             (function* () {
               const t = wear(p, PROPER)
               t.grow.x = 0.12
@@ -205,7 +208,7 @@ export function* frost(d: Director, c: Company): Beat {
               f.express('surprise')
               d.ui?.granted()
               yield 1.1
-              g.rig.frame({ dist: 4.7, yaw: 0.22, pace: 0.5 })
+              g.rig.frame({ dist: 5.1, yaw: 0.22, pace: 0.5 })
               f.express('smug')
               yield 0.5
               d.sound?.score.flourish('big')
@@ -225,7 +228,7 @@ export function* frost(d: Director, c: Company): Beat {
   yield d.once('friends', function* () {
     yield 1.2
     const spots: [number, number][] = [
-      [-0.98, 0.02],
+      [-0.72, -0.02],
       [0.98, -0.12],
       [0.86, 0.36],
     ]
@@ -240,11 +243,21 @@ export function* frost(d: Director, c: Company): Beat {
       p,
       { yaw: 0.35, dist: 3, pitch: 0.06 },
       (function* () {
-        f.lookAt.copy(over_(three[1]))
+        f.lookAt.copy(over_(three[0]))
         f.looking = true
-        yield d.say('f14')
+        f.express('worried')
+        yield d.crane(function* (crane) {
+          crane.cut(beside(p, 9))
+          yield 1.2
+          f.blink()
+          yield 0.5
+          yield d.say('f14')
+          f.blink()
+          yield 0.7
+        })
         f.looking = false
       })(),
+      { light: 0.31 },
     )
     const free = () => three.filter((t) => !t.mods.has('ice')).length
     yield d.ask({
@@ -278,15 +291,44 @@ export function* frost(d: Director, c: Company): Beat {
         }
         f.express('delight')
         d.sound?.score.flourish('discover')
-        yield d.say('f15')
-        for (let i = 0; i < 8; i++) {
-          for (const [k, t] of three.entries()) {
-            t.lift.kick(3.4)
-            t.yaw = Math.sin(i * 1.6 + k) * 0.5
-          }
-          yield 0.625
+        const hops = d.runner.run(
+          (function* (): Beat {
+            for (let i = 0; ; i++) {
+              for (const [k, t] of three.entries()) {
+                t.lift.kick(3.4)
+                t.yaw = Math.sin(i * 1.6 + k) * 0.5
+              }
+              yield 0.625
+            }
+          })(),
+        )
+        // They come straight over to where he can see them.
+        const near: [number, number][] = [
+          [-0.7, -0.03],
+          [-0.8, 0.13],
+          [-0.88, -0.16],
+        ]
+        for (const [i, t] of three.entries()) {
+          t.dir.copy(p.dry(...near[i]))
+          t.pos.copy(t.dir).multiplyScalar(p.floor(t.dir) + t.floats)
+          t.up.copy(t.dir)
+          p.tune(t)
         }
+        f.looking = true
+        f.lookAt.copy(over_(three[0]))
+        yield d.crane(function* (crane) {
+          crane.cut(beside(p, 6))
+          yield 0.9
+          yield d.say('f15')
+          yield 1.6
+        })
+        f.looking = false
+        g.rig.cut({ dist: 5.3, pitch: 0.06, aim: [0, 0.5, 0], shift: [0, 0.02] })
+        f.express('bliss')
+        yield 2
+        hops.stop()
       })(),
+      { light: 0.31 },
     )
     d.energy(0.5)
   })
@@ -302,15 +344,39 @@ export function* frost(d: Director, c: Company): Beat {
         yield d.say('f16')
         yield d.say('f17')
         d.energy(0.3)
-        yield d.cue(4, 0.6)
-        yield BAR * 2
-        joins(d, 'frost', 1.05)
-        g.rig.frame({ dist: 2.6, fov: 34, pace: 0.3 })
-        // It is a very good note.
-        yield BAR * 0.05
-        g.rig.shake(0.3)
-        yield BAR * 1.95
-        yield 0.5
+        yield d.crane(function* (crane) {
+          // He takes his time.
+          crane.cut(around(p, { yaw: 0.16, pitch: -0.2, dist: 2.5, aim: [0, -0.1, 0], fov: 40 }, { yaw: 0.1, pitch: -0.24, dist: 2.2 }, 7)) // prettier-ignore
+          yield d.cue(4, 0.6)
+          yield BAR * 0.9
+          f.express('sneeze', { open: 0.2, brow: 0.5 })
+          L.squash.to = 0.05
+          yield BAR * 1.1
+          L.squash.to = 0
+          L.squash.kick(-2.4)
+          joins(d, 'frost', 1.05)
+          // It is a very good note. It goes right through everybody.
+          g.rig.shake(0.75)
+          crane.cut(around(p, { yaw: 0, pitch: -0.02, dist: 2.15, aim: [0, -0.3, 0], fov: 44 }, { yaw: 0, pitch: 0, dist: 2.75 }, 5)) // prettier-ignore
+          const st = g.stage
+          st.project(f.point(0, L.who.face.mouth.y, 0.02), v)
+          st.shockAt.set(v.x, v.y)
+          d.runner.run(
+            over(1.5, (k) => {
+              st.shock = k * 1.8
+              st.shockPower = k < 1 ? 0.9 * (1 - k) : 0
+            }),
+          )
+          for (let i = 0; i < 9; i++) {
+            const at = new T.Vector3(...fromLonLat((i - 4) * 0.23, 0.95)).multiplyScalar(1.05)
+            burst(p, at, { kind: ['puff', 'flake'], n: 7, colour: ['#ffffff', '#dff3ff'], size: 0.035, speed: 0.35, up: 0.25, drag: 1.4, life: 1.5 }) // prettier-ignore
+          }
+          yield over(BAR * 1.95, (k) => {
+            g.rig.shake(0.34 * (1 - k * k))
+          })
+        })
+        g.rig.cut({ dist: 2.8 })
+        yield 0.3
         f.express('sad')
         yield d.say('f18')
         yield 1.1
@@ -321,6 +387,19 @@ export function* frost(d: Director, c: Company): Beat {
     yield 0.7
     yield d.say('f20')
   })
+}
+
+/** Something small, and the enormous eye next to it. */
+const beside = (p: Place, seconds: number) => {
+  const G = p.living.ground,
+    from = p.game.time
+  return (): Pose => {
+    const k = clamp((p.game.time - from) / seconds)
+    const at = G.localToWorld(new T.Vector3(lerp(-1.13, -1.0, k), -0.1, lerp(1.08, 0.99, k)))
+    const to = G.localToWorld(new T.Vector3(-0.45, 0.07, 0.9))
+    const up = G.localToWorld(new T.Vector3(-0.6, 0.8, 0.4)).sub(G.localToWorld(new T.Vector3()))
+    return { at, to, up: up.normalize(), fov: lerp(43, 50, k), aperture: 0.02, focus: at.distanceTo(to) }
+  }
 }
 
 /** The whole business of the towing. */

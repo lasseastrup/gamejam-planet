@@ -7,6 +7,7 @@ import { burst } from '../play/effects'
 import type { Place } from '../play/place'
 import { Beacon } from '../render/mark'
 import type { Pose } from '../play/track'
+import { elsewhere, meanwhile } from './beep'
 import type { Company } from './company'
 import type { Director } from './director'
 import { five, FRONT, gather, tune, type Row } from './line'
@@ -123,6 +124,7 @@ function* office(d: Director, c: Company, p: Place): Beat {
         lens = false
       s.snap = true
       const flying = d.runner.run((dt) => {
+        if (elsewhere()) return false
         const r = L.size
         facing(p, F).setY(0).normalize()
         X.crossVectors(Y, F).normalize()
@@ -208,12 +210,24 @@ function* office(d: Director, c: Company, p: Place): Beat {
       f.lookAt.copy(s.position)
       yield 0.25
       yield d.say('m2')
-      yield 0.3
-      d.sound?.beep('hi')
-      s.singing = 0.4
-      s.jolt.kick(2)
-      f.express('tender')
-      yield 1.3
+      yield 0.2
+      // Four million of them, and this is the first time anybody has seen her wave.
+      yield meanwhile(
+        d,
+        p,
+        function* () {
+          const b = s.pilot
+          b.do('stare', { seconds: 1.1 })
+          yield 1
+          b.do('tiny', { seconds: 2 })
+          yield 0.3
+          d.sound?.beep('hi')
+          s.singing = 0.4
+          f.express('tender')
+          yield 1.9
+        },
+        { side: 0.1, yaw: 0.18, dist: 3 },
+      )
 
       // ---- the tour
       d.music('mo', 0.12)

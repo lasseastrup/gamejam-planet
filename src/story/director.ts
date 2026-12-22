@@ -12,7 +12,7 @@ import type { Thing } from '../play/thing'
 import type { UI } from '../ui/ui'
 import type { PlanetId } from '../world/cast'
 import { Choir } from './choir'
-import { names, world, type Who } from './lines'
+import { lines, names, world, type Who } from './lines'
 import { Runner, seconds, type Beat, type Wait } from './runner'
 import { Talk, type How } from './talk'
 
@@ -143,6 +143,10 @@ export class Director implements Part {
     g.rig.frame({ ...portrait, ...shot })
     p.living.face.looking = false
     try {
+      // Nobody says anything until the lights have come up.
+      const light = p.hold
+      let waited = 0
+      yield (dt) => (waited += dt) > 1.8 || p.hold !== light || gap(p.living.phase, light) < 0.075
       yield b
     } finally {
       this.talk.scene--
@@ -185,6 +189,33 @@ export class Director implements Part {
       g.saucer.away = false
       g.saucer.group.visible = true
       g.saucer.snap = true
+    }
+  }
+  /** A camera of our own for a moment. Nothing else changes, and nobody else moves. */
+  *crane(b: (crane: Crane) => Beat, o: { saucer?: boolean } = {}): Beat {
+    const g = this.game,
+      s = g.saucer,
+      was = g.rig.film,
+      shown = s.group.visible,
+      f = film()
+    f.at.copy(g.stage.camera.position)
+    f.to.copy(g.rig.centre)
+    f.fov = g.stage.camera.fov
+    const crane = new Crane(f)
+    crane.loose = 0.5
+    crane.cut({ at: f.at.clone(), to: f.to.clone(), fov: f.fov })
+    g.rig.film = f
+    if (this.ui) this.ui.cutaway = true
+    s.group.visible = !!o.saucer
+    const running = this.runner.run((dt) => (crane.update(dt), false))
+    try {
+      yield b(crane)
+    } finally {
+      running.stop()
+      if (g.rig.film === f) g.rig.film = was
+      if (this.ui) this.ui.cutaway = false
+      s.group.visible = shown
+      s.snap = true
     }
   }
   /** Somebody else entirely, between one frame and the next. */
@@ -329,6 +360,14 @@ export class Director implements Part {
     this.cued = song.position + song.skipTo(bar, every, 0.8 + early)
     if (song.leap) this.cued = song.leap.to
     yield () => this.sofar >= -early
+  }
+  /** Until somebody has got this far, in seconds, into a line that has been started. */
+  reached(id: string, t: number): Wait {
+    return () => this.talk.said(id) && (this.talk.now?.line.id !== id || this.talk.clock >= t)
+  }
+  /** Until a word of it, or a little before. */
+  upto(id: string, word: number, lead = 0): Wait {
+    return this.reached(id, (lines[id].at[word] ?? 0) - lead)
   }
   /** Nothing is playing, so there is no need to wait for a good moment: that bar, in that many seconds. */
   strike(bar: number, after = 0.95) {

@@ -60,7 +60,10 @@ export interface Pose {
   fov: number
   aperture?: number
   focus?: number
+  /** Which way is up, when it is not up. */
+  up?: T.Vector3
 }
+const Y = new T.Vector3(0, 1, 0)
 const polar = (v: T.Vector3) => ({ a: Math.atan2(v.x, v.z), r: Math.hypot(v.x, v.z), y: v.y })
 const soft = (t: number) => t * t * t * (t * (6 * t - 15) + 10)
 
@@ -109,6 +112,7 @@ export class Crane {
       f.to.copy(g.to)
       f.fov = g.fov
     }
+    f.up.copy(g.up ?? Y)
     f.aperture = g.aperture
     f.focus = g.focus
     const s = this.sway,

@@ -1,7 +1,8 @@
 /** Out. */
 import * as T from 'three'
 import { hash, TAU } from '../core/util'
-import { drawPilot, Saucer } from '../play/saucer'
+import { drawPilot } from '../play/pilot'
+import { Saucer } from '../play/saucer'
 import { geometryOf } from '../play/models'
 import { NOISE_GLSL } from '../tinyplanet/render/shaders/noise'
 import type { WorldData } from '../world/generate'
@@ -382,7 +383,7 @@ export class Outside {
     crate.scale.setScalar(620)
     this.parked = new Saucer(tier.defines)
     this.parked.paint(colour)
-    this.parked.pilot.visible = false
+    this.parked.pilot.group.visible = false
     this.parked.group.scale.setScalar(GIANT / 0.72)
     this.put(this.drill, NOSE, -30)
     this.upright.copy(this.drill.quaternion)

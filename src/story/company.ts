@@ -19,6 +19,7 @@ import type { Director } from './director'
 import type { Evening } from './free'
 import { PROPER, wear } from './frost'
 import type { Row } from './line'
+import { Beep } from './beep'
 import { Manners } from './manners'
 
 const v = new Vector3(),
@@ -30,6 +31,7 @@ export class Company {
   readonly folk: Folk
   readonly life: Life
   readonly manners: Manners
+  readonly beep: Beep
   tide!: Tide
   rain!: Rain
   office!: Office
@@ -50,6 +52,7 @@ export class Company {
     this.life = new Life(game)
     this.life.hush = () => d.talk.scene > 0
     this.manners = new Manners(d)
+    this.beep = new Beep(d)
   }
 
   /** A world has just been made. Put everything where it was. */

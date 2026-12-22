@@ -5,6 +5,7 @@ import { clamp } from '../core/util'
 import { burst, party } from '../play/effects'
 import type { Thing } from '../play/thing'
 import { fromLonLat } from '../world/sculpt'
+import { meanwhile } from './beep'
 import { joins, over_, put, spotOn } from './bram'
 import type { Company } from './company'
 import { portrait, type Director } from './director'
@@ -34,7 +35,24 @@ export function* honey(d: Director, c: Company): Beat {
     yield 0.3
     yield d.say('d2')
     yield 0.4
-    yield d.say('d3')
+    const b = g.saucer.pilot
+    yield meanwhile(
+      d,
+      p,
+      function* () {
+        // Quite pleased with this.
+        b.do('present', { seconds: 9 })
+        yield 1.15
+        f.express('cross')
+        yield d.say('d3', { tail: 0.25 })
+        b.stop()
+        b.temper = 'worried'
+        yield 0.55
+        b.do('tug')
+        yield 1.1
+      },
+      { side: -0.16, yaw: -0.16, low: 0.36 },
+    )
     yield d.say('d4')
     // And it stays exactly this hot until somebody does something about it.
     const off = g.on('grab', ({ thing }) => {

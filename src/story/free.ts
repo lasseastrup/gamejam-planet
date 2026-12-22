@@ -1041,7 +1041,7 @@ export class Evening {
       goal.lerpVectors(from, spot(v), smooth(0, 1, k))
       if (leaving) goal.lerp(out(), smooth(0, 1, leaving))
       boy.radius = (wide ? 0.055 : 0.04) * far
-      boy.daylight(L.view.uniforms)
+      boy.daylight(L.view.uniforms, p.id)
       up.set(0, 1, 0).applyQuaternion(cam.quaternion)
       facing.copy(cam.position).sub(boy.position).normalize().addScaledVector(up, -facing.dot(up)).normalize()
       boy.update(dt, g.time, goal, up, facing, null, 1, 9)

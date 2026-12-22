@@ -9,9 +9,10 @@ import type { Shot } from '../play/rig'
 import type { Thing } from '../play/thing'
 import type { PlanetId } from '../world/cast'
 import { fromLonLat } from '../world/sculpt'
+import { meanwhile, you } from './beep'
 import { joins, spotOn } from './bram'
 import type { Company } from './company'
-import { DAY, type Director } from './director'
+import { DAY, portrait, type Director } from './director'
 import { over, race, type Beat } from './runner'
 
 const v = new T.Vector3(),
@@ -31,16 +32,49 @@ export function* rose(d: Director, c: Company): Beat {
     yield d.here('rose')
     p.hold = 0.38
     d.ui?.arrive('Rosewood', 'Do not disturb', L.who.colour)
-    const doze = d.runner.run(snore(d, p))
+    let doze = d.runner.run(snore(d, p))
     yield 1.9
     yield d.say('r1')
     yield 0.7
-    yield d.say('r2')
-    yield 0.2
-    f.jolt('browL', 4)
-    f.jolt('browR', 4)
-    yield d.say('r3')
-    yield 0.5
+    const b = g.saucer.pilot,
+      e = d.sound?.engine
+    // It is behind you.
+    yield meanwhile(
+      d,
+      p,
+      function* () {
+        yield 0.5
+        const doubts = d.runner.run(d.say('r2'))
+        b.do('think', { seconds: 2.4 })
+        yield 1.1
+        doze.stop()
+        f.asleep = false
+        f.express('curious')
+        f.looking = true
+        f.lookAt.copy(g.saucer.position)
+        e?.play('pizz', { note: 86, gain: 0.16, bus: 'effects', room: 0.6 })
+        e?.play('pizz', { note: 90, gain: 0.13, bus: 'effects', room: 0.6, at: e.now + 0.13 })
+        yield () => doubts.done
+        yield 0.35
+        you(d, 0.7)
+        yield 0.85
+        b.turned = false
+        yield 0.17
+        f.express('asleep')
+        f.asleep = true
+        f.looking = false
+        e?.play('wood', { gain: 0.18, rate: 2.2, bus: 'effects' })
+        yield 0.75
+        f.jolt('browL', 4)
+        f.jolt('browR', 4)
+        yield d.say('r3')
+        b.turned = true
+        b.do('stare', { seconds: 2 })
+        yield 1.5
+      },
+      { side: 0, yaw: 0.1 },
+    )
+    doze = d.runner.run(snore(d, p))
     yield d.say('r4')
     p.hold = null
     yield peek(d, p)
@@ -72,15 +106,41 @@ export function* rose(d: Director, c: Company): Beat {
         p.hold = 0.665
         g.rig.frame({ yaw: 0.18, dist: 2.6, fov: 34, pace: 0.24 })
         yield d.say('r8')
-        yield 0.4
+        yield 0.6
+        // The two of them, at the end of the day. It happens again while she tells it.
+        d.cut(p, { yaw: -1.2, pitch: 0.03, dist: 3.5, fov: 46, shift: [-0.42, -0.03] }, 0.765, false)
+        g.rig.frame({ dist: 3.8, pace: 0.2 })
+        f.looking = true
         f.lookAt.copy(g.sun.position)
-        yield d.say('r9')
-        yield 0.9
-        yield d.say('r10')
-        yield 1
-        yield d.say('r11')
+        const was = g.aurora.to
+        g.aurora.to = 0.02
         yield 0.5
+        yield d.say('r9')
+        yield 1.1
+        yield d.say('r10')
+        yield 0.9
         f.looking = false
+        p.living.phase = Math.floor(p.living.phase) + 0.62
+        p.hold = 0.62
+        const b = g.saucer.pilot
+        yield meanwhile(
+          d,
+          p,
+          function* () {
+            b.temper = 'sad'
+            yield 0.8
+            b.do('heart', { seconds: 3.4 })
+            yield d.say('r11')
+            b.blink()
+            yield 0.7
+          },
+          { side: -0.12, yaw: -0.14 },
+        )
+        b.temper = 'calm'
+        g.aurora.to = was
+        g.rig.cut({ ...portrait, yaw: 0.14, dist: 2.7, fov: 34 })
+        g.rig.frame({ yaw: 0, dist: 2.6, pace: 0.24 })
+        yield 0.4
         yield d.say('r12')
         yield 0.8
       })(),

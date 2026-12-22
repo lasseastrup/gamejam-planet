@@ -16,7 +16,13 @@ const f = new T.Vector3(),
   x = new T.Vector3()
 /** Which way somebody is looking, in the world. */
 export const facing = (p: Sitter, o = new T.Vector3()) =>
-  o.set(0, 0, 1).transformDirection(p.living.ground.matrixWorld)
+  o.set(0, 0, 1).transformDirection(ground(p).matrixWorld)
+/** The ground under somebody, where it is now, even if the time of day was changed a moment ago. */
+export const ground = (p: Sitter) => {
+  p.living.turn()
+  p.living.ground.updateWorldMatrix(true, false)
+  return p.living.ground
+}
 export interface Close {
   /** In radii of whoever it is. */
   dist?: number

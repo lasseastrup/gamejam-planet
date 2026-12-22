@@ -10,7 +10,8 @@ import { fromLonLat } from '../world/sculpt'
 import type { Old } from '../ui/old'
 import { scissors, Title } from './title'
 import { decal } from '../render/decal'
-import { pilotGeometry } from '../play/saucer'
+import { pilotGeometry } from '../play/pilot'
+import { meanwhile, you } from './beep'
 import { portrait, type Director } from './director'
 import { over, race, type Beat } from './runner'
 
@@ -344,9 +345,50 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
   dr.leanZ.set(0)
   dr.lift.set(0)
   old.mission('')
+  old.tool('Not extracting', d.ui ? d.ui.studio.portrait('drill') : '')
   yield 0.35
-  yield d.say('ow1', { tail: 1.6 })
+  d.talk.rest.B = 'asleep'
+  yield d.say('ow1', { tail: 0.85 })
+  const b = s.pilot
+  yield meanwhile(
+    d,
+    p,
+    function* () {
+      b.do('stare', { seconds: 9 })
+      yield 1.1
+      b.blink()
+      yield 0.6
+      const asks = d.runner.run(d.say('ow2'))
+      yield 1.25
+      b.do('shake', { seconds: 1.3 })
+      yield () => asks.done
+      yield 0.35
+      // Then who was it?
+      b.do('stare', { seconds: 9 })
+      you(d, 3)
+      yield 1.1
+      // It is a very nice hill, the one behind it. It opens.
+      delete d.talk.rest.B
+      f.burden({ lidL: -1.6 })
+      f.looking = true
+      f.lookAt.copy(s.position)
+      f.express('sleepy', { lid: 0.1 })
+      g.rig.shake(0.16)
+      sound?.engine.play('boom', { gain: 0.32, rate: 0.42, bus: 'effects', room: 0.85 })
+      sound?.engine.play('guiro', { gain: 0.12, rate: 0.34, bus: 'effects', room: 0.6 })
+      sound?.engine.play('strings', { note: 50, len: 4.4, attack: 1.6, release: 1, gain: 0.2, room: 0.7 })
+      yield shed(1)
+      yield 1.55
+      // Oh no.
+      b.turned = false
+      yield 0.75
+      f.blink()
+      yield 0.95
+    },
+    { side: 0.05, off: 1.62, yaw: -0.12, pitch: 0.02, dist: 3.3, soft: 0.2 },
+  )
   // Come round to the front, slowly, in case it goes away.
+  g.rig.cut({ yaw: 0.3, pitch: 0.16, roll: 0.5, dist: 3.9, fov: 38, shift: [0, 0.2], aperture: 0.2 })
   g.rig.frame({
     yaw: 0,
     pitch: 0.08,
@@ -357,20 +399,16 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
     pace: 0.42,
     aperture: 0.2,
   })
-  f.express('asleep', { brow: 0.35, browTilt: 0.5 })
-  yield d.say('ow2', { tail: 0.7 })
-  yield 0.8
-  // Eyes open. He goes cross-eyed.
   g.hand.post = [-0.58, -0.1]
-  f.looking = true
+  yield 1.2
+  // And the other one. He goes cross-eyed.
+  f.burden({ lidL: -0.36 })
+  f.express('sleepy')
+  yield shed(-1)
+  yield 0.5
   dr.root.updateWorldMatrix(true, false)
   f.lookAt.setFromMatrixPosition(dr.root.matrixWorld).add(v.set(0, 0, 0.12))
-  f.express('sleepy')
-  yield shed(1)
-  yield 0.12
-  yield shed(-1)
-  sound?.engine.play('strings', { note: 50, len: 3.4, attack: 1.4, release: 0.8, gain: 0.2, room: 0.7 })
-  yield 1.3
+  yield 1.2
   f.blink()
   yield d.say('ow3', { mood: 'sleepy', tail: 0.5 })
   f.express('worried')

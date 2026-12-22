@@ -35,6 +35,8 @@ const va = new T.Vector3(),
   vc = new T.Vector3(),
   camUp = new T.Vector3(),
   toCam = new T.Vector3(),
+  ahead = new T.Vector3(),
+  across = new T.Vector3(),
   qa = new T.Quaternion(),
   Z = new T.Vector3(0, 0, 1)
 
@@ -350,13 +352,20 @@ export class Hand {
     // The saucer keeps out of the way, a little above and a little nearer.
     const s = g.saucer
     const zoomed = rig.reach / (3.6 * L.size)
-    s.radius = lerp(
+    const waiting = !!this.post && !t && !this.tow && !rig.travelling && rig.far < 0.02
+    let wide = lerp(
       0.082 * L.size * clamp(zoomed, 0.35, 3) ** 0.7,
       0.026 * rig.reach,
       Math.max(rig.far, rig.travelling ? 1 : 0),
     )
-    if (rig.travelling)
-      s.radius = lerp(0.082 * L.size, 0.026 * rig.reach, Math.sin(Math.PI * clamp(rig.trip!.t)))
+    if (rig.travelling) wide = lerp(0.082 * L.size, 0.026 * rig.reach, Math.sin(Math.PI * clamp(rig.trip!.t)))
+    // In the front row, everybody looks bigger.
+    const row = rig.reach * 0.5,
+      high = 2 * row * Math.tan((cam.fov * Math.PI) / 360)
+    if (waiting) wide = 0.14 * high * clamp(cam.aspect / 1.6, 0.5, 1)
+    this.front = s.snap ? +waiting : lerp(this.front, +waiting, ease(5, dt))
+    s.radius = s.snap || this.front < 0.01 ? wide : lerp(s.radius, wide, ease(6, dt))
+    s.load = this.tow ? 2 : t ? clamp(0.3 + t.size * 1.6, 0.3, 1) : 0
     const tall = t ? t.size * (t.leash ? 0.5 : 0.95) * scale : this.tow ? this.tow.living.size * 1.75 : 0
     const gap = tall + s.radius * (t || this.tow ? 1.25 : 1.9)
     vb.copy(this.tow ? this.tow.position : this.spot)
@@ -367,13 +376,14 @@ export class Hand {
         this.tow ? this.tow.living.size * 0.2 : t ? tall * 0.25 + s.radius * 0.6 : s.radius * 0.9,
       )
     const upright = vc.copy(camUp).lerp(outward, 0.35).normalize()
-    if (this.post && !t && !this.tow && !rig.travelling) {
-      // Off to one side, listening.
-      const far = rig.reach - L.size * 0.8
-      vb.set(this.post[0], this.post[1], 0.5).unproject(cam).sub(cam.position).normalize()
-      vb.multiplyScalar(far).add(cam.position)
+    if (waiting) {
+      // Off to one side, listening, with half an eye on whoever is watching.
+      vb.set(this.post![0], this.post![1], 0.5).unproject(cam).sub(cam.position)
+      vb.multiplyScalar(row / Math.max(1e-3, vb.dot(ahead.set(0, 0, -1).applyQuaternion(cam.quaternion))))
+      vb.add(cam.position)
       upright.copy(camUp)
-      toCam.lerp(this.beamEnd.copy(L.position).sub(vb).normalize(), 0.62).normalize()
+      across.set(this.post![0] < 0 ? 1 : -1, 0, 0).applyQuaternion(cam.quaternion)
+      toCam.copy(cam.position).sub(vb).normalize().multiplyScalar(0.62).add(across).normalize()
     }
     const facing = va.copy(toCam).addScaledVector(upright, -toCam.dot(upright)).normalize()
     s.pullTo = t || this.tow ? 1 : g.input.down && this.enabled ? 0.5 : 0
@@ -397,10 +407,12 @@ export class Hand {
         facing,
         to,
         width,
-        this.post ? 4 : rig.travelling || rig.far > 0.02 ? 24 : 17,
+        this.post ? 5.5 : rig.travelling || rig.far > 0.02 ? 24 : 17,
       )
   }
   private beamEnd = new T.Vector3()
+  /** 0..1 how much it is in the front row. */
+  front = 0
 
   private carry(t: Thing, dt: number, time: number, outward: T.Vector3) {
     const g = this.game,

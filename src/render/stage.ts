@@ -90,28 +90,30 @@ uniform sampler2D uMap; varying vec2 vUv;
 void main() { gl_FragColor = vec4(min(texture2D(uMap, vUv).rgb, vec3(60.0)), 1.0); }`
 
 const DOWN = /* glsl */ `
-uniform sampler2D uMap; uniform vec2 uTexel; uniform float uFirst; varying vec2 vUv;
-vec3 s(vec2 o) {
-  vec3 c = texture2D(uMap, vUv + o * uTexel).rgb;
+uniform sampler2D uMap; uniform vec2 uTexel; uniform float uFirst, uPaper; varying vec2 vUv;
+// Alpha carries how much of the picture is bright, whatever it is that is bright in it.
+vec4 s(vec2 o) {
+  vec4 c = texture2D(uMap, vUv + o * uTexel);
   if (uFirst > 0.5) {
-    c = min(c, vec3(40.0));
+    c = min(c, vec4(40.0));
     float l = max(c.r, max(c.g, c.b));
     // Only what is brighter than paper glows.
-    float k = max(l - 0.92, 0.0);
-    c *= k * k / (k * k + 0.35 * k + 0.02) * 0.96 + 0.012;
+    float k = max(l - uPaper, 0.0);
+    c.rgb *= k * k / (k * k + 0.35 * k + 0.02) * 0.96 + 0.012;
+    c.a = min(max(c.r, max(c.g, c.b)), 1.0);
   }
   return c;
 }
-float w(vec3 c) { return uFirst > 0.5 ? 1.0 / (1.0 + max(c.r, max(c.g, c.b)) * 0.35) : 1.0; }
+float w(vec4 c) { return uFirst > 0.5 ? 1.0 / (1.0 + max(c.r, max(c.g, c.b)) * 0.35) : 1.0; }
 void main() {
-  vec3 a = s(vec2(-2.0, 2.0)), b = s(vec2(0.0, 2.0)), c = s(vec2(2.0, 2.0));
-  vec3 d = s(vec2(-2.0, 0.0)), e = s(vec2(0.0)), f = s(vec2(2.0, 0.0));
-  vec3 g = s(vec2(-2.0, -2.0)), h = s(vec2(0.0, -2.0)), i = s(vec2(2.0, -2.0));
-  vec3 j = s(vec2(-1.0, 1.0)), k = s(vec2(1.0, 1.0)), l = s(vec2(-1.0, -1.0)), m = s(vec2(1.0, -1.0));
-  vec3 g0 = (j + k + l + m) * 0.25, g1 = (a + b + d + e) * 0.25, g2 = (b + c + e + f) * 0.25;
-  vec3 g3 = (d + e + g + h) * 0.25, g4 = (e + f + h + i) * 0.25;
+  vec4 a = s(vec2(-2.0, 2.0)), b = s(vec2(0.0, 2.0)), c = s(vec2(2.0, 2.0));
+  vec4 d = s(vec2(-2.0, 0.0)), e = s(vec2(0.0)), f = s(vec2(2.0, 0.0));
+  vec4 g = s(vec2(-2.0, -2.0)), h = s(vec2(0.0, -2.0)), i = s(vec2(2.0, -2.0));
+  vec4 j = s(vec2(-1.0, 1.0)), k = s(vec2(1.0, 1.0)), l = s(vec2(-1.0, -1.0)), m = s(vec2(1.0, -1.0));
+  vec4 g0 = (j + k + l + m) * 0.25, g1 = (a + b + d + e) * 0.25, g2 = (b + c + e + f) * 0.25;
+  vec4 g3 = (d + e + g + h) * 0.25, g4 = (e + f + h + i) * 0.25;
   float w0 = 0.5 * w(g0), w1 = 0.125 * w(g1), w2 = 0.125 * w(g2), w3 = 0.125 * w(g3), w4 = 0.125 * w(g4);
-  gl_FragColor = vec4((g0 * w0 + g1 * w1 + g2 * w2 + g3 * w3 + g4 * w4) / (w0 + w1 + w2 + w3 + w4), 1.0);
+  gl_FragColor = (g0 * w0 + g1 * w1 + g2 * w2 + g3 * w3 + g4 * w4) / (w0 + w1 + w2 + w3 + w4);
 }`
 const UP = /* glsl */ `
 uniform sampler2D uMap; uniform vec2 uTexel; uniform float uAmount; varying vec2 vUv;
@@ -123,6 +125,9 @@ void main() {
   }
   gl_FragColor = vec4(c / 16.0 * uAmount, 1.0);
 }`
+
+/** How much of each size of glow is made of the next size up. */
+const SPREAD = 0.82
 
 /** Shafts of light: smear the unobstructed sky away from the sun. */
 const SHAFT_MASK = /* glsl */ `
@@ -217,6 +222,22 @@ void main() {
   gl_FragColor = vec4(sum / tot, size / uFocus.z);
 }`
 
+/**
+ * Something small and bright glows. A whole screen of it does not: you get used to it, and see the rest again.
+ * So here is the glow there would be all over, which is then left out.
+ */
+const FINAL_VERT = /* glsl */ `
+uniform sampler2D uVeil; uniform float uPile;
+varying vec2 vUv; varying vec3 vVeil;
+void main() {
+  vUv = position.xy * 0.5 + 0.5;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+  vec4 s = vec4(0.0);
+  for (int x = 0; x < 4; x++) for (int y = 0; y < 3; y++)
+    s += texture2D(uVeil, vec2((float(x) + 0.5) / 4.0, (float(y) + 0.5) / 3.0));
+  s /= 12.0;
+  vVeil = s.rgb * min(1.0, s.a / max(max(s.r, max(s.g, s.b)), 1e-4)) * uPile * smoothstep(0.08, 0.4, s.a) * 0.88;
+}`
 const FINAL = /* glsl */ `
 ${DEPTH_GLSL}
 uniform sampler2D uMap, uBloom, uShafts, uSoft, uAO;
@@ -224,7 +245,7 @@ uniform float uBloomAmount, uShaftAmount, uSoftOn, uAoOn, uTime, uExposure, uFla
 uniform vec2 uIrisAt;
 uniform vec3 uSunScreen, uFadeColor, uFlashColor;
 uniform vec2 uShock; uniform vec2 uShockAt;
-varying vec2 vUv;
+varying vec2 vUv; varying vec3 vVeil;
 
 // A soft shoulder that keeps saturated paint saturated (after Khronos' neutral curve).
 vec3 film(vec3 c) {
@@ -268,7 +289,7 @@ void main() {
     col.b = mix(col.b, scene(uv - fr).b, 0.65);
   }
 
-  vec3 bloom = texture2D(uBloom, uv).rgb;
+  vec3 bloom = max(texture2D(uBloom, uv).rgb - vVeil, 0.0);
   col += bloom * uBloomAmount;
   col += texture2D(uShafts, uv).rgb * uShaftAmount;
 
@@ -417,7 +438,7 @@ export class Stage {
     const map = () => ({ uMap: { value: null }, uTexel: { value: new T.Vector2() } })
     this.pass = {
       copy: mk(COPY, map()),
-      down: mk(DOWN, { ...map(), uFirst: { value: 0 } }),
+      down: mk(DOWN, { ...map(), uFirst: { value: 0 }, uPaper: { value: 1.28 } }),
       up: mk(UP, { ...map(), uAmount: { value: 1 } }, { blending: T.AdditiveBlending, transparent: true }),
       mask: mk(SHAFT_MASK, { ...depth, ...map(), uSun: { value: new T.Vector2() }, uAspect: { value: 1 } }),
       smear: mk(SHAFT_BLUR, { ...map(), uSun: { value: new T.Vector2() }, uSpan: { value: 1 } }),
@@ -430,8 +451,8 @@ export class Stage {
         uExposure: { value: 1 }, uFlash: { value: 0 }, uFade: { value: 0 }, uIris: { value: 2 }, uIrisAt: { value: this.irisAt }, uAspect: { value: 1 },
         uSat: { value: 1.1 }, uGrain: { value: 0.02 }, uWarmth: { value: 0 }, uDay: { value: 0 },
         uSunScreen: { value: new T.Vector3() }, uFadeColor: { value: this.fadeColor }, uFlashColor: { value: this.flashColor },
-        uShock: { value: new T.Vector2(9, 0) }, uShockAt: { value: this.shockAt },
-      }),
+        uShock: { value: new T.Vector2(9, 0) }, uShockAt: { value: this.shockAt }, uVeil: { value: null }, uPile: { value: 1 },
+      }, { vertexShader: FINAL_VERT }),
     } // prettier-ignore
   }
 
@@ -630,7 +651,7 @@ export class Stage {
       const m = this.mips[i]
       p.up.uniforms.uMap.value = m.texture
       p.up.uniforms.uTexel.value.set(1 / m.width, 1 / m.height)
-      p.up.uniforms.uAmount.value = 0.82
+      p.up.uniforms.uAmount.value = SPREAD
       this.draw(p.up, this.mips[i - 1], false)
     }
 
@@ -670,6 +691,8 @@ export class Stage {
     const f = p.final.uniforms
     f.uMap.value = picture.texture
     f.uBloom.value = this.mips[0].texture
+    f.uVeil.value = this.mips[this.mips.length - 1].texture
+    f.uPile.value = (1 - SPREAD ** this.mips.length) / (1 - SPREAD)
     f.uBloomAmount.value = this.bloom * 0.34 * (1 - 0.76 * Math.max(this.bright, this.day))
     f.uShafts.value = this.shaftA.texture
     f.uShaftAmount.value = shaft

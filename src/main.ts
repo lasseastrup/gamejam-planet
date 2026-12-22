@@ -79,13 +79,21 @@ async function start() {
     gone = true
     // Without any loudspeakers this may never happen.
     await Promise.race([listen(), new Promise((r) => setTimeout(r, 1500))])
+    if (fresh) {
+      // The curtain only goes up once everybody is in place, and asleep.
+      d.runner.run(story(d, c))
+      for (let i = 0; i < 2; i++) g.step(1 / 60)
+      g.draw(1 / 60)
+    }
     boot.classList.add('gone')
     setTimeout(() => boot.remove(), 900)
     canvas.focus({ preventScroll: true })
     // Everybody else is made in the background, once things have settled down.
     setTimeout(() => void c.summon(), fresh ? 9000 : 1200)
-    await welcome?.leave()
-    d.runner.run(story(d, c))
+    if (!fresh) {
+      await welcome?.leave()
+      d.runner.run(story(d, c))
+    }
     run()
   }
   const open = () => {

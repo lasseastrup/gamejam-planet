@@ -10,10 +10,9 @@ import type { LipTrack } from '../render/face'
 import { Rays, type Outside } from '../render/outside'
 import { Credits, type Card } from '../ui/credits'
 import { Title } from './title'
-import type { Director } from './director'
 import { all, looks, six, type Stage } from './finale'
-import { lines, names } from './lines'
-import { over, race, type Beat, type Wait } from './runner'
+import { names } from './lines'
+import { over, race, type Beat } from './runner'
 import { around, pose } from './shots'
 
 const Y = new T.Vector3(0, 1, 0)
@@ -31,12 +30,6 @@ const mouth = (track: LipTrack, t: number) => {
   if (!a) return 0
   return t < a[0] ? 0 : lerp(a[1], b[1], clamp((t - a[0]) / Math.max(1e-3, b[0] - a[0])))
 }
-/** Until somebody has got as far as this in a line that has been started; or a little before. */
-const at_ = (d: Director, id: string, t: number): Wait => {
-  return () => d.talk.said(id) && (d.talk.now?.line.id !== id || d.talk.clock >= t)
-}
-const upto = (d: Director, id: string, word: number, lead = 0) => at_(d, id, (lines[id].at[word] ?? 0) - lead)
-
 /** Everything that has to be different once the giant is about. */
 export class Beyond {
   readonly o: Outside
@@ -227,7 +220,7 @@ export function* giant(s: Stage): Beat {
     })) // prettier-ignore
     e?.whoosh({ from: 180, to: 700, time: 2.6, gain: 0.32, attack: 1.2, room: 0.5 })
     for (const n of [1, 2, 4]) {
-      yield upto(d, 'g1', n)
+      yield d.upto('g1', n)
       g.rig.shake(0.24)
       e?.tone({ from: 46, to: 38, time: 0.7, gain: 0.16, attack: 0.03, bus: 'effects' })
     }
@@ -309,7 +302,7 @@ export function* giant(s: Stage): Beat {
       lean = { v: 0 }
     gi.bend.to = 0.3
     d.runner.run(over(2.4, (k) => gi.group.position.lerpVectors(there, w.set(0, -330, -330), smooth(0, 1, k))))
-    yield upto(d, 'e4', 10, 0.35)
+    yield d.upto('e4', 10, 0.35)
     sc.group.visible = true
     sc.radius = 0.5
     sc.snap = true
@@ -423,11 +416,11 @@ export function* giant(s: Stage): Beat {
     crane.cut(pose([-74, 270, 236], [-2, 292, 0], 60))
     crane.go(pose([-60, 270, 216], [0, 292, 0], 58), 6)
     d.runner.run(d.say('g3'))
-    yield at_(d, 'g3', 3)
+    yield d.reached('g3', 3)
     // Somewhere over there, for instance.
     gi.gaze.set(420, 330, 260)
     gi.tilt.to = 0.16
-    yield upto(d, 'g3', 9, 0.12)
+    yield d.upto('g3', 9, 0.12)
     const note = pk.note
     hover.stop()
     sc.group.visible = false
@@ -473,7 +466,7 @@ export function* giant(s: Stage): Beat {
     d.runner.run(d.say('g4'))
     yield 0.9
     all(s, (p) => p.living.face.express('tender'))
-    yield at_(d, 'g4', 1.7)
+    yield d.reached('g4', 1.7)
     // The pocket goes down; or we go up. It depends on who you ask.
     looks(s, at(0, 200, 0))
     let lift = 0

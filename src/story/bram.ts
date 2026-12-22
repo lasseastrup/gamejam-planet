@@ -5,12 +5,15 @@ import { clamp, lerp } from '../core/util'
 import { burst, party } from '../play/effects'
 import { bald, type Place } from '../play/place'
 import type { Thing } from '../play/thing'
+import type { Pose } from '../play/track'
 import type { Mod } from '../play/catalog'
 import type { Singer } from '../audio/theory'
 import { fromLonLat, lonLat } from '../world/sculpt'
-import { portrait, type Director } from './director'
+import { DAY, portrait, type Director } from './director'
 import { over, race, type Beat } from './runner'
 import { perch } from './opening'
+import { meanwhile, past } from './beep'
+import { around, ground } from './shots'
 
 const v = new T.Vector3()
 export const treeish = (id: string) =>
@@ -265,10 +268,24 @@ export function* bram(d: Director): Beat {
       (function* () {
         yield d.say('h1')
         yield d.say('h2')
-        yield 0.7
-        d.sound?.beep('ask')
-        yield 0.9
-        yield d.say('h3')
+        yield 0.25
+        // It has seen the back of his head.
+        const b = g.saucer.pilot
+        yield meanwhile(d, p, function* () {
+          b.do('stare', { seconds: 4.4 })
+          yield 0.8
+          b.peek(past(d, -1), 0.7)
+          yield 0.85
+          b.peek(past(d, 1), 0.7)
+          yield 0.6
+          f.express('worried')
+          yield d.say('h3', { tail: 0.1 })
+          b.blink()
+          yield 0.45
+          b.do('nods')
+          d.sound?.beep('yes')
+          yield 1.15
+        })
         yield d.say('h4')
       })(),
     )
@@ -332,13 +349,63 @@ export function* bram(d: Director): Beat {
         d.mark('mane')
         yield 0.7
         f.express('bliss')
-        g.rig.frame({ ...portrait, yaw: Math.PI * 2, dist: 2.8, pitch: 0.06, pace: 0.85 })
-        // A breeze in it.
-        const u = p.living.view.uniforms.uGust.value
-        d.runner.run(breeze(u))
-        yield 1.7
-        yield d.say('h5')
-        yield 0.4
+        // As seen on television: golden light, a wind machine, and somebody with a harp.
+        const e = d.sound?.engine
+        const on = (lon: number, lat: number, r: number) =>
+          ground(p).localToWorld(new T.Vector3(...fromLonLat(lon, lat)).multiplyScalar(r))
+        d.runner.run(breeze(p.living.view.uniforms.uGust.value, 8, 0.55))
+        const day = Math.floor(p.living.phase)
+        yield d.crane(function* (crane) {
+          crane.loose = 0.2
+          let k = 0
+          const light = d.runner.run((dt) => {
+            k += dt / 4.2
+            // The sun goes down behind it, for as long as this takes.
+            p.living.phase = day + 0.8 + 0.055 * Math.min(1, k)
+            p.hold = p.living.phase % 1
+            return false
+          })
+          crane.cut((): Pose => {
+            const q = Math.min(1, k)
+            const at = on(lerp(3.74, 3.6, q), lerp(0.47, 0.17, q), lerp(1.37, 1.215, q))
+            const to = on(lerp(3.04, 3.12, q), 0.3, lerp(1.1, 1.13, q))
+            return {
+              at,
+              to,
+              up: on(Math.PI, 0.3, 1).sub(p.position).normalize(),
+              fov: lerp(44, 50, q),
+              aperture: 0.022,
+              focus: at.distanceTo(to) * 0.8,
+            }
+          })
+          for (let i = 0; i < 22; i++)
+            e?.play('harp', { note: [50, 55, 59, 62, 64, 67, 71, 74, 76, 79, 83][i % 11] + (i > 10 ? 12 : 0), at: e.now + i * 0.085 + (i > 10 ? 1.1 : 0), gain: 0.2, bus: 'things', room: 0.7, pan: -0.4 + i / 27 }) // prettier-ignore
+          yield 1.2
+          const said = d.runner.run(d.talk.say('h5'))
+          yield d.upto('h5', 7, 0.12)
+          light.stop()
+          // And the face that goes with it.
+          p.living.phase = day + DAY
+          p.hold = DAY
+          crane.cut(
+            around(
+              p,
+              { yaw: -1.02, pitch: 0.12, dist: 2.75, aim: [0, -0.12, 0], fov: 40 },
+              { yaw: -0.34, pitch: 0.05, dist: 2.7, aim: [0, -0.2, 0] },
+              2.6,
+            ),
+          )
+          yield () => said.done
+          // Ting.
+          f.express('happy', { lidL: -1.2, smile: 0.4, open: 0.12 })
+          yield 0.3
+          const at = new T.Vector3(...fromLonLat(-0.07, p.living.who.face.mouth.y + 0.05)).multiplyScalar(
+            1.13,
+          )
+          for (const [size, spin] of [[0.075, 0.5], [0.04, -1.2]]) p.sparks.emit({ at, kind: 'star', colour: '#ffffff', size, spin, life: 0.7, power: 2.2 }) // prettier-ignore
+          e?.play('triangle', { gain: 0.4, bus: 'effects', room: 0.6 })
+          yield 1.05
+        })
       })(),
     )
     d.energy(0.58)
@@ -384,8 +451,7 @@ export function* bram(d: Director): Beat {
     )
     d.energy(0.75)
     yield d.beat(BAR, 1.5)
-    yield BAR
-    yield d.aside(p, 't4')
+    yield ride(d, p)
   })
 
   // ---- the song
@@ -400,16 +466,29 @@ export function* bram(d: Director): Beat {
         d.energy(0.34)
         joins(d, 'bram', 1)
         yield d.cue(0, 0.5)
-        g.rig.frame({ dist: 2.7, fov: 34, pace: 0.28 })
         // Two bars of him, and two of nobody.
-        yield BAR * 2 + 0.5
-        f.express('curious')
-        yield 1.1
-        yield d.say('s3')
-        yield 0.8
-        f.express('sad')
-        yield d.say('s4')
-        yield 0.5
+        yield d.crane(function* (crane) {
+          crane.cut(around(p, { yaw: -0.72, pitch: -0.08, dist: 2.9, aim: [-0.06, -0.12, 0], fov: 36 }, { yaw: -0.36, pitch: 0, dist: 2.5 }, 6)) // prettier-ignore
+          yield BAR * 2 + 0.1
+          // There is a good deal of room next to him.
+          const gap = p.living.ground.localToWorld(new T.Vector3(4.4, 0.1, 2.2))
+          crane.cut(around(p, { yaw: -0.12, pitch: 0.05, dist: 7.6, aim: [2.05, -0.1, 0], fov: 38, soft: 0 }, { yaw: -0.2, pitch: 0.04, dist: 7.1 }, 14)) // prettier-ignore
+          yield 0.7
+          f.looking = true
+          f.lookAt.copy(gap)
+          f.express('curious')
+          yield 1
+          yield d.say('s3')
+          yield 1
+          f.express('sad')
+          yield d.say('s4')
+          yield 0.9
+          f.looking = false
+        })
+        g.rig.cut({ dist: 2.75, fov: 34 })
+        g.rig.frame({ dist: 2.6, fov: 34, pace: 0.24 })
+        f.express('tender')
+        yield 0.35
         yield d.say('s5')
         // Look up.
         d.sunward(p)
@@ -428,6 +507,71 @@ export function* bram(d: Director): Beat {
     yield 0.8
     yield d.say('s9')
   })
+}
+
+/** Once round the world with whatever is going round it, and then somewhere he can see it go by. */
+function* ride(d: Director, p: Place): Beat {
+  const g = d.game,
+    f = p.living.face,
+    G = p.living.ground
+  const big = () => [...p.orbiting].sort((a, b) => b.size - a.size)[0]
+  if (!big()) return yield d.aside(p, 't4')
+  /** The nearest to the end of his nose. */
+  const next = () => [...p.orbiting].sort((a, b) => b.pos.z - a.pos.z)[0]
+  const fast = new T.Vector3()
+  yield d.scene(
+    p,
+    {},
+    (function* () {
+      d.cut(p, {}, 0.4, false)
+      f.looking = true
+      const eyes = d.runner.run(() => {
+        const t = next()
+        if (t) G.localToWorld(f.lookAt.copy(t.pos))
+        return false
+      })
+      yield d.crane(function* (crane) {
+        crane.loose = 0
+        if (!g.save.options.calm) {
+          const t = big()
+          crane.cut((): Pose => {
+            // Outside it, looking in, so that he goes past behind.
+            const r = t.pos.length()
+            fast.set(t.pos.z, 0, -t.pos.x).normalize()
+            const at = t.pos.clone().multiplyScalar(1 + 0.62 / r).addScaledVector(fast, 0.16) // prettier-ignore
+            at.y += 0.2
+            const to = t.pos.clone().multiplyScalar(0.72).addScaledVector(fast, -0.06)
+            G.localToWorld(at)
+            G.localToWorld(to)
+            return { at, to, fov: 58, aperture: 0.02, focus: 0.66 * p.living.size }
+          })
+          yield d.beat(BAR, 1.2)
+        }
+        f.express('delight')
+        // Right beside the road.
+        const { u, v: w, radius } = big().ring!
+        const towards = new T.Vector3(Math.sin(0.16), 0, Math.cos(0.16))
+        const angle = Math.atan2(w.dot(towards), u.dot(towards))
+        const kerb = new T.Vector3().addScaledVector(u, Math.cos(angle)).addScaledVector(w, Math.sin(angle)).multiplyScalar(radius) // prettier-ignore
+        const since = g.time
+        crane.cut((): Pose => {
+          const k = Math.min(1, (g.time - since) / 5)
+          const at = kerb.clone().multiplyScalar(1 + (0.62 - 0.1 * k) / radius)
+          at.y += 0.13
+          const to = new T.Vector3(0.1, -0.13, 0.55)
+          G.localToWorld(at)
+          G.localToWorld(to)
+          return { at, to, fov: 60, aperture: 0.03, focus: at.distanceTo(p.position) - 0.96 * p.living.size }
+        })
+        yield 0.35
+        yield d.say('t4')
+        yield d.beat(BAR, 0.6)
+      })
+      eyes.stop()
+      f.looking = false
+    })(),
+    { light: 0.4 },
+  )
 }
 
 /** The sun comes over and everything standing in the way of it sings. */

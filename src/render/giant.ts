@@ -1,7 +1,8 @@
 /** Somebody we have met before, only more so. */
 import * as T from 'three'
-import { clamp, ease, lerp, Spring, TAU } from '../core/util'
-import { drawButton } from '../play/saucer'
+import { clamp, ease, Spring } from '../core/util'
+import { mitten, Sleeve } from './arms'
+import { drawButton } from '../play/pilot'
 import { bigMaterial, type Big, type BigLight } from './big'
 import { Kit, type XYZ } from './kit'
 
@@ -18,67 +19,6 @@ const SHOULDER = new T.Vector3(0.2, 0.42, 0.02)
 const NECK = new T.Vector3(0, 0.53, 0.01)
 /** The middle of the head, from the neck. */
 const MID: XYZ = [0, 0.2, 0.01]
-
-/** An arm of a coat. */
-class Sleeve {
-  readonly mesh: T.Mesh<T.BufferGeometry, Big>
-  private readonly n = 22
-  private readonly m = 26
-  constructor(material: Big, colour: string) {
-    const count = (this.n + 1) * (this.m + 1)
-    const g = new T.BufferGeometry()
-    for (const k of ['position', 'normal'])
-      g.setAttribute(k, new T.BufferAttribute(new Float32Array(count * 3), 3).setUsage(T.DynamicDrawUsage))
-    const c = new T.Color(colour),
-      col = new Float32Array(count * 3),
-      fx = new Float32Array(count * 4)
-    for (let i = 0; i < count; i++) {
-      c.toArray(col, i * 3)
-      fx.set([0, cloth.gloss, 0, cloth.soft], i * 4)
-    }
-    g.setAttribute('color', new T.BufferAttribute(col, 3))
-    g.setAttribute('aFx', new T.BufferAttribute(fx, 4))
-    g.setAttribute('aFace', new T.BufferAttribute(new Float32Array(count * 4), 4))
-    const ix: number[] = []
-    for (let i = 0; i < this.n; i++)
-      for (let j = 0; j < this.m; j++) {
-        const a = i * (this.m + 1) + j,
-          b = a + this.m + 1
-        ix.push(a, a + 1, b, a + 1, b + 1, b)
-      }
-    g.setIndex(ix)
-    this.mesh = new T.Mesh(g, material)
-    this.mesh.frustumCulled = false
-  }
-  lay(a: T.Vector3, elbow: T.Vector3, b: T.Vector3) {
-    const curve = new T.QuadraticBezierCurve3(a.clone(), elbow.clone(), b.clone())
-    const p = this.mesh.geometry.getAttribute('position') as T.BufferAttribute,
-      q = this.mesh.geometry.getAttribute('normal') as T.BufferAttribute
-    const t = new T.Vector3(),
-      side = new T.Vector3(1, 0, 0),
-      up = new T.Vector3()
-    for (let i = 0; i <= this.n; i++) {
-      const k = i / this.n
-      curve.getPoint(k, va)
-      curve.getTangent(k, t)
-      side.addScaledVector(t, -side.dot(t)).normalize()
-      up.crossVectors(t, side)
-      // Baggy, with a few creases at the elbow, and turned back at the wrist.
-      const crease = 0.004 * Math.sin(k * 41) * Math.sin(k * Math.PI)
-      const cuff = k > 0.9 ? 0.009 : 0
-      const end = i === this.n ? 0.7 : 1
-      const r = (lerp(0.092, 0.072, k) + crease + cuff) * end
-      for (let j = 0; j <= this.m; j++) {
-        const u = (j / this.m) * TAU
-        vb.copy(side).multiplyScalar(Math.cos(u)).addScaledVector(up, Math.sin(u))
-        const at = i * (this.m + 1) + j
-        p.setXYZ(at, va.x + vb.x * r, va.y + vb.y * r, va.z + vb.z * r)
-        q.setXYZ(at, vb.x, vb.y, vb.z)
-      }
-    }
-    p.needsUpdate = q.needsUpdate = true
-  }
-}
 
 export class Giant {
   /** Stands with its feet here, looking along +Z. */
@@ -271,7 +211,7 @@ export class Giant {
     this.head.add(this.wire)
 
     const knit = () => bigMaterial(light, { kind: 'cloth', grain: 0.0032, pale: 0.9 })
-    this.sleeves = [new Sleeve(knit(), colour), new Sleeve(knit(), colour)]
+    this.sleeves = [new Sleeve(knit(), colour, cloth), new Sleeve(knit(), colour, cloth)]
     this.hands = [new T.Group(), new T.Group()]
     this.reach = [new T.Vector3(), new T.Vector3()]
     for (const [i, s] of [1, -1].entries()) {
@@ -373,40 +313,6 @@ export class Giant {
     this.talking.visible = this.quiet < 0.25
     this.smile.visible = !this.talking.visible
   }
-}
-/** Good for holding things. `s` says which side the thumb is on. */
-function mitten(s: number) {
-  const k = new Kit(68)
-  const g = new T.SphereGeometry(1, 96, 64)
-  const p = g.getAttribute('position')
-  for (let i = 0; i < p.count; i++) {
-    let x = p.getX(i),
-      y = p.getY(i),
-      z = p.getZ(i)
-    // Flat on top, and hollow in the middle, so that nothing rolls off.
-    const r = Math.min(1, Math.hypot(x, z))
-    if (y > 0) y = y * 0.36 - 0.24 * (1 - r * r) ** 2 * y
-    else y *= 0.72
-    // Longer towards the fingers.
-    z *= z > 0 ? 1.28 : 0.98
-    p.setXYZ(i, x * 0.086, y * 0.086, z * 0.086)
-  }
-  g.computeVertexNormals()
-  k.add(g, skin, [0, 0, 0.016], [0, 0, 0], linen)
-  k.rope(skin, [[-s * 0.055, -0.012, 0.0], [-s * 0.098, 0.004, 0.026], [-s * 0.112, 0.022, 0.062]], 0.032, 0.026, linen, 26, 24) // prettier-ignore
-  k.ball(skin, [-s * 0.112, 0.022, 0.062], 0.0262, [1, 1, 1], linen, 3)
-  // Sewn round the edge.
-  for (let i = 0; i < 46; i++) {
-    const a = (i / 46) * TAU,
-      x = Math.sin(a),
-      z = Math.cos(a)
-    if (-s * x > 0.55 && z > -0.5 && z < 0.55) continue
-    const zz = z * (z > 0 ? 1.28 : 0.98)
-    k.at([x * 0.0868, -0.004, 0.016 + zz * 0.0868], [0, Math.atan2(x * (z > 0 ? 1.28 : 0.98), z), 0], 1, () =>
-      k.ball('#e0a45c', [0, 0, 0], 0.0019, [2.4, 1, 0.8], { soft: 0.6 }, 0.6),
-    )
-  }
-  return k.geometry()
 }
 const va = new T.Vector3(),
   vb = new T.Vector3(),

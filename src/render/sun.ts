@@ -39,19 +39,29 @@ export class Sun extends T.Group {
             vec3 n = normalize(vP);
             vec3 V = normalize(cameraPosition - vW);
             float mu = max(dot(normalize(vW), V), 0.0);
-            vec3 q = n * 3.2;
             float t = uTime * 0.05;
-            float w1 = snoise(q * 0.9 + vec3(t, 0.0, -t));
-            float cells = snoise(q * 2.6 + w1 * 0.9 + vec3(0.0, t * 1.7, 0.0));
-            float fine = snoise(q * 7.5 + cells * 0.7 - t * 2.0);
-            float fil = pow(1.0 - abs(snoise(q * 1.7 + w1 * 1.4 + t)), 4.0);
-            float hot = 0.52 + 0.22 * cells + 0.12 * fine + 0.32 * fil;
-            float limb = pow(mu, 0.55);
-            vec3 low = mix(vec3(0.95, 0.20, 0.03), vec3(1.0, 0.42, 0.06), uAwake);
-            vec3 high = mix(vec3(1.0, 0.62, 0.16), vec3(1.0, 0.90, 0.52), uAwake);
-            vec3 col = mix(low, high, clamp(hot * (0.45 + 0.75 * limb), 0.0, 1.2));
-            col *= mix(1.45, 5.2, uAwake) * (0.35 + 0.75 * limb);
-            col += vec3(1.0, 0.35, 0.08) * pow(1.0 - mu, 3.0) * mix(1.2, 3.0, uAwake);
+            float wake = smoothstep(0.24, 1.0, uAwake);
+            // Stirred, not shaken: the pattern is pushed about by a slower one.
+            vec3 q = n * 2.3;
+            vec3 w = vec3(snoise(q + vec3(0.0, t, 3.1)), snoise(q * 1.1 + vec3(5.2, -t, 1.3)), snoise(q * 0.9 + vec3(1.7, 9.2, t)));
+            float drift = snoise(q * 0.8 + w * 0.6 + t * 0.6);
+            float vein = 1.0 - abs(snoise(q * 1.7 + w * 1.1 - t));
+            float thread = 1.0 - abs(snoise(q * 4.6 + w * 1.9 + t * 1.6));
+            float grain = snoise(q * 13.0 + w * 2.0 - t * 5.0);
+            // She breathes, very slowly, and glows a little brighter when she does.
+            float breath = 0.5 + 0.5 * sin(uTime * 0.85 + drift * 0.9);
+            float hot = 0.30 + 0.20 * drift + 0.34 * pow(vein, 3.0) + 0.26 * pow(thread, 4.0) + 0.05 * grain;
+            hot += mix(0.10 * breath - 0.01, 0.20, wake);
+            // The middle of her is nearer, and hotter.
+            float limb = pow(mu, 0.62);
+            hot *= 0.50 + 0.72 * limb;
+            vec3 ember = mix(vec3(0.13, 0.008, 0.003), vec3(0.88, 0.120, 0.005), smoothstep(0.08, 0.46, hot));
+            ember = mix(ember, vec3(1.75, 0.52, 0.045), smoothstep(0.40, 0.72, hot));
+            ember = mix(ember, vec3(3.30, 1.75, 0.42), smoothstep(0.68, 1.0, hot));
+            vec3 day = mix(vec3(2.5, 0.86, 0.02), vec3(4.7, 3.8, 0.50), smoothstep(0.15, 0.95, hot));
+            vec3 col = mix(ember, day, wake);
+            // Her edges are the part that is still on fire.
+            col += vec3(2.1, 0.46, 0.03) * pow(1.0 - mu, 3.6) * mix(0.8, 1.6, wake);
             gl_FragColor = vec4(col, 1.0);
           }`,
       }),

@@ -10,6 +10,7 @@ import type { Aurora } from '../render/aurora'
 import type { Button } from '../render/button'
 import { Fireworks, type Shape } from '../render/fireworks'
 import { Sparks } from '../render/fx'
+import { meanwhile, you, type Meanwhile } from './beep'
 import { joins } from './bram'
 import type { Company } from './company'
 import type { Director } from './director'
@@ -668,7 +669,31 @@ function* waking(s: Stage): Beat {
       P('honey').living.face.express('shock')
       yield 0.55
       yield d.say('w9')
-      yield 0.45
+      yield 0.25
+      // One of them has been missing since before anybody can remember.
+      const wide: Meanwhile = { off: 2.9, side: -0.1, up: -0.62, yaw: 0.16, pitch: 0.06, dist: 2.15, low: 0.62, fov: 50, size: 0.07, fill: 0.55, soft: 0.1 } // prettier-ignore
+      const lens = { ...wide }
+      yield meanwhile(
+        d,
+        sun,
+        function* () {
+          const b = g.saucer.pilot
+          b.temper = 'awe'
+          b.turned = false
+          yield 1.2
+          b.turned = true
+          b.do('missing')
+          yield 0.75
+          Object.assign(lens, { dist: 1.5, low: 0.55, pitch: 0.16, fov: 30, soft: 0.16, yaw: 0.05 })
+          yield 1.35
+          Object.assign(lens, wide)
+          yield 0.35
+          you(d, 1.1)
+          yield 1.15
+          b.temper = 'calm'
+        },
+        lens,
+      )
       her.yaw.to = Math.PI - 0.4
       crane.cut(around(P('rose'), { yaw: -0.3, pitch: 0.02, dist: 3.2, aim: [0, -0.24, 0], fov: 38 }, { yaw: -0.16, pitch: 0.02, dist: 2.9 }, 5)) // prettier-ignore
       P('rose').living.face.express('shock')

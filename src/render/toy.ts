@@ -4,12 +4,29 @@
  *
  * Vertex attributes: position, normal, color (linear) and
  *   aFx = (glow, gloss, sway, softness). glow: 0..1 always lit, 1..2 lit at night only.
- *   aFace = centre xyz and what it is: 0 body, 1 eye, 2 mouth, 3 turns like a sail, 4 turns like a carousel.
+ *   aFace = centre xyz and what it is: 0 body, 1 eye, 2 mouth, 3 turns like a sail, 4 turns like a carousel,
+ *           6..7 a lamp, one of a ring of them.
  */
 import * as T from 'three'
 import { COMMON_GLSL } from '../tinyplanet/render/shaders/common'
 import { NOISE_GLSL } from '../tinyplanet/render/shaders/noise'
 import type { QualityDefines } from '../tinyplanet/render/quality'
+import { WEAVE_GLSL } from './big'
+
+/** Whoever is in the neighbourhood, seen in something shiny: a small round world with its own morning and evening. */
+export const MIRROR_GLSL = /* glsl */ `
+vec3 mirrored(vec3 P, vec3 R, vec3 air, vec3 ground) {
+  vec3 o = P - uPlanetCenter;
+  float r2 = uPlanetRadius * uPlanetRadius;
+  float b = dot(o, R), h = b * b - dot(o, o) + r2;
+  float hit = smoothstep(-0.015 * r2, 0.03 * r2, h) * smoothstep(0.05, -0.05, b / uPlanetRadius);
+  vec3 n = normalize(o + R * (-b - sqrt(max(h, 0.0))));
+  float day = dot(n, uSunDir);
+  vec3 land = ground * (uSunColor * max(day, 0.0) * 0.36 + uSkyLight * smoothstep(-0.3, 0.6, day) * 0.8 + uAmbient);
+  // The air round the edge of it.
+  float edge = exp(-abs(h) / r2 * 9.0) * smoothstep(0.2, -0.2, b / uPlanetRadius);
+  return mix(air, land, hit) + uSkyLight * edge * 1.3 * smoothstep(-0.3, 0.5, dot(normalize(o + R * -b), uSunDir));
+}`
 
 const VERT = /* glsl */ `
 attribute vec4 aFx;
@@ -21,21 +38,25 @@ varying vec3 vNormal;
 varying vec3 vColor2;
 varying vec3 vLocal;
 varying vec4 vFx;
+#ifdef LAMPS
+varying float vLamp;
+#endif
 
 void main() {
   vec3 pos = position;
   vec3 nor = normal;
-  if (aFace.w > 2.5) {
+  if (aFace.w > 2.5 && aFace.w < 4.5) {
     float a = (uTime + uObj.x * 0.4) * (aFace.w < 3.5 ? 0.9 : 1.2) + uObj.w * 6.0;
     float c = cos(a), s = sin(a);
     vec3 d = pos - aFace.xyz;
     if (aFace.w < 3.5) { d.xy = mat2(c, s, -s, c) * d.xy; nor.xy = mat2(c, s, -s, c) * nor.xy; }
     else { d.xz = mat2(c, s, -s, c) * d.xz; nor.xz = mat2(c, s, -s, c) * nor.xz; }
     pos = aFace.xyz + d;
-  } else if (aFace.w > 0.5) {
+  } else if (aFace.w > 0.5 && aFace.w < 2.5) {
     // aFace.xyz is the centre of this eye or mouth.
     vec3 d = pos - aFace.xyz;
-    if (aFace.w < 1.5) d.y *= 1.0 - 0.93 * uObj.y;
+    // Less than nothing is wide open.
+    if (aFace.w < 1.5) d.xy *= vec2(1.0 - 0.6 * min(uObj.y, 0.0), 1.0 - 0.93 * uObj.y);
     else d *= vec3(1.0 - 0.18 * uObj.x, 0.32 + 1.5 * uObj.x, 1.0);
     pos = aFace.xyz + d;
   }
@@ -50,6 +71,13 @@ void main() {
   vec4 wp = m * vec4(pos, 1.0);
   vWorldPos = wp.xyz;
   vLocal = position;
+#ifdef LAMPS
+  vLamp = aFace.w > 5.5 ? aFace.w - 6.0 : -1.0;
+#endif
+#ifdef WOVEN
+  // Sleeves remember where they were cut from.
+  if (aFace.w < 0.5 && aFace.y > 0.5) vLocal = aFace.xyz;
+#endif
   vNormal = normalize(mat3(m) * nor);
   vColor2 = color;
 #ifdef USE_INSTANCING_COLOR
@@ -71,11 +99,34 @@ uniform float uLift;   // extra fill light, for close-ups
 #ifdef GILT
 uniform float uGilt;   // solid gold
 #endif
+#ifdef MIRROR
+uniform vec3 uGround;  // the colour of whoever is below
+#endif
+#ifdef LAMPS
+uniform vec4 uChase;   // how far round it has got, how much of a hurry it is in, all of them at once
+varying float vLamp;
+#endif
+#ifdef WOVEN
+uniform float uGrain;  // the size of one thread
+uniform float uScale;  // and of whoever is wearing it
+${WEAVE_GLSL}
+vec3 bent(vec3 P, vec3 N, float h, float k) {
+  vec3 px = dFdx(P), py = dFdy(P);
+  vec3 r1 = cross(py, N), r2 = cross(N, px);
+  float det = dot(px, r1);
+  vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+  return normalize(abs(det) * N - k * g);
+}
+#endif
 varying vec3 vWorldPos;
 varying vec3 vNormal;
 varying vec3 vColor2;
 varying vec3 vLocal;
 varying vec4 vFx;
+
+#ifdef MIRROR
+${MIRROR_GLSL}
+#endif
 
 void main() {
   vec3 N = normalize(vNormal);
@@ -100,6 +151,21 @@ void main() {
   vec3 base = vColor2 * uTint;
   float soft = vFx.w;
   float gloss = vFx.y;
+#ifdef WOVEN
+  if (soft > 0.3) {
+    float fine = 1.0 - smoothstep(0.28, 0.85, length(fwidth(vLocal)) / uGrain);
+    vec3 an = abs(normalize(cross(dFdx(vLocal), dFdy(vLocal))));
+    vec2 q = an.z > max(an.x, an.y) ? vLocal.xy : an.x > an.y ? vLocal.zy : vLocal.xz;
+    if (fine > 0.0) {
+      vec3 k = weave(q / uGrain);
+      // Wool shows its threads. Linen only just.
+      float rough = smoothstep(0.7, 0.75, soft) * 0.55 + 0.45;
+      N = bent(vWorldPos, N, k.z * uGrain * uScale, 0.55 * fine * rough);
+      base *= mix(1.0, 0.72 + 0.42 * k.z, fine * rough);
+    }
+    base *= 0.95 + 0.1 * snoise(vLocal * 5.0);
+  }
+#endif
   float NdotL = dot(N, L);
   float diff = max(NdotL, 0.0);
   diff = mix(diff, 0.72 * diff + 0.28 * smoothstep(-0.7, 0.8, NdotL), 0.35 + 0.65 * soft);
@@ -121,7 +187,12 @@ void main() {
     vec3 R = reflect(-V, N);
     float horizon = smoothstep(-0.2, 0.55, dot(R, up));
     float fres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
-    col += (sky * 1.5 + ambient) * horizon * fres * gloss;
+    vec3 around = (sky * 1.5 + ambient) * horizon;
+#ifdef MIRROR
+    around = mirrored(vWorldPos, R, around, uGround);
+    fres = 0.10 + 0.90 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
+#endif
+    col += around * fres * gloss;
     // A soft window of studio light keeps glossy things alive from any side.
     vec3 rv = (viewMatrix * vec4(R, 0.0)).xyz;
     vec2 w = abs(rv.xy - vec2(-0.42, 0.52)) - vec2(0.12, 0.10);
@@ -143,6 +214,13 @@ void main() {
 #endif
   float night = 1.0 - smoothstep(-0.18, 0.06, sunDot);
   float glow = vFx.x > 1.0 ? (vFx.x - 1.0) * (0.06 + night) : vFx.x;
+#ifdef LAMPS
+  if (vLamp >= 0.0) {
+    // Round and round, with a tail, and faster the harder it is working.
+    float tail = exp(-5.0 * fract(2.0 * (uChase.x - vLamp)));
+    glow *= mix(0.62, 0.16 + 1.9 * tail, uChase.y) + uChase.z;
+  }
+#endif
   col += base * glow * 3.2;
   // Warmth: a flush of gold as the dawn line passes through and the thing sings.
   float warm = uObj.z;
@@ -171,6 +249,12 @@ export interface ToyOptions {
   ghost?: boolean
   /** Might turn out to be solid gold. */
   gilt?: boolean
+  /** So well polished that everybody can see themselves in it. */
+  mirror?: boolean
+  /** Has a ring of lamps. */
+  lamps?: boolean
+  /** Cloth, with threads this size. */
+  woven?: number
   name?: string
 }
 
@@ -181,6 +265,12 @@ export type Toy = T.ShaderMaterial & {
     uTint: T.IUniform<T.Color>
     uInside: T.IUniform<number>
     uLift: T.IUniform<number>
+    /** Only for things that shine. */
+    uGround: T.IUniform<T.Color>
+    /** Only for things with lamps. */
+    uChase: T.IUniform<T.Vector4>
+    /** Only for cloth. */
+    uScale: T.IUniform<number>
   }
 }
 
@@ -191,7 +281,14 @@ export function toyMaterial(
 ): Toy {
   return new T.ShaderMaterial({
     name: o.name ?? 'Toy',
-    defines: { ...quality, ...(o.ghost ? { GHOST: '' } : {}), ...(o.gilt ? { GILT: '' } : {}) },
+    defines: {
+      ...quality,
+      ...(o.ghost ? { GHOST: '' } : {}),
+      ...(o.gilt ? { GILT: '' } : {}),
+      ...(o.mirror ? { MIRROR: '' } : {}),
+      ...(o.lamps ? { LAMPS: '' } : {}),
+      ...(o.woven ? { WOVEN: '' } : {}),
+    },
     uniforms: {
       ...shared,
       uObj: { value: new T.Vector4(0, 0, 0, 0) },
@@ -200,6 +297,9 @@ export function toyMaterial(
       uInside: { value: o.inside ? 1 : 0 },
       uLift: { value: 0 },
       ...(o.gilt ? { uGilt: { value: 0 } } : {}),
+      ...(o.mirror ? { uGround: { value: new T.Color('#6fae45') } } : {}),
+      ...(o.lamps ? { uChase: { value: new T.Vector4(0, 0, 0, 0) } } : {}),
+      ...(o.woven ? { uGrain: { value: o.woven }, uScale: { value: 1 } } : {}),
     },
     vertexShader: VERT,
     fragmentShader: FRAG,
