@@ -41,10 +41,20 @@ export interface MoonResult {
   speedFactor: number;
 }
 
+/**
+ * Optional hand-shaping of a generated world. Directions are unit vectors in planet space.
+ * Heights are terrain units; `lift` is a displacement in planet radii that moves the ground without
+ * changing its climate (a hill that stays grassy, a hollow that does not fill with sea).
+ */
+export interface Sculpt {
+  shape(x: number, y: number, z: number, out: { height: number; rock: number; lift: number }): void;
+  climate?(x: number, y: number, z: number, out: { temp: number; moist: number }): void;
+}
+
 /** Arc length of one icosphere edge at frequency 1. */
 const ICO_EDGE_ARC = 1.1071487;
 
-export function generateTerrain(s: ShapeParams, preview = false, frequencyOverride?: number): TerrainResult {
+export function generateTerrain(s: ShapeParams, preview = false, frequencyOverride?: number, sculpt?: Sculpt): TerrainResult {
   let freq = frequencyOverride ?? terrainFrequency(s);
   if (preview && !s.lowPoly) freq = Math.min(freq, 56);
   const topo = buildIcosphere(freq);
@@ -127,6 +137,20 @@ export function generateTerrain(s: ShapeParams, preview = false, frequencyOverri
     }
   }
 
+  const lifts = new Float32Array(V);
+  if (sculpt) {
+    const out = { height: 0, rock: 0, lift: 0 };
+    for (let v = 0; v < V; v++) {
+      out.height = heights[v];
+      out.rock = rock[v];
+      out.lift = 0;
+      sculpt.shape(dirs[v * 3], dirs[v * 3 + 1], dirs[v * 3 + 2], out);
+      heights[v] = out.height;
+      rock[v] = out.rock;
+      lifts[v] = out.lift;
+    }
+  }
+
   // --- Climate --------------------------------------------------------------------------
   const temps = new Float32Array(V);
   const moist = new Float32Array(V);
@@ -146,12 +170,20 @@ export function generateTerrain(s: ShapeParams, preview = false, frequencyOverri
   const neighbors = buildNeighbors(V, topo.indices);
   const coast = coastDistance(V, neighbors, heights, s.seaLevel, s.hasOcean, ICO_EDGE_ARC / freq);
   const ao = cavityOcclusion(heights, neighbors, freq);
+  const climate = { temp: 0, moist: 0 };
   let landCount = 0;
   let minH = Infinity;
   let maxH = -Infinity;
   for (let v = 0; v < V; v++) {
     const near = s.hasOcean ? 1 - smoothstep(0, 0.42, coast[v]) : 0;
     moist[v] = clamp(moist[v] + 0.26 * near - 0.11, 0, 1);
+    if (sculpt?.climate) {
+      climate.temp = temps[v];
+      climate.moist = moist[v];
+      sculpt.climate(dirs[v * 3], dirs[v * 3 + 1], dirs[v * 3 + 2], climate);
+      temps[v] = climate.temp;
+      moist[v] = climate.moist;
+    }
     const h = heights[v];
     if (h > s.seaLevel || !s.hasOcean) landCount++;
     if (h < minH) minH = h;
@@ -163,7 +195,7 @@ export function generateTerrain(s: ShapeParams, preview = false, frequencyOverri
   const data = new Float32Array(V * 4);
   const relief = effectiveHeightScale(s);
   for (let v = 0; v < V; v++) {
-    const r = 1 + heights[v] * relief;
+    const r = 1 + heights[v] * relief + lifts[v];
     positions[v * 3] = dirs[v * 3] * r;
     positions[v * 3 + 1] = dirs[v * 3 + 1] * r;
     positions[v * 3 + 2] = dirs[v * 3 + 2] * r;

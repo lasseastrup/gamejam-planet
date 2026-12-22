@@ -560,11 +560,16 @@ const TRUNK = {
 const WALLS = ['#f1e4cb', '#f7f3ea', '#ecd7b4', '#e2e7e9', '#f2dccd', '#efe3b8'].map(hexToLinear);
 const CHAPEL_WALL = hexToLinear('#ece8df');
 
+/** Where props may grow: 0 = never here, 1 = as the climate decides, above 1 = denser. */
+export type PropMask = (x: number, y: number, z: number, kind: 'house' | 'tree' | 'rock' | 'bush') => number;
+
 /**
  * Place props on a terrain mesh.
  * @param maxInstances total budget across all prop kinds (quality dependent)
+ * @param mask optional density control, e.g. to keep an area clear
  */
-export function placeProps(mesh: SurfaceMesh, p: PlanetParams, maxInstances: number): PropPlacement {
+export function placeProps(mesh: SurfaceMesh, p: PlanetParams, maxInstances: number, mask?: PropMask): PropPlacement {
+  const allow = (s: Sample, kind: Parameters<PropMask>[3]) => (mask ? mask(s.rx, s.ry, s.rz, kind) : 1);
   const builders = new Map<PropKind, SetBuilder>(PROP_KINDS.map((k) => [k, new SetBuilder(k)]));
   const villages: Sample[] = [];
   const result = (radius = 0): PropPlacement => ({
@@ -602,6 +607,7 @@ export function placeProps(mesh: SurfaceMesh, p: PlanetParams, maxInstances: num
     for (const s of pool) {
       if (villages.length >= wanted) break;
       if (!isLand(s, 0.03) || s.slope > 0.1 || s.rock > 0.35 || s.elev > 0.45) continue;
+      if (allow(s, 'house') <= 0) continue;
       if (villages.some((v) => dist2(v, s) < (villageR * 3.2) ** 2)) continue;
       villages.push(s);
     }
@@ -640,6 +646,7 @@ export function placeProps(mesh: SurfaceMesh, p: PlanetParams, maxInstances: num
       for (const { s, d } of cands) {
         if (placed >= target || budget <= 0) break;
         if (!isLand(s, 0.025) || s.slope > 0.16 || s.rock > 0.5) continue;
+        if (allow(s, 'house') <= 0) continue;
         const r = new Rng(s.seed);
         // Town houses near the square, long houses and cottages further out.
         const pick = r.next();
@@ -710,6 +717,7 @@ export function placeProps(mesh: SurfaceMesh, p: PlanetParams, maxInstances: num
           variant = pick < birch ? 1 : pick < 0.86 ? 0 : 2;
         }
       }
+      if (mask) prob *= allow(s, 'tree');
       if (rng.next() > prob) continue;
 
       const sizeJitter = 0.75 + rng.next() * 0.5;
@@ -764,7 +772,7 @@ export function placeProps(mesh: SurfaceMesh, p: PlanetParams, maxInstances: num
       const desert = (1 - smoothstep(0.1, 0.25, s.moist)) * smoothstep(0.55, 0.75, s.temp);
       const prob =
         p.rocks * (0.04 + 0.5 * smoothstep(0.3, 0.85, s.rock) + 0.4 * smoothstep(0.12, 0.3, s.slope) + 0.3 * desert);
-      if (rockRng.next() > prob * 0.6) continue;
+      if (rockRng.next() > prob * 0.6 * allow(s, 'rock')) continue;
       const pick = rockRng.next();
       const variant = pick < 0.5 ? 0 : pick < 0.82 ? 1 : 2;
       const rs = scale * (0.35 + rockRng.next() * 0.55);
@@ -796,6 +804,7 @@ export function placeProps(mesh: SurfaceMesh, p: PlanetParams, maxInstances: num
       let prob = p.trees * 0.4 * smoothstep(-0.3, 0.05, near) * wet;
       if (nearVillage(s, 1.55)) prob = p.trees * 0.12 * wet;
       prob *= (1 - smoothstep(0.18, 0.32, s.slope)) * (1 - smoothstep(0.4, 0.8, s.rock));
+      if (mask) prob *= allow(s, 'bush');
       if (r.next() > prob) continue;
       const bs = scale * (0.38 + r.next() * 0.25);
       if (!grid.isFree(s.x, s.y, s.z, bs * 0.45)) continue;

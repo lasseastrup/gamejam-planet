@@ -60,6 +60,13 @@ export interface SharedUniforms {
   uShadowMap: THREE.IUniform<THREE.Texture | null>;
   uShadowMatrix: THREE.IUniform<THREE.Matrix4>;
   uShadowTexel: THREE.IUniform<THREE.Vector2>;
+  /** Tide: planet-local direction the sea leans towards, and how far (terrain units). */
+  uTide: THREE.IUniform<THREE.Vector4>;
+  /** Line of dawn: spin axis (world) and brightness. */
+  uDawn: THREE.IUniform<THREE.Vector4>;
+  /** Brightness of the musical staff drawn on the ground. */
+  uStaff: THREE.IUniform<number>;
+  uSlant: THREE.IUniform<number>;
 }
 
 function createSharedUniforms(): SharedUniforms {
@@ -104,6 +111,10 @@ function createSharedUniforms(): SharedUniforms {
     uShadowMap: { value: null },
     uShadowMatrix: { value: new THREE.Matrix4() },
     uShadowTexel: { value: new THREE.Vector2(1 / 1024, 0.002) },
+    uTide: { value: new THREE.Vector4(0, 0, 1, 0) },
+    uDawn: { value: new THREE.Vector4(0, 1, 0, 0) },
+    uStaff: { value: 0 },
+    uSlant: { value: 0 },
   };
 }
 
@@ -132,19 +143,24 @@ export class PlanetView {
   readonly ringFront: THREE.Mesh;
   readonly aurora: THREE.Mesh;
 
-  private readonly terrainMat: THREE.ShaderMaterial;
-  private readonly oceanMat: THREE.ShaderMaterial;
+  readonly terrainMat: THREE.ShaderMaterial;
+  readonly oceanMat: THREE.ShaderMaterial;
+  /** Terrain shading for moving parts (eyelids), without rock on steep faces. */
+  readonly skinMat: THREE.ShaderMaterial;
   private readonly moonMat: THREE.ShaderMaterial;
   private readonly cloudMat: THREE.ShaderMaterial;
   private readonly cirrusMat: THREE.ShaderMaterial;
   private readonly ringBackMat: THREE.ShaderMaterial;
   private readonly ringFrontMat: THREE.ShaderMaterial;
   private readonly auroraMat: THREE.ShaderMaterial;
-  private readonly propMat: THREE.ShaderMaterial;
+  readonly propMat: THREE.ShaderMaterial;
   private readonly puffMat: THREE.ShaderMaterial;
   private readonly shadowMat: THREE.ShaderMaterial;
   private sunShadow: SunShadow | null = null;
-  /** Frames since the shadow map was drawn, and the sun direction it was drawn for. */
+  /** Size of this world: 1 = one planet radius per world unit. */
+  private worldScale = 1;
+  /** Shadow map resolution when shadows are on. */
+  shadowSize = 2048;
 
   /** Prop models, meshes and contact shadows keyed by "kind:variant". */
   private readonly propGeos = new Map<string, THREE.BufferGeometry>();
@@ -203,6 +219,10 @@ export class PlanetView {
     const u = this.uniforms;
     this.terrainMat = createTerrainMaterial(u, quality, { flat: false, moon: false });
     this.terrainMat.uniforms.uBiomeLUT.value = this.biomeTex;
+    this.skinMat = createTerrainMaterial(u, quality, { flat: false, moon: false, skin: true });
+    this.skinMat.uniforms.uBiomeLUT = this.terrainMat.uniforms.uBiomeLUT;
+    for (const k of ['uSnowColor', 'uRockColor', 'uSandColor', 'uSeabedColor', 'uDetailBump', 'uDetailFreq', 'uRain', 'uRainOn'])
+      this.skinMat.uniforms[k] = this.terrainMat.uniforms[k];
     this.oceanMat = createOceanMaterial(u, quality, { flat: false });
     this.moonMat = createTerrainMaterial(u, quality, { flat: false, moon: true });
     this.cloudMat = createCloudMaterial(u, quality, { cirrus: false });
@@ -428,7 +448,7 @@ export class PlanetView {
   }
 
   setQuality(quality: QualityDefines): void {
-    for (const m of [this.terrainMat, this.oceanMat, this.moonMat, this.cloudMat, this.cirrusMat, this.ringBackMat, this.ringFrontMat, this.propMat, this.puffMat]) {
+    for (const m of [this.terrainMat, this.skinMat, this.oceanMat, this.moonMat, this.cloudMat, this.cirrusMat, this.ringBackMat, this.ringFrontMat, this.propMat, this.puffMat]) {
       Object.assign(m.defines, quality);
       m.needsUpdate = true;
     }
@@ -437,7 +457,7 @@ export class PlanetView {
 
   private configureShadows(quality: QualityDefines): void {
     // A 1024 map is too coarse for tiny trees: their shadows crawl in texel steps as the planet turns.
-    const size = quality.SUN_SHADOWS > 0 ? 2048 : 0;
+    const size = quality.SUN_SHADOWS > 0 ? this.shadowSize : 0;
     if (size === 0) {
       this.sunShadow?.dispose();
       this.sunShadow = null;
@@ -465,9 +485,9 @@ export class PlanetView {
     // Tightest sphere around every caster: terrain peaks, the tallest props and the puffy clouds.
     const peak = 1 + Math.max(this.terrainInfo?.maxHeight ?? 1, p.seaLevel) * this.meshHeightScale;
     let radius = peak + (p.trees + p.rocks + p.houses > 0.001 ? propScale(p.size) * 1.9 : 0);
-    if (this.puffs?.visible) radius = Math.max(radius, u.uCloudRadius.value + 0.05);
     radius = Math.max(radius, this.shadowReach);
-    sh.render(renderer, scene, u.uPlanetCenter.value, u.uSunDir.value, radius + 0.02);
+    if (this.puffs?.visible) radius = Math.max(radius, 1 + p.cloudAltitude + 0.05);
+    sh.render(renderer, scene, u.uPlanetCenter.value, u.uSunDir.value, (radius + 0.02) * this.worldScale);
     u.uShadowMatrix.value.copy(sh.matrix);
     u.uShadowTexel.value.set(1 / sh.mapSize, sh.texelWorld);
   }
@@ -631,6 +651,34 @@ export class PlanetView {
 
     // Orientation
     this.tilt.rotation.set(0, 0, -p.axialTilt * DEG);
+    ou.uTideWorld.value = this.meshHeightScale;
+
+    // Everything measured in world units grows with the world.
+    const k = this.worldScale;
+    if (k !== 1) {
+      for (const n of ['uAtmoInner', 'uAtmoOuter', 'uScaleR', 'uScaleM', 'uPlanetRadius', 'uCloudRadius', 'uRingInner', 'uRingOuter'] as const)
+        u[n].value *= k;
+      u.uBetaR.value.multiplyScalar(1 / k);
+      u.uBetaM.value.multiplyScalar(1 / k);
+      tu.uDetailBump.value *= k;
+    }
+  }
+
+  /** Make the whole world bigger or smaller. Its own coordinates stay in planet radii. */
+  setScale(k: number): void {
+    this.worldScale = k;
+    this.root.scale.setScalar(k);
+    if (this.params) this.applyParams(this.params);
+  }
+
+  get scale(): number {
+    return this.worldScale;
+  }
+
+  /** Puffy cloud positions are planet-local on the cloud shell. */
+  get cloudRadius(): number {
+    const p = this.params;
+    return this.oceanRadius + (p ? p.cloudAltitude : 0.1);
   }
 
   private updateStorms(p: PlanetParams): void {
@@ -701,7 +749,7 @@ export class PlanetView {
     this.ringBack.geometry.dispose();
     this.aurora.geometry.dispose();
     for (const m of this.moons) m.mesh.geometry.dispose();
-    for (const mat of [this.terrainMat, this.oceanMat, this.moonMat, this.cloudMat, this.cirrusMat, this.ringBackMat, this.ringFrontMat, this.auroraMat, this.propMat, this.puffMat]) {
+    for (const mat of [this.terrainMat, this.skinMat, this.oceanMat, this.moonMat, this.cloudMat, this.cirrusMat, this.ringBackMat, this.ringFrontMat, this.auroraMat, this.propMat, this.puffMat]) {
       mat.dispose();
     }
     for (const g of this.propGeos.values()) g.dispose();

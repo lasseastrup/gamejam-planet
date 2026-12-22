@@ -3,6 +3,63 @@ import { COMMON_GLSL } from '../shaders/common';
 import { NOISE_GLSL } from '../shaders/noise';
 import type { QualityDefines } from '../quality';
 
+/**
+ * A mouth in the ground, facing +Z. Latitudes and longitudes in radians.
+ * uMouth: centre latitude, half width, upper opening, lower opening.
+ * uMouth2: smile (corner lift), on/off, sideways offset, how far the ground around it follows.
+ */
+export const MOUTH_GLSL = /* glsl */ `
+uniform vec4 uMouth;
+uniform vec4 uMouth2;
+// Nose: latitude, radius, how swollen, wobble.
+uniform vec4 uNose;
+float mouthT(float lon) { return (lon - uMouth2.z) / max(uMouth.y, 1e-3); }
+float mouthCurve(float t) { return uMouth2.x * (t * t - 0.3); }
+float mouthGape(float t) { return pow(max(1.0 - t * t, 0.0), 0.62); }
+// Latitudes of the lower and upper lip at a longitude.
+vec2 mouthEdges(float lon) {
+  float t = clamp(mouthT(lon), -1.0, 1.0);
+  float c = uMouth.x + mouthCurve(t);
+  float g = mouthGape(t);
+  return vec2(c - uMouth.w * g, c + uMouth.z * g);
+}
+`;
+
+/** Moves ground with the lips, the smile and the nose. Needs MOUTH_GLSL. */
+export const WARP_GLSL = /* glsl */ `
+// Lips part and corners lift, carrying the surrounding ground with them.
+vec3 warpFace(vec3 p) {
+  if (uMouth2.y < 0.5 || p.z <= 0.0) return p;
+  float r = length(p);
+  vec3 d = p / r;
+  float lon = atan(d.x, d.z);
+  float lat = asin(clamp(d.y, -1.0, 1.0));
+  if (abs(uNose.z) > 0.001) {
+    float n = length(vec2(lon, lat - uNose.x)) / uNose.y;
+    float k = exp(-n * n * 0.9) * uNose.z;
+    r += 0.045 * k;
+    lon += (lon * 0.16 + uNose.w) * k;
+    lat += (lat - uNose.x) * 0.16 * k;
+    float cl0 = cos(lat);
+    p = vec3(sin(lon) * cl0, sin(lat), cos(lon) * cl0) * r;
+  }
+  float t = mouthT(lon);
+  float v = lat - uMouth.x;
+  float reach = uMouth2.w;
+  float side = 1.0 - smoothstep(0.95, 1.9, abs(t));
+  float fall = (1.0 - smoothstep(0.0, reach, abs(v))) * side;
+  if (fall <= 0.0) return p;
+  float tc = clamp(t, -1.0, 1.0);
+  float gape = mouthGape(tc);
+  float dv = mouthCurve(tc) + (v >= 0.0 ? uMouth.z : -uMouth.w) * gape;
+  lat += dv * fall;
+  // A soft swelling around an open mouth or a grin.
+  float swell = (0.010 * smoothstep(0.0, 0.2, uMouth.z + uMouth.w) + 0.05 * max(uMouth2.x, 0.0) * smoothstep(0.7, 1.25, abs(t))) * fall;
+  float cl = cos(lat);
+  return vec3(sin(lon) * cl, sin(lat), cos(lon) * cl) * (r + swell);
+}
+`;
+
 const VERT = /* glsl */ `
 attribute vec4 aData;
 attribute float aAO;
@@ -11,9 +68,19 @@ varying vec3 vWorldNormal;
 varying vec3 vLocalPos;
 varying vec4 vData;
 varying float vAO;
+#if !defined(MOON) && !defined(SKIN)
+varying vec3 vSkinPos;
+${MOUTH_GLSL}
+${WARP_GLSL}
+#endif
 
 void main() {
-  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vec3 pos = position;
+#if !defined(MOON) && !defined(SKIN)
+  pos = warpFace(pos);
+  vSkinPos = pos;
+#endif
+  vec4 wp = modelMatrix * vec4(pos, 1.0);
   vWorldPos = wp.xyz;
   vWorldNormal = normalize(mat3(modelMatrix) * normal);
   vLocalPos = position;
@@ -42,7 +109,17 @@ uniform vec3 uLavaColor;
 uniform vec3 uMoonColor;
 uniform vec4 uVillages[16];
 uniform int uVillageCount;
+// Rain that has fallen: an equirectangular map that turns dry ground green and flowery.
+uniform sampler2D uRain;
+uniform float uRainOn;
+// Rosy cheeks: strength, longitude, latitude, radius.
+uniform vec4 uBlush;
+uniform vec3 uBlushColor;
 
+#if !defined(MOON) && !defined(SKIN)
+varying vec3 vSkinPos;
+${MOUTH_GLSL}
+#endif
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 varying vec3 vLocalPos;
@@ -116,6 +193,15 @@ float villageGlow(vec3 dir) {
 void main() {
   vec3 up = normalize(vWorldPos - uPlanetCenter);
   vec3 dir = normalize(vLocalPos);
+#if !defined(MOON) && !defined(SKIN)
+  if (uMouth2.y > 0.5 && vSkinPos.z > 0.0) {
+    vec3 fd = normalize(vSkinPos);
+    float flon = atan(fd.x, fd.z);
+    float flat_ = asin(clamp(fd.y, -1.0, 1.0));
+    vec2 edge = mouthEdges(flon);
+    if (abs(mouthT(flon)) < 0.995 && flat_ > edge.x && flat_ < edge.y) discard;
+  }
+#endif
 
 #ifdef FLAT_SHADED
   // Low-poly meshes carry per-face normals already.
@@ -138,6 +224,10 @@ void main() {
 #endif
   float nd = n1 * 0.65 + n2 * 0.35;
   float slope = 1.0 - max(dot(N, up), 0.0);
+#ifdef SKIN
+  // Eyelids and the like: living ground on a moving part, so steepness means nothing.
+  slope = 0.0;
+#endif
 
   vec3 albedo;
   float snow = 0.0;
@@ -155,17 +245,47 @@ void main() {
   albedo *= 1.0 + vData.w * 0.4;
 #else
   float h = vData.x;
-  elev = h - uSeaLevel;
+#ifdef SKIN
+  float sea = uSeaLevel;
+#else
+  float sea = seaAt(dir);
+#endif
+  elev = h - sea;
   underwater = uHasOcean > 0.5 && elev < 0.0;
   temp = vData.y + uTempOffset - max(elev, 0.0) * uLapse;
   moist = clamp(vData.z + uHumidOffset, 0.0, 1.0);
+  float rain = 0.0;
+  if (uRainOn > 0.5) {
+    rain = texture2D(uRain, vec2(atan(dir.x, dir.z) / (2.0 * PI) + 0.5, asin(clamp(dir.y, -1.0, 1.0)) / PI + 0.5)).r;
+    rain = smoothstep(0.12, 0.75, rain + nd * 0.16);
+    // Cooler and wetter: out of the desert corner of the biome chart and into the meadows.
+    moist = mix(moist, max(moist, 0.5 + 0.18 * n1), rain);
+    temp = mix(temp, min(temp, 0.66), rain);
+  }
 
   vec2 lutUV = vec2(clamp(moist + nd * 0.06, 0.01, 0.99), clamp(temp + nd * 0.04, 0.01, 0.99));
   albedo = texture2D(uBiomeLUT, lutUV).rgb;
   albedo *= 0.9 + 0.2 * (n2 * 0.5 + 0.5);
 
+#ifndef FLAT_SHADED
+  // Flowers come up where the rain fell.
+  if (rain > 0.2 && elev > 0.03) {
+    vec3 fp = vLocalPos * 58.0;
+    vec3 cell = floor(fp);
+    float fr = hash13(cell + 3.7);
+    float near = clamp(1.4 - length(fwidth(fp)) * 1.6, 0.0, 1.0);
+    if (fr > 0.62) {
+      vec3 c = cell + 0.5 + (vec3(hash13(cell + 1.1), hash13(cell + 5.3), hash13(cell + 9.7)) - 0.5) * 0.5;
+      float dotv = 1.0 - smoothstep(0.18, 0.3, length(fp - c));
+      vec3 petal = fr > 0.9 ? vec3(1.0, 0.86, 0.2) : fr > 0.76 ? vec3(1.0, 0.36, 0.5) : vec3(0.98, 0.94, 0.98);
+      albedo = mix(albedo, petal, dotv * rain * mix(0.25, 1.0, near));
+    }
+  }
+#endif
+
   // Bare rock on steep slopes and mountain ridges.
-  rockAmt = max(smoothstep(0.09, 0.2, slope + nd * 0.03), smoothstep(0.35, 0.85, vData.w + nd * 0.12));
+  // Negative rockiness is skin: grass that grows on any slope.
+  rockAmt = max(smoothstep(0.09, 0.2, slope + nd * 0.03) * clamp(1.0 + vData.w * 2.0, 0.0, 1.0), smoothstep(0.35, 0.85, vData.w + nd * 0.12));
 
   if (uVillageCount > 0 && elev > 0.0) {
     vec3 ground;
@@ -205,6 +325,11 @@ void main() {
 #endif
   }
   albedo = mix(albedo, uSnowColor, snow);
+  if (uBlush.x > 0.001 && vLocalPos.z > 0.0) {
+    vec2 b = vec2(abs(atan(dir.x, dir.z)) - uBlush.y, asin(clamp(dir.y, -1.0, 1.0)) - uBlush.z);
+    float blush = exp(-dot(b, b) / (uBlush.w * uBlush.w)) * uBlush.x;
+    albedo = mix(albedo, uBlushColor * (0.5 + 0.5 * dot(albedo, vec3(0.4))), clamp(blush, 0.0, 0.85));
+  }
 #endif
 
 #ifndef FLAT_SHADED
@@ -280,6 +405,10 @@ void main() {
     float glow = smoothstep(0.9, 0.995, crack) * nearLava;
     col += uLavaColor * glow * uLava * 1.4;
   }
+  col += dawnLine(up, sunDot) * (0.35 + albedo);
+#ifndef SKIN
+  if (uStaff > 0.001) col += vec3(1.0, 0.8, 0.42) * staffLines(dir) * uStaff * 0.55;
+#endif
 #endif
 
   gl_FragColor = vec4(col, 1.0);
@@ -291,7 +420,7 @@ void main() {
 export function createTerrainMaterial(
   shared: Record<string, THREE.IUniform>,
   quality: QualityDefines,
-  opts: { flat: boolean; moon: boolean },
+  opts: { flat: boolean; moon: boolean; skin?: boolean },
 ): THREE.ShaderMaterial {
   const uniforms: Record<string, THREE.IUniform> = {
     ...shared,
@@ -310,12 +439,20 @@ export function createTerrainMaterial(
     uMoonColor: { value: new THREE.Color() },
     uVillages: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) },
     uVillageCount: { value: 0 },
+    uRain: { value: null },
+    uRainOn: { value: 0 },
+    uBlush: { value: new THREE.Vector4(0, 0.42, -0.14, 0.13) },
+    uBlushColor: { value: new THREE.Color('#ff7d8e') },
+    uMouth: { value: new THREE.Vector4(-0.36, 0.26, 0, 0) },
+    uMouth2: { value: new THREE.Vector4(0, 0, 0, 0.36) },
+    uNose: { value: new THREE.Vector4(0, 0.1, 0, 0) },
   };
   const defines: Record<string, string | number | boolean> = { ...quality };
   if (opts.flat) defines.FLAT_SHADED = '';
   if (opts.moon) defines.MOON = '';
+  if (opts.skin) defines.SKIN = '';
   return new THREE.ShaderMaterial({
-    name: opts.moon ? 'MoonMaterial' : 'TerrainMaterial',
+    name: opts.moon ? 'MoonMaterial' : opts.skin ? 'SkinMaterial' : 'TerrainMaterial',
     uniforms,
     defines,
     vertexShader: VERT,

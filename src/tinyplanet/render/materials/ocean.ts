@@ -6,13 +6,20 @@ import type { QualityDefines } from '../quality';
 const VERT = /* glsl */ `
 attribute vec4 aData;
 uniform float uOceanRadius;
+uniform vec4 uTide;
+uniform float uTideWorld;
+uniform float uTime;
+uniform float uSwell;
 varying vec3 vWorldPos;
 varying vec3 vLocalDir;
 varying vec4 vData;
 
 void main() {
   vec3 dir = normalize(position);
-  vec4 wp = modelMatrix * vec4(dir * uOceanRadius, 1.0);
+  float lift = uTide.w * uTideWorld * dot(dir, uTide.xyz);
+  // Long, slow swell.
+  lift += uSwell * (sin(dir.x * 19.0 + uTime * 0.9) + sin(dir.z * 23.0 - uTime * 0.7) + sin((dir.y - dir.x) * 17.0 + uTime * 0.6));
+  vec4 wp = modelMatrix * vec4(dir * (uOceanRadius + lift), 1.0);
   vWorldPos = wp.xyz;
   vLocalDir = dir;
   vData = aData;
@@ -39,11 +46,11 @@ varying vec3 vLocalDir;
 varying vec4 vData;
 
 void main() {
-  float depth = uSeaLevel - vData.x;
+  vec3 dir = normalize(vLocalDir);
+  float depth = seaAt(dir) - vData.x;
   if (depth < -0.004) discard;
   float dz = max(depth, 0.0);
 
-  vec3 dir = normalize(vLocalDir);
   vec3 up = normalize(vWorldPos - uPlanetCenter);
   vec3 V = normalize(cameraPosition - vWorldPos);
   vec3 L = uSunDir;
@@ -178,6 +185,12 @@ void main() {
     col += uShallow * uGlow * (0.15 + night * 0.85) * (1.2 - deepT) * pulse * 1.2;
   }
 
+  vec3 dawn = dawnLine(up, sunDot);
+  col += dawn * 0.7;
+  float staff = uStaff > 0.001 ? staffLines(dir) * uStaff : 0.0;
+  col += vec3(1.0, 0.8, 0.42) * staff * 0.5;
+  alpha = max(alpha, max(dawn.r * 0.4, staff * 0.5));
+
   gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -196,6 +209,8 @@ export function createOceanMaterial(
     uniforms: {
       ...shared,
       uOceanRadius: { value: 1 },
+      uTideWorld: { value: 0.06 },
+      uSwell: { value: 0.0006 },
       uShallow: { value: new THREE.Color() },
       uDeep: { value: new THREE.Color() },
       uClarity: { value: 0.6 },

@@ -54,6 +54,43 @@ uniform sampler2D uRingTex;
 uniform int uMoonCount;
 uniform vec4 uMoons[4];
 
+// Tide: the sea leans towards uTide.xyz (planet-local unit vector) by uTide.w (terrain units).
+uniform vec4 uTide;
+float seaAt(vec3 localDir) {
+  return uSeaLevel + uTide.w * dot(localDir, uTide.xyz);
+}
+
+// The line of dawn. xyz = spin axis (world), w = brightness.
+uniform vec4 uDawn;
+vec3 dawnLine(vec3 up, float sunDot) {
+  if (uDawn.w <= 0.001) return vec3(0.0);
+  float rising = smoothstep(0.0, 0.25, dot(cross(uDawn.xyz, up), uSunDir));
+  float core = exp(-pow((sunDot - 0.012) / 0.0085, 2.0));
+  float glow = exp(-pow((sunDot - 0.012) / 0.07, 2.0));
+  return vec3(1.0, 0.66, 0.24) * (core * 1.5 + glow * 0.22) * rising * uDawn.w;
+}
+
+// Musical staff wrapped around the world: 16 bars of 4 beats by longitude, pitches by latitude.
+uniform float uStaff;
+// Tangent of the sun's height at noon: dawn is a slanted line, so bar lines slant with it.
+uniform float uSlant;
+#ifndef VERTEX_STAGE
+float staffLines(vec3 d) {
+  float lat = asin(clamp(d.y, -1.0, 1.0));
+  float lon = (atan(d.x, d.z) - asin(clamp(tan(lat) * uSlant, -1.0, 1.0))) / (2.0 * 3.14159265);
+  float inside = 1.0 - smoothstep(1.02, 1.1, abs(lat));
+  vec3 g = vec3(lon * 16.0, lon * 64.0, lat / 0.1);
+  vec3 fw = fwidth(g);
+  // The seam of atan() would otherwise draw a thick line down the back.
+  fw.xy = min(fw.xy, vec2(0.12, 0.4));
+  vec3 f = abs(fract(g - 0.5) - 0.5) / max(fw, 1e-5);
+  float bar = 1.0 - clamp(f.x - 0.6, 0.0, 1.0);
+  float beat = 1.0 - clamp(f.y - 0.2, 0.0, 1.0);
+  float row = 1.0 - clamp(f.z - 0.3, 0.0, 1.0);
+  return max(bar * 0.75, max(beat * 0.16, row * 0.34)) * inside;
+}
+#endif
+
 vec2 raySphere(vec3 ro, vec3 rd, vec3 c, float r) {
   vec3 oc = ro - c;
   float b = dot(oc, rd);
@@ -211,6 +248,7 @@ float cloudField(vec3 p, int octaves) {
   return cloudFieldDual(p, octaves, 0.0).x;
 }
 
+#ifndef VERTEX_STAGE
 // Face normal from screen-space derivatives, robust for (nearly) edge-on triangles.
 vec3 faceNormal(vec3 worldPos, vec3 fallback) {
   vec3 c = cross(dFdx(worldPos), dFdy(worldPos));
@@ -219,6 +257,8 @@ vec3 faceNormal(vec3 worldPos, vec3 fallback) {
   c /= len;
   return dot(c, fallback) < 0.0 ? -c : c;
 }
+
+#endif
 
 float cloudShadow(vec3 p) {
 #if CLOUD_SHADOWS == 0
@@ -233,6 +273,7 @@ float cloudShadow(vec3 p) {
 #endif
 }
 
+#ifndef VERTEX_STAGE
 // Bump mapping without tangents (Mikkelsen 2010), height in world units.
 vec3 perturbNormal(vec3 pos, vec3 n, float height) {
   vec3 dpdx = dFdx(pos);
@@ -245,4 +286,5 @@ vec3 perturbNormal(vec3 pos, vec3 n, float height) {
   vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
   return normalize(abs(det) * n - grad);
 }
+#endif
 `;

@@ -1,0 +1,179 @@
+/**
+ * The material almost everything made by hand is made of: soft painted toy plastic, wool and wood,
+ * lit by exactly the same sun, sky, shadows and dawn as the ground it stands on.
+ *
+ * Vertex attributes: position, normal, color (linear) and
+ *   aFx = (glow, gloss, sway, softness). glow: 0..1 always lit, 1..2 lit at night only.
+ *   aFace = 0 body, 1 eye, 2 mouth: animated per object by `uSing` and `uBlink`.
+ */
+import * as T from 'three'
+import { COMMON_GLSL } from '../tinyplanet/render/shaders/common'
+import { NOISE_GLSL } from '../tinyplanet/render/shaders/noise'
+import type { QualityDefines } from '../tinyplanet/render/quality'
+
+const VERT = /* glsl */ `
+attribute vec4 aFx;
+attribute vec4 aFace;
+uniform float uTime;
+uniform vec4 uObj;   // sing 0..1, blink 0..1, warmth 0..1, phase
+varying vec3 vWorldPos;
+varying vec3 vNormal;
+varying vec3 vColor2;
+varying vec3 vLocal;
+varying vec4 vFx;
+
+void main() {
+  vec3 pos = position;
+  if (aFace.w > 0.5) {
+    // aFace.xyz is the centre of this eye or mouth.
+    vec3 d = pos - aFace.xyz;
+    if (aFace.w < 1.5) d.y *= 1.0 - 0.93 * uObj.y;
+    else d *= vec3(1.0 - 0.18 * uObj.x, 0.32 + 1.5 * uObj.x, 1.0);
+    pos = aFace.xyz + d;
+  }
+  float t = uTime + uObj.w * 9.0;
+  pos.x += aFx.z * (sin(t * 1.7) + 0.4 * sin(t * 3.3 + 1.0)) * 0.05;
+  pos.z += aFx.z * cos(t * 1.3) * 0.04;
+#ifdef USE_INSTANCING
+  mat4 m = modelMatrix * instanceMatrix;
+#else
+  mat4 m = modelMatrix;
+#endif
+  vec4 wp = m * vec4(pos, 1.0);
+  vWorldPos = wp.xyz;
+  vLocal = position;
+  vNormal = normalize(mat3(m) * normal);
+  vColor2 = color;
+#ifdef USE_INSTANCING_COLOR
+  vColor2 *= instanceColor;
+#endif
+  vFx = aFx;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`
+
+const FRAG = /* glsl */ `
+${NOISE_GLSL}
+${COMMON_GLSL}
+uniform vec4 uObj;
+uniform vec4 uObj2;   // ice, electric, rose, ghost
+uniform vec3 uTint;
+uniform float uInside; // 1 = no shadow map (inside a mouth)
+uniform float uLift;   // extra fill light, for close-ups
+varying vec3 vWorldPos;
+varying vec3 vNormal;
+varying vec3 vColor2;
+varying vec3 vLocal;
+varying vec4 vFx;
+
+void main() {
+  vec3 N = normalize(vNormal);
+  if (!gl_FrontFacing) N = -N;
+  vec3 rel = vWorldPos - uPlanetCenter;
+  float dist = length(rel);
+  vec3 up = rel / max(dist, 1e-4);
+  vec3 L = uSunDir;
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  float sunDot = dot(up, L);
+  // The horizon drops away with height, so things in orbit see the sun for longer.
+  float q = min(uPlanetRadius / max(dist, 1e-4), 1.0);
+  float dip = sqrt(max(0.0, 1.0 - q * q)) * 0.92;
+  float dayMask = smoothstep(-0.07 - dip, 0.12 - dip, sunDot);
+  float shadow = moonShadow(vWorldPos);
+  if (uInside < 0.5) shadow *= sunShadowMap(vWorldPos, N) * cloudShadow(vWorldPos);
+  else shadow *= 0.35;
+  vec3 sun = uSunColor * sunTransmittance(vWorldPos) * dayMask * shadow;
+  vec3 ambient = uAmbient * (0.15 + 0.85 * smoothstep(-0.25, 0.5, sunDot));
+  vec3 sky = skyLight(N, up, sunDot);
+
+  vec3 base = vColor2 * uTint;
+  float soft = vFx.w;
+  float gloss = vFx.y;
+  float NdotL = dot(N, L);
+  float diff = max(NdotL, 0.0);
+  diff = mix(diff, 0.72 * diff + 0.28 * smoothstep(-0.7, 0.8, NdotL), 0.35 + 0.65 * soft);
+  float ice = uObj2.x;
+  if (ice > 0.0) {
+    base = mix(base, base * 0.55 + vec3(0.25, 0.42, 0.52), ice * 0.5);
+    gloss = max(gloss, ice * 0.9);
+  }
+  vec3 col = base * (sun * diff + sky * (1.0 + uLift) + ambient);
+  // Bounce: the ground lights things from below in its own colour.
+  col += base * sun * 0.10 * max(0.0, -dot(N, up)) ;
+  // Velvet: soft things catch light round their edges.
+  float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+  col += (sky * 0.5 + sun * 0.12 * (0.4 + 0.6 * max(dot(-V, L) * 0.5 + 0.5, 0.0))) * rim * (0.25 + 0.75 * soft) * (0.4 + base);
+  if (gloss > 0.0) {
+    vec3 H = normalize(L + V);
+    float p = mix(18.0, 260.0, gloss * gloss);
+    col += sun * pow(max(dot(N, H), 0.0), p) * gloss * (0.4 + gloss * 1.1);
+    vec3 R = reflect(-V, N);
+    float horizon = smoothstep(-0.2, 0.55, dot(R, up));
+    float fres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+    col += (sky * 1.5 + ambient) * horizon * fres * gloss;
+    // A soft window of studio light keeps glossy things alive from any side.
+    vec3 rv = (viewMatrix * vec4(R, 0.0)).xyz;
+    vec2 w = abs(rv.xy - vec2(-0.42, 0.52)) - vec2(0.12, 0.10);
+    float win = 1.0 - smoothstep(0.0, 0.09, max(w.x, w.y));
+    col += vec3(1.0, 0.98, 0.94) * win * gloss * gloss * 0.35 * step(0.0, rv.z + 0.9);
+  }
+  float night = 1.0 - smoothstep(-0.18, 0.06, sunDot);
+  float glow = vFx.x > 1.0 ? (vFx.x - 1.0) * (0.06 + night) : vFx.x;
+  col += base * glow * 3.2;
+  // Warmth: a flush of gold as the dawn line passes through and the thing sings.
+  float warm = uObj.z;
+  col += vec3(1.0, 0.62, 0.22) * warm * (0.10 + 0.75 * rim + 0.25 * base);
+  col += dawnLine(up, sunDot) * (0.2 + base) * 0.8;
+  if (uObj2.y > 0.0) {
+    float n = snoise(vLocal * 7.0 + vec3(0.0, uTime * 3.0, floor(uTime * 11.0)));
+    float arc = smoothstep(0.93, 1.0, 1.0 - abs(n));
+    col += vec3(0.55, 0.75, 1.0) * (arc * 3.5 + rim * 0.9) * uObj2.y;
+  }
+  if (uObj2.z > 0.0) col += vec3(1.0, 0.25, 0.5) * rim * 0.9 * uObj2.z;
+  float alpha = 1.0;
+#ifdef GHOST
+  alpha = uObj2.w;
+  col += vec3(0.4, 0.9, 1.0) * rim;
+#endif
+  gl_FragColor = vec4(col, alpha);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`
+
+export interface ToyOptions {
+  inside?: boolean
+  doubleSide?: boolean
+  ghost?: boolean
+  name?: string
+}
+
+export type Toy = T.ShaderMaterial & {
+  uniforms: {
+    uObj: T.IUniform<T.Vector4>
+    uObj2: T.IUniform<T.Vector4>
+    uTint: T.IUniform<T.Color>
+    uInside: T.IUniform<number>
+    uLift: T.IUniform<number>
+  }
+}
+
+export function toyMaterial(shared: Record<string, T.IUniform>, quality: QualityDefines, o: ToyOptions = {}): Toy {
+  return new T.ShaderMaterial({
+    name: o.name ?? 'Toy',
+    defines: { ...quality, ...(o.ghost ? { GHOST: '' } : {}) },
+    uniforms: {
+      ...shared,
+      uObj: { value: new T.Vector4(0, 0, 0, 0) },
+      uObj2: { value: new T.Vector4(0, 0, 0, 0) },
+      uTint: { value: new T.Color(1, 1, 1) },
+      uInside: { value: o.inside ? 1 : 0 },
+      uLift: { value: 0 },
+    },
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    vertexColors: true,
+    side: o.doubleSide ? T.DoubleSide : T.FrontSide,
+    transparent: !!o.ghost,
+  }) as unknown as Toy
+}

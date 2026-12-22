@@ -1,0 +1,193 @@
+/** Build one mesh out of many coloured primitives. Sizes are in "tree heights": a tree is 1 tall. */
+import * as T from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+
+export type XYZ = [number, number, number]
+export interface Look {
+  /** 0..1 always lit, 1..2 lit at night. */
+  glow?: number
+  gloss?: number
+  sway?: number
+  soft?: number
+}
+
+export class Kit {
+  private parts: T.BufferGeometry[] = []
+  private stack: T.Matrix4[] = [new T.Matrix4()]
+  private look: Look = {}
+  private rnd: () => number
+
+  constructor(seed = 1) {
+    let s = seed * 7919
+    this.rnd = () => {
+      s = (s * 16807 + 11) % 2147483647
+      return s / 2147483647
+    }
+  }
+  random(a = 0, b = 1) {
+    return a + this.rnd() * (b - a)
+  }
+
+  /** Default look for the parts that follow. */
+  set(look: Look) {
+    this.look = look
+    return this
+  }
+
+  push(pos: XYZ = [0, 0, 0], rot: XYZ = [0, 0, 0], scale: number | XYZ = 1) {
+    const s = typeof scale === 'number' ? new T.Vector3(scale, scale, scale) : new T.Vector3(...scale)
+    const m = new T.Matrix4().compose(new T.Vector3(...pos), new T.Quaternion().setFromEuler(new T.Euler(...rot)), s)
+    this.stack.push(this.stack[this.stack.length - 1].clone().multiply(m))
+    return this
+  }
+  pop() {
+    this.stack.pop()
+    return this
+  }
+  at(pos: XYZ, rot: XYZ, scale: number | XYZ, draw: () => void) {
+    this.push(pos, rot, scale)
+    draw()
+    return this.pop()
+  }
+
+  add(geometry: T.BufferGeometry, color: T.ColorRepresentation, pos: XYZ = [0, 0, 0], rot: XYZ = [0, 0, 0], look: Look = {}) {
+    const g = geometry.index ? geometry.toNonIndexed() : geometry.clone()
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name)
+    g.clearGroups()
+    const m = new T.Matrix4().compose(
+      new T.Vector3(...pos),
+      new T.Quaternion().setFromEuler(new T.Euler(...rot)),
+      new T.Vector3(1, 1, 1),
+    )
+    m.premultiply(this.stack[this.stack.length - 1])
+    g.applyMatrix4(m)
+    if (m.determinant() < 0) flip(g)
+    const n = g.getAttribute('position').count
+    const c = new T.Color(color)
+    const col = new Float32Array(n * 3)
+    const fx = new Float32Array(n * 4)
+    const l = { ...this.look, ...look }
+    for (let i = 0; i < n; i++) {
+      c.toArray(col, i * 3)
+      fx[i * 4] = l.glow ?? 0
+      fx[i * 4 + 1] = l.gloss ?? 0.12
+      fx[i * 4 + 2] = l.sway ?? 0
+      fx[i * 4 + 3] = l.soft ?? 0
+    }
+    g.setAttribute('color', new T.BufferAttribute(col, 3))
+    g.setAttribute('aFx', new T.BufferAttribute(fx, 4))
+    g.setAttribute('aFace', new T.BufferAttribute(new Float32Array(n * 4), 4))
+    this.parts.push(g)
+    return g
+  }
+
+  ball(color: T.ColorRepresentation, pos: XYZ, r: number, scale: XYZ = [1, 1, 1], look?: Look, detail = 1) {
+    const g = new T.SphereGeometry(r, Math.round(18 * detail), Math.round(12 * detail)).scale(...scale)
+    return this.add(g, color, pos, [0, 0, 0], look)
+  }
+  /** Faceted lump, for stones and tufts. */
+  lump(color: T.ColorRepresentation, pos: XYZ, r: number, scale: XYZ = [1, 1, 1], jitter = 0.12, look?: Look, detail = 1) {
+    const g = new T.IcosahedronGeometry(r, detail)
+    const p = g.getAttribute('position')
+    const k = this.random(0, 90)
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i),
+        y = p.getY(i),
+        z = p.getZ(i)
+      const h = Math.sin(Math.round(x * 900) * 12.9 + Math.round(y * 900) * 78.2 + Math.round(z * 900) * 37.7 + k) * 43758.5
+      const f = 1 + (h - Math.floor(h) - 0.5) * 2 * jitter
+      p.setXYZ(i, x * f * scale[0], y * f * scale[1], z * f * scale[2])
+    }
+    g.computeVertexNormals()
+    return this.add(g, color, pos, [0, 0, 0], look)
+  }
+  tube(color: T.ColorRepresentation, pos: XYZ, bottom: number, h: number, top = bottom, rot: XYZ = [0, 0, 0], look?: Look, n = 18) {
+    return this.add(new T.CylinderGeometry(top, bottom, h, n), color, pos, rot, look)
+  }
+  cone(color: T.ColorRepresentation, pos: XYZ, r: number, h: number, rot: XYZ = [0, 0, 0], look?: Look, n = 18) {
+    return this.add(new T.ConeGeometry(r, h, n), color, pos, rot, look)
+  }
+  box(color: T.ColorRepresentation, pos: XYZ, size: XYZ, round = 0.03, rot: XYZ = [0, 0, 0], look?: Look) {
+    const r = Math.min(round, Math.min(...size) * 0.49)
+    return this.add(r > 0 ? new RoundedBoxGeometry(...size, 2, r) : new T.BoxGeometry(...size), color, pos, rot, look)
+  }
+  ring(color: T.ColorRepresentation, pos: XYZ, r: number, tube: number, rot: XYZ = [0, 0, 0], look?: Look, arc = Math.PI * 2) {
+    return this.add(new T.TorusGeometry(r, tube, 8, 28, arc), color, pos, rot, look)
+  }
+  /** Profile of [radius, height] points turned on a lathe. */
+  lathe(color: T.ColorRepresentation, pos: XYZ, profile: [number, number][], rot: XYZ = [0, 0, 0], look?: Look, n = 22) {
+    return this.add(new T.LatheGeometry(profile.map(([x, y]) => new T.Vector2(x, y)), n), color, pos, rot, look)
+  }
+  /** Tapering tube through points. */
+  rope(color: T.ColorRepresentation, points: XYZ[], r0: number, r1 = r0, look?: Look, segments = 14, sides = 8) {
+    const curve = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)))
+    const g = new T.TubeGeometry(curve, segments, 1, sides)
+    const p = g.getAttribute('position')
+    const c = new T.Vector3()
+    for (let i = 0; i <= segments; i++) {
+      curve.getPointAt(i / segments, c)
+      const r = r0 + (r1 - r0) * (i / segments)
+      for (let j = 0; j <= sides; j++) {
+        const k = i * (sides + 1) + j
+        p.setXYZ(k, c.x + (p.getX(k) - c.x) * r, c.y + (p.getY(k) - c.y) * r, c.z + (p.getZ(k) - c.z) * r)
+      }
+    }
+    return this.add(g, color, [0, 0, 0], [0, 0, 0], look)
+  }
+  /** Flat outline with a little thickness, in the XY plane. */
+  plate(color: T.ColorRepresentation, outline: [number, number][], depth: number, pos: XYZ = [0, 0, 0], rot: XYZ = [0, 0, 0], look?: Look) {
+    const shape = new T.Shape(outline.map(([x, y]) => new T.Vector2(x, y)))
+    const g = new T.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: depth * 0.3, bevelThickness: depth * 0.3, bevelSegments: 1, curveSegments: 10 })
+    g.translate(0, 0, -depth / 2)
+    return this.add(g, color, pos, rot, look)
+  }
+
+  /**
+   * A tiny face looking along +Z: two bead eyes and a mouth that opens when it sings.
+   * `r` is roughly the distance between the eyes.
+   */
+  face(pos: XYZ, r: number, o: { mouth?: boolean; beak?: T.ColorRepresentation; cheeks?: boolean; tilt?: number; white?: boolean } = {}) {
+    const [x, y, z] = pos
+    const tag = (g: T.BufferGeometry, c: XYZ, kind: number) => {
+      const m = this.stack[this.stack.length - 1]
+      const v = new T.Vector3(...c).applyMatrix4(m)
+      const f = g.getAttribute('aFace')
+      for (let i = 0; i < f.count; i++) f.setXYZW(i, v.x, v.y, v.z, kind)
+    }
+    for (const s of [-1, 1]) {
+      const c: XYZ = [x + s * r * 0.5, y, z]
+      if (o.white) tag(this.ball('#fffaf0', [c[0], c[1], c[2] - r * 0.05], r * 0.26, [1, 1.1, 0.6], { gloss: 0.5 }, 0.7), c, 1)
+      tag(this.ball('#17131f', [c[0], c[1], c[2] + (o.white ? r * 0.08 : 0)], r * (o.white ? 0.15 : 0.19), [1, 1.25, 0.65], { gloss: 0.95 }, 0.7), c, 1)
+      tag(this.ball('#ffffff', [c[0] - r * 0.05, c[1] + r * 0.09, c[2] + r * (o.white ? 0.16 : 0.105)], r * 0.055, [1, 1, 0.6], { glow: 0.35 }, 0.4), c, 1)
+      if (o.cheeks !== false) this.ball('#ff8f8a', [x + s * r * 0.82, y - r * 0.32, z - r * 0.08], r * 0.13, [1.2, 0.8, 0.35], { soft: 1 }, 0.5)
+    }
+    if (o.beak) this.cone(o.beak, [x, y - r * 0.28, z + r * 0.14], r * 0.17, r * 0.42, [Math.PI / 2, 0, 0], { gloss: 0.4 }, 10)
+    else if (o.mouth !== false) {
+      const c: XYZ = [x, y - r * 0.46, z + r * 0.02]
+      tag(this.ball('#5a1420', c, r * 0.16, [1.15, 1, 0.45], { gloss: 0.2 }, 0.6), c, 2)
+      tag(this.ball('#ff7d86', [c[0], c[1] - r * 0.05, c[2] + r * 0.035], r * 0.09, [1.1, 0.7, 0.4], {}, 0.5), c, 2)
+    }
+  }
+
+  geometry(): T.BufferGeometry {
+    const g = mergeGeometries(this.parts)!
+    g.computeBoundingSphere()
+    g.computeBoundingBox()
+    return g
+  }
+}
+
+function flip(g: T.BufferGeometry) {
+  // Mirrored parts need their triangles turned round again.
+  for (const name of ['position', 'normal']) {
+    const a = g.getAttribute(name)
+    for (let i = 0; i + 2 < a.count; i += 3) {
+      const x = a.getX(i + 1),
+        y = a.getY(i + 1),
+        z = a.getZ(i + 1)
+      a.setXYZ(i + 1, a.getX(i + 2), a.getY(i + 2), a.getZ(i + 2))
+      a.setXYZ(i + 2, x, y, z)
+    }
+  }
+}
