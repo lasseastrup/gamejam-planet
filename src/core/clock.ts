@@ -29,7 +29,8 @@ export class Transport {
       const t = this.source() + this.base
       // Some devices report time in coarse lumps: glide between them.
       const guess = before + dt
-      this.position = Math.abs(t - guess) > 0.12 ? Math.max(before, t) : Math.max(before, guess + (t - guess) * 0.12)
+      this.position =
+        Math.abs(t - guess) > 0.12 ? Math.max(before, t) : Math.max(before, guess + (t - guess) * 0.12)
     } else this.position += dt
     return this.position - before
   }

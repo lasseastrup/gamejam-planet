@@ -4,7 +4,23 @@
  */
 import type { PlanetId } from '../world/cast.ts'
 
-export type Drum = 'kick' | 'snare' | 'hat' | 'wood' | 'tom' | 'shaker' | 'triangle' | 'bell' | 'clap' | 'cowbell' | 'baa' | 'moo' | 'thunder' | 'sparkle' | 'crash' | 'bongo'
+export type Drum =
+  | 'kick'
+  | 'snare'
+  | 'hat'
+  | 'wood'
+  | 'tom'
+  | 'shaker'
+  | 'triangle'
+  | 'bell'
+  | 'clap'
+  | 'cowbell'
+  | 'baa'
+  | 'moo'
+  | 'thunder'
+  | 'sparkle'
+  | 'crash'
+  | 'bongo'
 export type Voice =
   | 'marimba' | 'xylo' | 'glock' | 'harp' | 'pizz' | 'bass' | 'flute' | 'clarinet' | 'oboe' | 'bassoon' | 'horn' | 'trumpet' | 'mute' | 'trombone'
   | 'tuba' | 'piano' | 'organ' | 'violin' | 'cello' | 'bell' | 'baa' | 'moo' | 'ribbit' | 'hum' | 'synth' // prettier-ignore
@@ -149,7 +165,15 @@ hearts=swan+swan flutter=butterfly+sheep theatre=gramophone+cottage opera=gramop
 
 const key = (a: string, b: string) => (a < b ? a + '+' + b : b + '+' + a)
 /** Things that count as something simpler when nothing better fits. */
-const alias: Record<string, string> = { pine: 'tree', palm: 'tree', cactus: 'tree', lamb: 'sheep', snow: 'cloud', oak: 'tree', apple: 'tree' }
+const alias: Record<string, string> = {
+  pine: 'tree',
+  palm: 'tree',
+  cactus: 'tree',
+  lamb: 'sheep',
+  snow: 'cloud',
+  oak: 'tree',
+  apple: 'tree',
+}
 const book = new Map<string, string>()
 /** What each made thing is made of. */
 export const recipe: Record<string, [string, string]> = {}
@@ -187,17 +211,62 @@ export interface Product {
   prefix: string
 }
 export const products: Record<Mod, Product> = {
-  hat: { id: 'hat', name: 'Woolly Hat', joke: 'Improves anybody.', size: 0.07, from: 'Knitwear Shop', prefix: 'Cosy' },
-  bubble: { id: 'bubble', name: 'Bubble', joke: 'Handle with care. Or don’t.', size: 0.1, from: 'Lagoon', prefix: 'Floating' },
-  big: { id: 'big', name: 'Royal Jelly', joke: 'Makes everything more so.', size: 0.07, from: 'Royal Hive', prefix: 'Enormous' },
-  ice: { id: 'ice', name: 'Ice', joke: 'Keeps things fresh. Including grudges.', size: 0.08, from: 'Frostholm', prefix: 'Frozen' },
-  rose: { id: 'rose', name: 'Rose', joke: 'You know what this means.', size: 0.07, from: 'Rosewood', prefix: 'Lovestruck' },
-  electric: { id: 'electric', name: 'Thundercloud', joke: 'In a mood.', size: 0.13, from: 'two clouds', prefix: 'Electric' },
+  hat: {
+    id: 'hat',
+    name: 'Woolly Hat',
+    joke: 'Improves anybody.',
+    size: 0.07,
+    from: 'Knitwear Shop',
+    prefix: 'Cosy',
+  },
+  bubble: {
+    id: 'bubble',
+    name: 'Bubble',
+    joke: 'Handle with care. Or don’t.',
+    size: 0.1,
+    from: 'Lagoon',
+    prefix: 'Floating',
+  },
+  big: {
+    id: 'big',
+    name: 'Royal Jelly',
+    joke: 'Makes everything more so.',
+    size: 0.07,
+    from: 'Royal Hive',
+    prefix: 'Enormous',
+  },
+  ice: {
+    id: 'ice',
+    name: 'Ice',
+    joke: 'Keeps things fresh. Including grudges.',
+    size: 0.08,
+    from: 'Frostholm',
+    prefix: 'Frozen',
+  },
+  rose: {
+    id: 'rose',
+    name: 'Rose',
+    joke: 'You know what this means.',
+    size: 0.07,
+    from: 'Rosewood',
+    prefix: 'Lovestruck',
+  },
+  electric: {
+    id: 'electric',
+    name: 'Thundercloud',
+    joke: 'In a mood.',
+    size: 0.13,
+    from: 'two clouds',
+    prefix: 'Electric',
+  },
 }
 export const mods = Object.keys(products) as Mod[]
 /** Order the words sit in: "Enormous Electric Lovestruck Sheep". */
 const order: Mod[] = ['big', 'electric', 'ice', 'bubble', 'rose', 'hat']
 export const fullName = (id: string, on: Iterable<Mod>) => {
   const have = new Set(on)
-  return [...order.filter((m) => have.has(m)).map((m) => products[m].prefix), items[id]?.name ?? products[id as Mod]?.name ?? id].join(' ')
+  return [
+    ...order.filter((m) => have.has(m)).map((m) => products[m].prefix),
+    items[id]?.name ?? products[id as Mod]?.name ?? id,
+  ].join(' ')
 }

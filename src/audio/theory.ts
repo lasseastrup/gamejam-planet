@@ -18,7 +18,12 @@ export interface Chord {
   colour: number[]
 }
 const pc = (names: string) => names.split(' ').map((n) => midi(n + '4') % 12)
-const chord = (name: string, bass: string, tones: string, colour = ''): Chord => ({ name, bass: midi(bass), tones: pc(tones), colour: colour ? pc(colour) : [] })
+const chord = (name: string, bass: string, tones: string, colour = ''): Chord => ({
+  name,
+  bass: midi(bass),
+  tones: pc(tones),
+  colour: colour ? pc(colour) : [],
+})
 
 /** Two chords a bar. Bars 13 and 14 are where somebody is missing. */
 export const harmony: readonly [Chord, Chord][] = [
@@ -65,10 +70,12 @@ export function nearest(c: Chord, want: number, colour = false): number {
 const LOW = 52,
   HIGH = 86
 /** Latitude is pitch: the south pole is a cello, the north pole is a piccolo. */
-export const noteAt = (lat: number, step: number) => nearest(chordAt(step), LOW + ((lat + 1.25) / 2.5) * (HIGH - LOW))
+export const noteAt = (lat: number, step: number) =>
+  nearest(chordAt(step), LOW + ((lat + 1.25) / 2.5) * (HIGH - LOW))
 
 const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
-export const noteName = (n: number) => names[((n % 12) + 12) % 12].replace('#', '♯') + (Math.floor(n / 12) - 1)
+export const noteName = (n: number) =>
+  names[((n % 12) + 12) % 12].replace('#', '♯') + (Math.floor(n / 12) - 1)
 
 export type Singer = 'bram' | 'lagoon' | 'honey' | 'frost' | 'rose' | 'mo'
 export interface SungNote {
@@ -99,10 +106,25 @@ const sing = (who: Phrase['who'], bar: number, bars: number, line: string): Phra
 /** Who sings what, and when. "syllable:note:beat:length" */
 export const song: readonly Phrase[] = [
   sing('bram', 0, 2, 'Good:D3:0:1 morn:A3:1:1.5 ing:A3:2.5:1 lit:G3:4:0.75 tle:F#3:4.75:0.75 world:E3:5.5:2'),
-  sing('lagoon', 2, 2, 'Good:B3:0:1 morn:F#4:1:1.5 ing:F#4:2.5:1 slee:E4:4:0.75 py:D4:4.75:0.75 sea:C#4:5.5:2'),
-  sing('honey', 4, 2, 'Good:G3:0:1 morn:D4:1:1.5 ing:D4:2.5:1 gor:C#4:4:0.75 geous:D4:4.75:0.75 me:F#4:5.5:2'),
+  sing(
+    'lagoon',
+    2,
+    2,
+    'Good:B3:0:1 morn:F#4:1:1.5 ing:F#4:2.5:1 slee:E4:4:0.75 py:D4:4.75:0.75 sea:C#4:5.5:2',
+  ),
+  sing(
+    'honey',
+    4,
+    2,
+    'Good:G3:0:1 morn:D4:1:1.5 ing:D4:2.5:1 gor:C#4:4:0.75 geous:D4:4.75:0.75 me:F#4:5.5:2',
+  ),
   sing('frost', 6, 2, 'Mor:D3:0:2 ning:D3:2:3'),
-  sing('rose', 8, 4, 'And:B4:0:0.5 if:B4:0.5:0.5 the:A4:1:0.5 night:D5:1.5:1 was:D5:2.5:0.5 long:E5:3:2.5 and:E5:6:0.5 you:E5:6.5:0.75 were:D5:7.25:0.75 all:A5:8:2.5 a:F#5:10.5:0.5 lone:D5:11:3'),
+  sing(
+    'rose',
+    8,
+    4,
+    'And:B4:0:0.5 if:B4:0.5:0.5 the:A4:1:0.5 night:D5:1.5:1 was:D5:2.5:0.5 long:E5:3:2.5 and:E5:6:0.5 you:E5:6.5:0.75 were:D5:7.25:0.75 all:A5:8:2.5 a:F#5:10.5:0.5 lone:D5:11:3',
+  ),
   sing('mo', 12, 2, 'so:G4:0:1.5 was:B4:1.5:2 I:Bb4:4:3'),
   sing('all', 14, 2, "Good:D4:0:1 morn:A4:1:1.5 ing:A4:2.5:1 we're:G4:4:1 home:F#4:5:3"),
 ]

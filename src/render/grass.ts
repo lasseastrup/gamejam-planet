@@ -20,8 +20,8 @@ uniform vec2 uBlade;      // width, height
 uniform vec4 uPress;      // where the saucer hovers (planet space), how hard
 uniform sampler2D uRain;
 uniform float uRainOn, uDry;
-varying vec3 vCol;
-varying float vTip;
+centroid varying vec3 vCol;
+centroid varying float vTip;
 
 void main() {
   vec3 n = normalize(aNor.xyz);
@@ -84,8 +84,9 @@ void main() {
 }`
 
 const FRAG = /* glsl */ `
-varying vec3 vCol; varying float vTip;
-void main() { gl_FragColor = vec4(vCol, 1.0); }`
+// Blades are thinner than pixels: without this their edges are guesswork, and guess black.
+centroid varying vec3 vCol; centroid varying float vTip;
+void main() { gl_FragColor = vec4(max(vCol, vec3(0.0)), 1.0); }`
 
 let blade: T.BufferGeometry | null = null
 function bladeGeometry() {

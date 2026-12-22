@@ -1,0 +1,284 @@
+/** Everything, once a frame. */
+import * as T from 'three'
+import { FIRST_LIGHT, LOOP, Transport } from './core/clock'
+import { Bus, type Happenings } from './core/events'
+import { readSave, writeSave, type Save } from './core/save'
+import { clamp, ease, lerp } from './core/util'
+import { effects } from './play/effects'
+import { Hand } from './play/hand'
+import { Input } from './play/input'
+import { Place } from './play/place'
+import { Rig } from './play/rig'
+import { Saucer } from './play/saucer'
+import type { Thing } from './play/thing'
+import { Living } from './render/living'
+import { paintSky, starField } from './render/sky'
+import { Stage } from './render/stage'
+import { Sun } from './render/sun'
+import { tierNames, tiers, type Tier, type TierName } from './render/tiers'
+import { cast, type PlanetId } from './world/cast'
+import { loadWorld } from './world/load'
+
+/** Something that wants to be told about every frame. */
+export interface Part {
+  update(dt: number, time: number): void
+}
+
+/** How much bigger worlds are drawn on the map. */
+const MAP = 4.1
+
+export function guessTier(gl: WebGLRenderingContext | WebGL2RenderingContext): TierName {
+  let name = ''
+  try {
+    const x = gl.getExtension('WEBGL_debug_renderer_info')
+    name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
+  } catch {
+    // Some browsers keep it to themselves.
+  }
+  const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900
+  if (/swiftshader|llvmpipe|basic render|software/i.test(name)) return 'A'
+  if (phone) return /Apple GPU|Adreno \(TM\) [78]\d\d/i.test(name) ? 'AA' : 'A'
+  if (/RTX\s*(3080|3090|40[789]0|50[6789]0)|RX\s*(69|78|79|90)\d0|M\d (Ultra|Max)/i.test(name)) return 'AAAAA'
+  if (/RTX|RX\s*[5-9]\d{3}|M\d Pro|Arc.*[AB][57]|M[3-9]\b/i.test(name)) return 'AAAA'
+  if (/Intel|UHD|Iris|GTX\s*[69]|Vega/i.test(name)) return 'AA'
+  return 'AAA'
+}
+
+export class Game {
+  readonly stage: Stage
+  readonly bus = new Bus()
+  readonly song = new Transport()
+  readonly places = new Map<PlanetId, Place>()
+  readonly input: Input
+  readonly saucer: Saucer
+  readonly sun = new Sun()
+  readonly parts: Part[] = []
+  save: Save
+  tier: Tier
+  rig!: Rig
+  hand!: Hand
+  time = 0
+  /** Slow motion. */
+  pace = 1
+  /** 1 things, 2 clouds and moons, 3 worlds. */
+  power = 1
+  /** How awake the sun is. */
+  readonly aurora = { is: 0.28, to: 0.28 }
+  towable = new Set<PlanetId>()
+  onHaul: ((p: Place, to: T.Vector3) => void) | null = null
+  /** Worlds that would rather not have visitors yet. */
+  mayVisit: (p: Place) => boolean = () => true
+  readonly stars: T.Object3D
+  paused = false
+  private slow = 0
+  private frames = 0
+  private lastDraw = 0
+  /** Leave the picture size alone. */
+  steady = false
+
+  constructor(canvas: HTMLCanvasElement, o: { tier?: TierName; sky?: number } = {}) {
+    this.save = readSave()
+    const probe = document.createElement('canvas').getContext('webgl2')
+    const wish = o.tier ?? this.save.options.tier
+    this.tier = tiers[wish === 'auto' ? (probe ? guessTier(probe) : 'A') : wish]
+    probe?.getExtension('WEBGL_lose_context')?.loseContext()
+    this.stage = new Stage(canvas, this.tier)
+    this.input = new Input(canvas)
+    this.saucer = new Saucer(this.tier.defines)
+    this.saucer.paint(this.save.colour)
+    const big = tierNames.indexOf(this.tier.name)
+    this.stage.scene.background = paintSky(this.stage.renderer, o.sky ?? [512, 768, 1024, 2048, 2048][big])
+    this.stars = starField(600, [3000, 5000, 7000, 9000, 12000][big])
+    this.stage.scene.add(this.stars, this.sun, this.saucer.group, this.saucer.beam)
+    this.stage.sun.set(0, 0, 0)
+    this.resize()
+    addEventListener('resize', () => this.resize())
+  }
+
+  on<K extends keyof Happenings>(k: K, f: (e: Happenings[K]) => void) {
+    return this.bus.on(k, f)
+  }
+  emit<K extends keyof Happenings>(k: K, e: Happenings[K]) {
+    this.bus.emit(k, e)
+  }
+
+  resize() {
+    this.stage.resize(innerWidth, innerHeight)
+  }
+
+  /** Make a world and hang it up. */
+  async bring(id: PlanetId) {
+    const had = this.places.get(id)
+    if (had) return had
+    const data = await loadWorld(id, this.tier)
+    const L = new Living(data, this.tier)
+    const at = this.save.moved[id]
+    if (at) L.position.set(...at)
+    const p = new Place(this, L)
+    p.secret = id === 'mo'
+    this.places.set(id, p)
+    this.stage.scene.add(L.view.root)
+    this.stage.addAir(L.view)
+    this.stage.occluders.push({ center: L.position, radius: cast[id].scale })
+    L.phase = FIRST_LIGHT
+    if (!this.rig) {
+      this.rig = new Rig(this, p)
+      this.hand = new Hand(this)
+      effects(this)
+    }
+    return p
+  }
+  get place() {
+    return this.rig.place
+  }
+
+  // ---------------------------------------------------------------- getting about
+
+  visit(p: Place) {
+    if (this.rig.travelling || this.rig.locked) return
+    if (!this.mayVisit(p)) return
+    this.rig.zoom.k = 30
+    this.rig.go(p)
+  }
+  enterNearest() {
+    const h = this.hand.hover
+    if (h.kind === 'world') return this.visit(h.place)
+    let best = this.place,
+      gap = 9e9
+    const s = new T.Vector3()
+    for (const p of this.places.values()) {
+      if (p.secret || !p.living.view.root.visible) continue
+      this.stage.project(p.position, s)
+      const d = Math.hypot(s.x * 2 - 1 - this.input.pointer.x, s.y * 2 - 1 - this.input.pointer.y)
+      if (s.z > 0 && d < gap) {
+        gap = d
+        best = p
+      }
+    }
+    this.visit(best)
+  }
+  canTow(p: Place) {
+    return this.power >= 3 && this.towable.has(p.id)
+  }
+  haul(p: Place, to: T.Vector3, dt: number) {
+    void dt
+    if (this.onHaul) this.onHaul(p, to)
+    else {
+      p.position.x = lerp(p.position.x, to.x, ease(6, dt))
+      p.position.z = lerp(p.position.z, to.z, ease(6, dt))
+    }
+  }
+
+  // ---------------------------------------------------------------- time
+
+  private advance(p: Place, dt: number) {
+    const L = p.living
+    if (p.hold !== null) {
+      const gap = (((p.hold - L.phase) % 1) + 1) % 1
+      if (gap < 0.985) L.phase += Math.min(gap, (gap * 2 + 0.03) * dt)
+      return
+    }
+    const want = FIRST_LIGHT + this.song.position / LOOP + p.dayOffset
+    const lag = (((want - L.phase) % 1) + 1) % 1
+    if (lag < 0.012 || lag > 0.988) L.phase += lag > 0.5 ? (lag - 1) * ease(8, dt) : lag * ease(12, dt)
+    else L.phase += dt / LOOP + Math.min(lag, (lag * 1.7 + 0.03) * dt)
+  }
+
+  step(real: number) {
+    const dt = clamp(real, 0, 0.05) * this.pace
+    this.time += dt
+    this.song.tick(clamp(real, 0, 0.05))
+    const inp = this.input,
+      rig = this.rig
+    inp.poll(Math.max(real, 1e-3))
+    rig.turn(inp.turnX / Math.max(real, 1e-3), inp.turnY / Math.max(real, 1e-3))
+    if (inp.zoom) rig.pinch(inp.zoom)
+    inp.clear()
+
+    const a = this.aurora
+    a.is = lerp(a.is, a.to, ease(1.1, dt))
+    this.sun.u.uAwake.value = a.is
+    this.sun.scale.setScalar(lerp(1, 1.7, rig.far))
+    for (const p of this.places.values()) {
+      const L = p.living
+      this.advance(p, dt)
+      L.mag = lerp(1, MAP, rig.far)
+      L.light = lerp(0.78, 1.12, a.is)
+      L.focus = p === rig.place
+      L.turn()
+      L.view.root.updateMatrixWorld()
+      if (L.grass) L.grass.visible = (p === rig.place && rig.far < 0.75) || (rig.travelling && p.position.distanceTo(this.stage.camera.position) < 14 * L.size)
+    }
+    this.stage.occluders.forEach((o, i) => (o.radius = [...this.places.values()][i].living.size))
+    rig.update(dt)
+    this.hand.update(dt, this.time)
+    for (const p of this.places.values()) {
+      const F = p.living.face
+      if (p === rig.place && !F.looking) {
+        F.lookAt.copy(this.saucer.position)
+      }
+      p.update(dt, this.time)
+      p.living.update(this.time, dt)
+    }
+    this.sun.update(this.time)
+    this.saucer.daylight(rig.place.living.view.uniforms)
+    for (const p of this.parts) p.update(dt, this.time)
+  }
+
+  draw(real: number) {
+    const L = this.place.living
+    if (this.rig.far < 0.9) L.view.renderShadows(this.stage.renderer, this.stage.scene)
+    this.stage.render(this.time, real)
+  }
+
+  /** Keep the frame rate by trading a little sharpness for it. */
+  govern(real: number) {
+    if (this.steady || document.hidden) return
+    this.frames++
+    this.slow = lerp(this.slow || real, real, 0.06)
+    if (this.frames < 50) return
+    const s = this.stage
+    if (this.slow > 1 / 42 && s.resolution > 0.5) s.resolution = Math.max(0.5, s.resolution * 0.86)
+    else if (this.slow < 1 / 75 && s.resolution < 1) s.resolution = Math.min(1, s.resolution * 1.08)
+    else return void (this.frames = 30)
+    this.frames = 0
+    this.resize()
+  }
+
+  loop = (now: number) => {
+    const real = this.lastDraw ? (now - this.lastDraw) / 1000 : 1 / 60
+    this.lastDraw = now
+    if (!this.paused) {
+      this.step(real)
+      this.draw(real)
+      this.govern(real)
+    }
+    requestAnimationFrame(this.loop)
+  }
+
+  // ---------------------------------------------------------------- keepsakes
+
+  sparkle(t: Thing, kind: 'dawn' | 'dusk') {
+    const p = t.place
+    const up = t.dir
+    const at = tmp.copy(t.pos).addScaledVector(up, t.size * 0.95)
+    const bright = kind === 'dawn'
+    const hue = ((t.note * 5) % 12) / 12
+    const c = tint.setHSL(hue, 0.85, bright ? 0.68 : 0.55)
+    p.sparks.emit({ at, vel: tmp2.copy(up).multiplyScalar(0.2).add(tmp3.randomDirection().multiplyScalar(0.05)), life: bright ? 1.5 : 1.1, size: bright ? 0.034 : 0.022, kind: Math.random() < 0.6 ? 'note' : 'notes', colour: c, drag: 1.6 })
+    if (!bright) return
+    for (let i = 0; i < 4; i++) p.sparks.emit({ at, vel: tmp2.copy(up).multiplyScalar(0.12).add(tmp3.randomDirection().multiplyScalar(0.16)), life: 0.5 + Math.random() * 0.5, size: 0.012 + Math.random() * 0.016, kind: 'sparkle', colour: '#ffe9a8', power: 1.5, drag: 3 })
+  }
+
+  keep() {
+    for (const [id, p] of this.places) {
+      this.save.things[id] = p.keep()
+      this.save.taken[id] = p.takenList
+    }
+    writeSave(this.save)
+  }
+}
+const tmp = new T.Vector3(),
+  tmp2 = new T.Vector3(),
+  tmp3 = new T.Vector3(),
+  tint = new T.Color()

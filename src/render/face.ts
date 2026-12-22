@@ -330,6 +330,8 @@ export class Face {
   private saccade = new T.Vector2()
   private saccadeIn = 0
   mood: Mood = 'calm'
+  /** How far the mouth is open right now. */
+  open = 0
   /** Extra expression on top of the mood, e.g. a wink. */
   extra: Partial<Expression> = {}
 
@@ -723,6 +725,7 @@ export class Face {
     const m = this.view.terrainMat.uniforms.uMouth.value as T.Vector4
     const m2 = this.view.terrainMat.uniforms.uMouth2.value as T.Vector4
     const open = Math.max(0, e.open + talk)
+    this.open = open
     const w = clamp(e.wide * 0.7 + wide, -1, 1)
     const half = f.w * (1 + 0.24 * w + 0.12 * Math.max(0, e.smile)) * (1 - 0.12 * clamp(open - 0.5))
     const gape = Math.min(0.36, open * f.w * 0.92)

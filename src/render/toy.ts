@@ -4,7 +4,7 @@
  *
  * Vertex attributes: position, normal, color (linear) and
  *   aFx = (glow, gloss, sway, softness). glow: 0..1 always lit, 1..2 lit at night only.
- *   aFace = 0 body, 1 eye, 2 mouth: animated per object by `uSing` and `uBlink`.
+ *   aFace = centre xyz and what it is: 0 body, 1 eye, 2 mouth, 3 turns like a sail, 4 turns like a carousel.
  */
 import * as T from 'three'
 import { COMMON_GLSL } from '../tinyplanet/render/shaders/common'
@@ -24,7 +24,15 @@ varying vec4 vFx;
 
 void main() {
   vec3 pos = position;
-  if (aFace.w > 0.5) {
+  vec3 nor = normal;
+  if (aFace.w > 2.5) {
+    float a = (uTime + uObj.x * 0.4) * (aFace.w < 3.5 ? 0.9 : 1.2) + uObj.w * 6.0;
+    float c = cos(a), s = sin(a);
+    vec3 d = pos - aFace.xyz;
+    if (aFace.w < 3.5) { d.xy = mat2(c, s, -s, c) * d.xy; nor.xy = mat2(c, s, -s, c) * nor.xy; }
+    else { d.xz = mat2(c, s, -s, c) * d.xz; nor.xz = mat2(c, s, -s, c) * nor.xz; }
+    pos = aFace.xyz + d;
+  } else if (aFace.w > 0.5) {
     // aFace.xyz is the centre of this eye or mouth.
     vec3 d = pos - aFace.xyz;
     if (aFace.w < 1.5) d.y *= 1.0 - 0.93 * uObj.y;
@@ -42,7 +50,7 @@ void main() {
   vec4 wp = m * vec4(pos, 1.0);
   vWorldPos = wp.xyz;
   vLocal = position;
-  vNormal = normalize(mat3(m) * normal);
+  vNormal = normalize(mat3(m) * nor);
   vColor2 = color;
 #ifdef USE_INSTANCING_COLOR
   vColor2 *= instanceColor;
@@ -158,7 +166,11 @@ export type Toy = T.ShaderMaterial & {
   }
 }
 
-export function toyMaterial(shared: Record<string, T.IUniform>, quality: QualityDefines, o: ToyOptions = {}): Toy {
+export function toyMaterial(
+  shared: Record<string, T.IUniform>,
+  quality: QualityDefines,
+  o: ToyOptions = {},
+): Toy {
   return new T.ShaderMaterial({
     name: o.name ?? 'Toy',
     defines: { ...quality, ...(o.ghost ? { GHOST: '' } : {}) },

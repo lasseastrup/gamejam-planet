@@ -69,7 +69,7 @@ export interface SharedUniforms {
   uSlant: THREE.IUniform<number>;
 }
 
-function createSharedUniforms(): SharedUniforms {
+export function createSharedUniforms(): SharedUniforms {
   return {
     uTime: { value: 0 },
     uDetailBoost: { value: 0 },

@@ -1,0 +1,260 @@
+/** The camera. It rides with the ground, so the world holds still and the sun goes round. */
+import * as T from 'three'
+import { clamp, ease, io, lerp, smooth, Spring, wander, wrap } from '../core/util'
+import type { Game } from '../game'
+import type { Place } from './place'
+
+export interface Shot {
+  /** Which side we look from: 0 is face to face. Radians. */
+  yaw?: number
+  pitch?: number
+  /** Distance in planet radii. */
+  dist?: number
+  /** What is in the middle of the picture, in planet radii, in the planet's own frame. */
+  aim?: [number, number, number]
+  fov?: number
+  roll?: number
+  /** Move the picture sideways or up, in half screens. */
+  shift?: [number, number]
+  /** How briskly to get there. 1 is a person turning their head. */
+  pace?: number
+  aperture?: number
+}
+
+const NEAR = 2,
+  EDGE = 0.6,
+  REACH = 4.2
+/** Zoom 0..EDGE is a distance in radii; EDGE..1 is backing away to see everybody. */
+export const zoomFor = (dist: number) => (Math.log(dist / NEAR) / Math.log(REACH)) * EDGE
+const distFor = (zoom: number) => NEAR * REACH ** (Math.min(zoom, EDGE) / EDGE)
+
+const X = new T.Vector3(1, 0, 0),
+  Y = new T.Vector3(0, 1, 0),
+  Z = new T.Vector3(0, 0, 1)
+const qa = new T.Quaternion(),
+  qb = new T.Quaternion(),
+  va = new T.Vector3(),
+  vb = new T.Vector3()
+
+interface Pose {
+  centre: T.Vector3
+  dist: number
+  heading: number
+  pitch: number
+  tilt: T.Quaternion
+}
+const pose = (): Pose => ({ centre: new T.Vector3(), dist: 4, heading: 0, pitch: 0, tilt: new T.Quaternion() })
+
+export class Rig {
+  place: Place
+  /** Relative to the face. */
+  readonly yaw = new Spring(0, 46, 1)
+  readonly pitch = new Spring(0.08, 46, 1)
+  readonly zoom = new Spring(zoomFor(3.6), 30, 1)
+  readonly aimX = new Spring(0, 14, 1)
+  readonly aimY = new Spring(0, 14, 1)
+  readonly aimZ = new Spring(0, 14, 1)
+  readonly fov = new Spring(42, 20, 1)
+  readonly roll = new Spring(0, 20, 0.8)
+  readonly shiftX = new Spring(0, 10, 1)
+  readonly shiftY = new Spring(0, 10, 1)
+  readonly aperture = new Spring(0.22, 10, 1)
+  /** The story has the camera; hands off. */
+  locked = false
+  /** 0 beside somebody, 1 looking at the whole neighbourhood. */
+  far = 0
+  wide = { centre: new T.Vector3(-3, 0, -9), dist: 92, pitch: 0.62 }
+  /** The furthest you may zoom before the overview; before there is an overview, just a wall. */
+  overview = false
+  /** 0..1 on the way somewhere. */
+  trip: { from: Pose; t: number; time: number; delta: number; arc: number; done?: () => void } | null = null
+  private lastA = NaN
+  private trauma = 0
+  private spinX = 0
+  private spinY = 0
+  private here = pose()
+  /** Distance from the camera to whatever it is circling. */
+  reach = 4
+  time = 0
+
+  constructor(
+    readonly game: Game,
+    place: Place,
+  ) {
+    this.place = place
+  }
+
+  shake(amount: number) {
+    this.trauma = Math.min(1.4, Math.max(this.trauma, amount))
+  }
+
+  /** Move to a composed picture. */
+  frame(s: Shot) {
+    const p = s.pace ?? 1
+    const set = (q: Spring, to: number | undefined, k: number) => {
+      if (to === undefined) return
+      q.to = to
+      q.k = k * p * p
+      q.c = 2 * Math.sqrt(q.k)
+    }
+    if (s.yaw !== undefined) set(this.yaw, this.yaw.x + wrap(s.yaw - this.yaw.x), 7)
+    set(this.pitch, s.pitch, 7)
+    set(this.zoom, s.dist === undefined ? undefined : zoomFor(s.dist), 7)
+    const a = s.aim
+    set(this.aimX, a?.[0], 7)
+    set(this.aimY, a?.[1], 7)
+    set(this.aimZ, a?.[2], 7)
+    set(this.fov, s.fov, 8)
+    set(this.roll, s.roll, 8)
+    set(this.shiftX, s.shift?.[0], 6)
+    set(this.shiftY, s.shift?.[1], 6)
+    set(this.aperture, s.aperture, 8)
+  }
+  /** Be there already. */
+  cut(s: Shot) {
+    this.frame(s)
+    for (const q of [this.yaw, this.pitch, this.zoom, this.aimX, this.aimY, this.aimZ, this.fov, this.roll, this.shiftX, this.shiftY, this.aperture]) q.set(q.to)
+  }
+  /** Give it back to the player, from wherever it is now. */
+  free() {
+    this.locked = false
+    this.frame({ aim: [0, 0, 0], fov: 42, roll: 0, shift: [0, 0], aperture: 0.22 })
+    for (const q of [this.yaw, this.pitch]) {
+      q.k = 46
+      q.c = 2 * Math.sqrt(46)
+    }
+    this.zoom.k = 30
+    this.zoom.c = 2 * Math.sqrt(30)
+    const d = this.dist
+    if (d < 2.6 || d > 5.4) this.zoom.to = zoomFor(clamp(d, 3.4, 4.2))
+    this.pitch.to = clamp(this.pitch.to, -1.2, 1.3)
+  }
+
+  /** Player input, radians per second-ish. */
+  turn(dx: number, dy: number) {
+    if (this.locked) return
+    const k = lerp(1, 0.6, this.far)
+    this.spinX = lerp(this.spinX, dx * k, 0.6)
+    this.spinY = lerp(this.spinY, dy * k, 0.6)
+  }
+  pinch(amount: number) {
+    if (this.locked || this.trip) return
+    const z = this.zoom
+    if (this.isWide) {
+      if (amount < -0.02) this.game.enterNearest()
+      return
+    }
+    z.to = clamp(z.to + amount * 0.5, 0.04, this.overview ? 0.7 : zoomFor(6))
+    if (z.to > EDGE + 0.04 && this.overview) this.stepBack()
+  }
+  get isWide() {
+    return this.zoom.to > 0.95
+  }
+  get dist() {
+    return distFor(this.zoom.x)
+  }
+  stepBack() {
+    this.zoom.k = 7
+    this.zoom.c = 2 * Math.sqrt(7)
+    this.zoom.to = 1
+    this.pitch.k = 7
+    this.pitch.c = 2 * Math.sqrt(7)
+    this.pitch.to = this.wide.pitch
+    this.game.emit('zoom', { far: true })
+  }
+
+  /** Fly to somebody. */
+  go(to: Place, s: Shot = {}, done?: () => void) {
+    const from = pose()
+    from.centre.copy(this.here.centre)
+    from.dist = this.here.dist
+    from.heading = this.here.heading
+    from.pitch = this.here.pitch
+    from.tilt.copy(this.here.tilt)
+    if (to !== this.place) this.game.emit('leave', { place: this.place })
+    this.place = to
+    this.lastA = to.living.angle
+    this.cut({ yaw: 0, pitch: 0.08, dist: 3.6, aim: [0, 0, 0], shift: [0, 0], fov: 42, roll: 0, ...s })
+    const gap = from.centre.distanceTo(to.position)
+    this.trip = { from, t: 0, time: s.pace ? 2.6 / s.pace : 1.9 + Math.min(1.6, gap * 0.022), delta: NaN, arc: Math.min(9, gap * 0.16), done }
+  }
+  get travelling() {
+    return !!this.trip
+  }
+
+  update(dt: number) {
+    this.time += dt
+    const L = this.place.living
+    const a = L.angle
+    const da = Number.isNaN(this.lastA) ? 0 : wrap(a - this.lastA)
+    this.lastA = a
+    this.far = smooth(EDGE, 1, this.zoom.x)
+    // Out here the sky stands still and the worlds turn.
+    this.yaw.x -= da * this.far
+    this.yaw.to -= da * this.far
+
+    this.spinX *= Math.exp(-dt * 7)
+    this.spinY *= Math.exp(-dt * 7)
+    if (!this.locked) {
+      this.yaw.to += this.spinX * dt
+      this.pitch.to = clamp(this.pitch.to + this.spinY * dt, lerp(-1.35, 0.12, this.far), 1.4)
+    }
+    for (const q of [this.yaw, this.pitch, this.zoom, this.aimX, this.aimY, this.aimZ, this.roll, this.shiftX, this.shiftY, this.aperture]) q.step(dt)
+    const fov = this.fov.step(dt)
+
+    const h = this.here
+    const size = L.size
+    h.tilt.copy(L.lean).slerp(qa.identity(), this.far)
+    h.heading = a + this.yaw.x
+    h.pitch = this.pitch.x
+    va.set(this.aimX.x, this.aimY.x, this.aimZ.x).multiplyScalar(size).applyQuaternion(L.view.root.quaternion).add(L.position)
+    h.centre.copy(va).lerp(this.wide.centre, this.far)
+    h.dist = Math.exp(lerp(Math.log(this.dist * size), Math.log(this.wide.dist), this.far))
+
+    let kick = 0
+    const trip = this.trip
+    if (trip) {
+      trip.t += dt / trip.time
+      const s = io(clamp(trip.t)),
+        f = trip.from
+      const d = h.heading - f.heading
+      trip.delta = Number.isNaN(trip.delta) ? wrap(d) : trip.delta + wrap(d - trip.delta)
+      const hump = Math.sin(Math.PI * clamp(trip.t)) ** 2
+      h.heading = f.heading + trip.delta * s
+      h.pitch = lerp(f.pitch, h.pitch, s) + hump * 0.12
+      h.tilt.copy(qb.copy(f.tilt).slerp(h.tilt, s))
+      h.centre.lerpVectors(f.centre, vb.copy(h.centre), s)
+      h.dist = Math.exp(lerp(Math.log(f.dist), Math.log(h.dist), s)) + hump * trip.arc
+      kick = hump * 15
+      if (trip.t >= 1) {
+        this.trip = null
+        this.game.emit('arrive', { place: this.place })
+        trip.done?.()
+      }
+    }
+
+    this.trauma = Math.max(0, this.trauma - dt * 1.3)
+    const s = this.trauma ** 2,
+      t = this.time * 22
+    const cam = this.game.stage.camera
+    qa.copy(h.tilt).multiply(qb.setFromAxisAngle(Y, h.heading)).multiply(qb.setFromAxisAngle(X, -h.pitch))
+    cam.quaternion.copy(qa).multiply(qb.setFromAxisAngle(Z, this.roll.x + wander(t, 1) * s * 0.05 + kick * 0.002))
+    cam.quaternion.multiply(qb.setFromAxisAngle(X, wander(t, 2) * s * 0.035)).multiply(qb.setFromAxisAngle(Y, wander(t, 3) * s * 0.035))
+    cam.position.copy(Z).multiplyScalar(h.dist).applyQuaternion(qa).add(h.centre)
+    cam.fov = fov + kick
+    const k = Math.tan((cam.fov * Math.PI) / 360) * h.dist
+    cam.position.add(va.set(-this.shiftX.x * k * cam.aspect, -this.shiftY.x * k, 0).applyQuaternion(qa))
+    cam.near = clamp(h.dist * 0.008, 0.012, 0.6)
+    cam.far = 1600
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
+    this.reach = h.dist
+    const st = this.game.stage
+    st.aperture = this.aperture.x * (1 - this.far)
+    st.focus = lerp(st.focus, Math.max(0.2, h.dist - size * 0.92), ease(8, dt))
+  }
+
+  get centre() {
+    return this.here.centre
+  }
+}

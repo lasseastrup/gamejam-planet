@@ -1,0 +1,211 @@
+/** Mouse, finger, keyboard and gamepad, boiled down to: a pointer, a press, a turn and a zoom. */
+import * as T from 'three'
+import { clamp } from '../core/util'
+
+export type Action = 'skip' | 'guide' | 'options' | 'photo' | 'map' | 'hint' | 'mute'
+const keys: Record<string, Action> = { Space: 'skip', Enter: 'skip', Tab: 'guide', KeyG: 'guide', Escape: 'options', KeyP: 'photo', KeyM: 'map', KeyF: 'map', KeyH: 'hint' }
+
+export class Input {
+  /** -1..1, y up. */
+  readonly pointer = new T.Vector2(0, -0.2)
+  readonly speed = new T.Vector2()
+  down = false
+  /** Radians asked for this frame, already scaled by time. */
+  turnX = 0
+  turnY = 0
+  zoom = 0
+  touch = false
+  pad = false
+  /** Has the player moved at all yet? */
+  moved = false
+  onPress: () => void = () => {}
+  onRelease: (tap: boolean) => void = () => {}
+  onAction: (a: Action) => void = () => {}
+  /** Decides what a press on this spot means: true grabs, false turns the camera. */
+  wants: () => boolean = () => false
+  enabled = true
+
+  private held = new Set<string>()
+  private fingers = new Map<number, { x: number; y: number }>()
+  private mode: 'none' | 'act' | 'turn' = 'none'
+  private startX = 0
+  private startY = 0
+  private startAt = 0
+  private far = 0
+  private last = new T.Vector2()
+  private pinchWas = 0
+  private pads = new Set<number>()
+
+  constructor(readonly el: HTMLElement) {
+    const at = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect()
+      const lift = e.pointerType === 'touch' ? 46 : 0
+      this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - lift - r.top) / r.height) * 2)
+    }
+    el.addEventListener('pointerdown', (e) => {
+      if (!this.enabled) return
+      el.focus?.()
+      this.touch = e.pointerType === 'touch'
+      this.pad = false
+      this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      try {
+        el.setPointerCapture(e.pointerId)
+      } catch {
+        // A pointer that has already gone.
+      }
+      if (this.fingers.size === 2) {
+        this.pinchWas = 0
+        if (this.mode === 'act') this.finish(false)
+        this.mode = 'turn'
+        return
+      }
+      at(e)
+      this.moved = true
+      this.startX = e.clientX
+      this.startY = e.clientY
+      this.startAt = performance.now()
+      this.far = 0
+      if (e.button === 0 && !e.altKey && this.wants()) this.begin()
+      else this.mode = 'turn'
+      if (e.button !== 0) this.far = 99
+    })
+    el.addEventListener('pointermove', (e) => {
+      const f = this.fingers.get(e.pointerId)
+      if (!f && e.pointerType === 'touch') return
+      const dx = f ? e.clientX - f.x : 0,
+        dy = f ? e.clientY - f.y : 0
+      if (f) {
+        f.x = e.clientX
+        f.y = e.clientY
+      }
+      this.far = Math.max(this.far, Math.hypot(e.clientX - this.startX, e.clientY - this.startY))
+      if (this.fingers.size >= 2) {
+        const [a, b] = [...this.fingers.values()]
+        const d = Math.hypot(a.x - b.x, a.y - b.y)
+        if (this.pinchWas) this.zoom -= ((d - this.pinchWas) / 320) * 1.2
+        this.pinchWas = d
+        this.drag(dx * 0.5, dy * 0.5)
+        return
+      }
+      if (this.mode === 'turn' && f) this.drag(dx, dy)
+      else {
+        at(e)
+        this.moved = true
+        this.pad = false
+      }
+    })
+    const up = (e: PointerEvent) => {
+      if (!this.fingers.delete(e.pointerId)) return
+      if (this.mode === 'act') this.finish(this.isTap())
+      else if (this.mode === 'turn' && this.isTap() && this.fingers.size === 0) {
+        // A tap on nothing in particular still counts as a tap.
+        at(e)
+        this.onPress()
+        this.onRelease(true)
+      }
+      if (this.fingers.size === 0) this.mode = 'none'
+    }
+    el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', up)
+    el.addEventListener('contextmenu', (e) => e.preventDefault())
+    el.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault()
+        const k = e.deltaMode === 1 ? 24 : 1
+        this.zoom += clamp(e.deltaY * k * (e.ctrlKey ? 0.006 : 0.0011), -0.25, 0.25)
+      },
+      { passive: false },
+    )
+    addEventListener('keydown', (e) => {
+      const t = e.target as HTMLElement
+      if (t?.matches?.('input,select,textarea') || e.metaKey || e.ctrlKey) return
+      const onButton = t?.matches?.('button,a,[role=button]')
+      if (onButton && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Tab')) return
+      if (!e.repeat && keys[e.code]) {
+        if (e.code === 'Tab' && !this.enabled) return
+        e.preventDefault()
+        this.onAction(keys[e.code])
+      }
+      if (/^(Arrow|Key[WASDQE]|Equal|Minus)/.test(e.code)) {
+        this.held.add(e.code)
+        if (e.code.startsWith('Arrow')) e.preventDefault()
+      }
+    })
+    addEventListener('keyup', (e) => this.held.delete(e.code))
+    addEventListener('blur', () => {
+      this.held.clear()
+      this.fingers.clear()
+      if (this.mode === 'act') this.finish(false)
+      this.mode = 'none'
+    })
+  }
+  private isTap() {
+    return this.far < 8 && performance.now() - this.startAt < 320
+  }
+  private begin() {
+    this.mode = 'act'
+    this.down = true
+    this.onPress()
+  }
+  private finish(tap: boolean) {
+    this.down = false
+    this.mode = 'none'
+    this.onRelease(tap)
+  }
+  private drag(dx: number, dy: number) {
+    const k = 3.4 / Math.min(this.el.clientWidth || 800, this.el.clientHeight || 600)
+    this.turnX -= dx * k
+    this.turnY += dy * k
+  }
+
+  /** Once a frame, before anything reads it. */
+  poll(dt: number) {
+    const h = this.held
+    const on = (...c: string[]) => (c.some((k) => h.has(k)) ? 1 : 0)
+    const k = 1.7 * dt
+    this.turnX += (on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft')) * k
+    this.turnY += (on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown')) * k
+    this.zoom += (on('KeyQ', 'Minus') - on('KeyE', 'Equal')) * dt * 0.9
+    const pad = navigator.getGamepads?.().find((p) => p && p.connected && p.mapping === 'standard')
+    if (pad) this.gamepad(pad, dt)
+    this.speed.copy(this.pointer).sub(this.last).divideScalar(Math.max(dt, 1e-3))
+    this.last.copy(this.pointer)
+  }
+  private gamepad(p: Gamepad, dt: number) {
+    const dead = (v: number) => (Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84)
+    const [lx, ly, rx, ry] = [0, 1, 2, 3].map((i) => dead(p.axes[i] ?? 0))
+    const w = this.el.clientWidth || 1,
+      ht = this.el.clientHeight || 1
+    if (lx || ly) {
+      this.pad = this.moved = true
+      const k = 1.5 * dt
+      this.pointer.x = clamp(this.pointer.x + (lx * Math.abs(lx) * k * ht) / w, -0.98, 0.98)
+      this.pointer.y = clamp(this.pointer.y - ly * Math.abs(ly) * k, -0.98, 0.98)
+    }
+    this.turnX += rx * 2.2 * dt
+    this.turnY += -ry * 1.8 * dt
+    this.zoom += ((p.buttons[6]?.value ?? 0) - (p.buttons[7]?.value ?? 0)) * dt * 0.9
+    const now = new Set<number>()
+    p.buttons.forEach((b, i) => b.pressed && now.add(i))
+    const hit = (i: number) => now.has(i) && !this.pads.has(i)
+    const let_ = (i: number) => !now.has(i) && this.pads.has(i)
+    if (hit(0) && this.enabled) {
+      this.pad = true
+      this.startAt = performance.now()
+      this.far = 0
+      this.begin()
+    }
+    if (let_(0) && this.mode === 'act') this.finish(performance.now() - this.startAt < 320)
+    if (hit(1)) this.onAction('map')
+    if (hit(2)) this.onAction('skip')
+    if (hit(3)) this.onAction('guide')
+    if (hit(9)) this.onAction('options')
+    if (hit(8)) this.onAction('photo')
+    this.pads = now
+  }
+  /** Forget this frame's turning, once it has been used. */
+  clear() {
+    this.turnX = this.turnY = this.zoom = 0
+  }
+}

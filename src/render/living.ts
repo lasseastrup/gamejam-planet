@@ -39,6 +39,11 @@ export class Living {
   private hit: SurfaceHit = { radius: 1, height: 0, nx: 0, ny: 1, nz: 0 }
   private baseSun: number
   readonly sunDir = new T.Vector3()
+  /** Drawn bigger than life when seen from far away. */
+  mag = 1
+  private magWas = 1
+  /** The lean of the axis, without the day. */
+  readonly lean = this.tilt
 
   constructor(data: WorldData, tier: Tier) {
     this.data = data
@@ -89,13 +94,27 @@ export class Living {
     return 1 + (this.data.params.seaLevel + t.w * (dir.x * t.x + dir.y * t.y + dir.z * t.z)) * this.data.heightScale
   }
 
+  /** Radius in the world as drawn. */
+  get size() {
+    return this.who.scale * this.mag
+  }
+  /** How far the ground has turned round its axis. */
+  get angle() {
+    return this.sunLon + Math.PI - TAU * this.phase + this.spin
+  }
+
   /** Local longitude at which the sun is rising right now. */
   get dawn() {
     return -Math.PI / 2 + TAU * this.phase
   }
 
-  update(time: number, dt: number) {
+  /** Work out where the ground is, before anybody asks. */
+  turn() {
     const v = this.view
+    if (Math.abs(this.mag - this.magWas) > 1e-3 * this.mag) {
+      this.magWas = this.mag
+      v.setScale(this.who.scale * this.mag)
+    }
     // Where the sun is from here, and the lean of our axis towards it.
     this.sunDir.copy(this.position).multiplyScalar(-1).normalize()
     const flat = new T.Vector3(this.sunDir.x, 0, this.sunDir.z).normalize()
@@ -105,7 +124,12 @@ export class Living {
     const s = this.sunDir.clone().applyQuaternion(this.tilt.clone().invert())
     this.sunLon = Math.atan2(s.x, s.z)
     v.root.position.copy(this.position)
-    v.root.quaternion.copy(this.tilt).multiply(new T.Quaternion().setFromAxisAngle(Y, this.sunLon + Math.PI - TAU * this.phase + this.spin))
+    v.root.quaternion.copy(this.tilt).multiply(new T.Quaternion().setFromAxisAngle(Y, this.angle))
+  }
+
+  update(time: number, dt: number) {
+    this.turn()
+    const v = this.view
     const q = this.squash.step(dt)
     const h = this.hop.step(dt)
     const breath = 0.0035 * Math.sin(time * (this.face.asleep ? 1.1 : 1.7))
