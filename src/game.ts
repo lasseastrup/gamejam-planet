@@ -3,7 +3,7 @@ import * as T from 'three'
 import { FIRST_LIGHT, LOOP, Transport } from './core/clock'
 import { Bus, type Happenings } from './core/events'
 import { readSave, writeSave, type Save } from './core/save'
-import { clamp, ease, lerp } from './core/util'
+import { clamp, ease, lerp, smooth } from './core/util'
 import { effects } from './play/effects'
 import { Hand } from './play/hand'
 import { Input } from './play/input'
@@ -12,6 +12,7 @@ import { Rig } from './play/rig'
 import { Saucer } from './play/saucer'
 import type { Thing } from './play/thing'
 import { Living } from './render/living'
+import { Pocket } from './render/pocket'
 import { paintSky, starField } from './render/sky'
 import { Stage } from './render/stage'
 import { Sun } from './render/sun'
@@ -68,7 +69,11 @@ export class Game {
   onHaul: ((p: Place, to: T.Vector3) => void) | null = null
   /** Worlds that would rather not have visitors yet. */
   mayVisit: (p: Place) => boolean = () => true
-  readonly stars: T.Object3D
+  readonly stars: ReturnType<typeof starField>
+  /** Everything that is further out than anybody goes. */
+  pocket: Pocket | null = null
+  /** Worlds stay as big as they look on the map, however close the camera is. */
+  grand = 0
   paused = false
   private slow = 0
   private frames = 0
@@ -130,6 +135,14 @@ export class Game {
   }
   get place() {
     return this.rig.place
+  }
+  /** Make the edges of everything. Nobody will need them for an hour. */
+  sew() {
+    if (!this.pocket) {
+      this.pocket = new Pocket(this.stage.scene.background as T.CubeTexture, this.stars, this.tier)
+      this.stage.scene.add(this.pocket.group)
+    }
+    return this.pocket
   }
 
   // ---------------------------------------------------------------- getting about
@@ -199,11 +212,12 @@ export class Game {
     const a = this.aurora
     a.is = lerp(a.is, a.to, ease(1.1, dt))
     this.sun.u.uAwake.value = a.is
-    this.sun.scale.setScalar(lerp(1, 1.7, rig.far))
+    const wide = Math.max(rig.far, this.grand)
+    this.sun.scale.setScalar(lerp(1, 1.7, wide))
     for (const p of this.places.values()) {
       const L = p.living
       this.advance(p, dt)
-      L.mag = lerp(1, MAP, rig.far)
+      L.mag = lerp(1, MAP, wide)
       L.light = lerp(0.78, 1.12, a.is)
       L.focus = p === rig.place
       L.turn()
@@ -222,6 +236,18 @@ export class Game {
       p.living.update(this.time, dt)
     }
     this.sun.update(this.time)
+    const w = this.stars.material.uniforms
+    w.uTime.value = this.time
+    w.uPx.value = Math.max(1, this.stage.height / 900)
+    const pk = this.pocket
+    if (pk) {
+      const up = smooth(0.28, 1, a.is)
+      pk.light.uSun.value.set(lerp(0.1, 6.5, up), lerp(34, 175, up))
+      pk.light.uSkyTint.value.setRGB(lerp(0.02, 0.2, up), lerp(0.025, 0.19, up), lerp(0.06, 0.3, up))
+      pk.light.uFloorTint.value.setRGB(lerp(0.03, 0.26, up), lerp(0.015, 0.17, up), lerp(0.03, 0.18, up))
+      pk.motesSize(this.stage.height)
+      pk.update(dt, this.time)
+    }
     this.saucer.daylight(rig.place.living.view.uniforms)
     for (const p of this.parts) p.update(dt, this.time)
   }

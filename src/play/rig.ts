@@ -43,6 +43,17 @@ interface Pose {
   pitch: number
   tilt: T.Quaternion
 }
+/** A camera on a rail, for when nobody in particular is being circled. */
+export interface Film {
+  at: T.Vector3
+  to: T.Vector3
+  up: T.Vector3
+  fov: number
+  /** Sharp at this distance; the thing looked at, if not said. */
+  focus?: number
+  aperture?: number
+}
+export const film = (): Film => ({ at: new T.Vector3(), to: new T.Vector3(), up: new T.Vector3(0, 1, 0), fov: 42 })
 const pose = (): Pose => ({ centre: new T.Vector3(), dist: 4, heading: 0, pitch: 0, tilt: new T.Quaternion() })
 
 export class Rig {
@@ -72,6 +83,8 @@ export class Rig {
   overview = false
   /** 0..1 on the way somewhere. */
   trip: { from: Pose; t: number; time: number; delta: number; arc: number; done?: () => void } | null = null
+  /** Takes over completely while it is there. */
+  film: Film | null = null
   private lastA = NaN
   private trauma = 0
   private spinX = 0
@@ -268,10 +281,27 @@ export class Rig {
     cam.position.add(va.set(-this.shiftX.x * k * cam.aspect, -this.shiftY.x * k, 0).applyQuaternion(qa))
     cam.near = clamp(h.dist * 0.008, 0.012, 0.6)
     cam.far = 1600
+    const m = this.film
+    if (m) {
+      cam.position.copy(m.at)
+      cam.up.copy(m.up)
+      cam.lookAt(m.to)
+      cam.up.set(0, 1, 0)
+      cam.quaternion.multiply(qb.setFromAxisAngle(Z, wander(t, 1) * s * 0.05))
+      cam.quaternion.multiply(qb.setFromAxisAngle(X, wander(t, 2) * s * 0.035)).multiply(qb.setFromAxisAngle(Y, wander(t, 3) * s * 0.035))
+      cam.fov = m.fov
+      cam.far = 9000
+      cam.near = clamp(m.at.distanceTo(m.to) * 0.008, 0.015, 1.2)
+    }
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
     this.reach = h.dist
     const st = this.game.stage
+    if (m) {
+      st.aperture = m.aperture ?? 0
+      st.focus = m.focus ?? m.at.distanceTo(m.to)
+      return
+    }
     st.aperture = this.aperture.x * (1 - this.far)
     st.focus = lerp(st.focus, Math.max(0.2, h.dist - size * 0.92), ease(8, dt))
   }

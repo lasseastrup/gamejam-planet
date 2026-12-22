@@ -1,0 +1,213 @@
+/**
+ * Things far too large for anybody here to have made, and the light they are seen by.
+ * They live further out than the ground, the air and the shadows know about, so they have a plain, warm light of their own.
+ */
+import * as T from 'three'
+import { NOISE_GLSL } from '../tinyplanet/render/shaders/noise'
+
+export const createBigLight = () => ({
+  uTime: { value: 0 },
+  /** The sun in the middle: strength, and how far she can be felt. */
+  uSun: { value: new T.Vector2(0.1, 60) },
+  uSunTint: { value: new T.Color(1, 0.76, 0.46) },
+  /** How far out the morning has got. */
+  uWave: { value: 0 },
+  /** The little light on the front of a saucer. */
+  uLamp: { value: new T.Vector4(0, 0, 0, 0) },
+  uLampAim: { value: new T.Vector3(0, 0, -1) },
+  uLampReach: { value: 14 },
+  /** Whatever comes in from outside. */
+  uKey: { value: new T.Vector3(0, 1, 0) },
+  uKeyTint: { value: new T.Color(0, 0, 0) },
+  uSkyTint: { value: new T.Color(0.02, 0.025, 0.06) },
+  uFloorTint: { value: new T.Color(0.03, 0.015, 0.03) },
+})
+export type BigLight = ReturnType<typeof createBigLight>
+
+/** Over two, under two, one along each time: a twill. `p` is measured in threads. Returns slope across and up, and height. */
+export const WEAVE_GLSL = /* glsl */ `
+float hash21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec3 weave(vec2 p) {
+  vec2 c = floor(p), f = fract(p) - 0.5;
+  float k = mod(c.x + c.y, 4.0);
+  bool warp = k < 1.5;
+  // Along the thread on top, this square is either the first or the second half of its float.
+  float half_ = mod(k, 2.0) < 0.5 ? -0.5 : 0.5;
+  vec2 a = warp ? f : f.yx;
+  float along = (a.y + (warp ? -half_ : half_)) * 0.5;
+  float body = sqrt(max(0.0, 1.0 - 3.1 * a.x * a.x));
+  float bend = 0.5 + 0.5 * cos(along * 6.28318);
+  float ply = sin((a.y * 1.3 + a.x * 1.9 + k) * 9.0) * 0.14;
+  vec2 s = vec2(a.x * 2.7 * (0.45 + 0.55 * bend) + ply, sin(along * 6.28318) * 0.8);
+  if (!warp) s = s.yx;
+  return vec3(s, body * (0.45 + 0.55 * bend) * (warp ? 1.0 : 0.8));
+}`
+
+/** Light, shared by the lining and everything in it. */
+export const LIT_GLSL = /* glsl */ `
+uniform vec2 uSun; uniform vec3 uSunTint; uniform vec4 uLamp; uniform vec3 uLampAim; uniform float uLampReach;
+uniform vec3 uKey, uKeyTint, uSkyTint, uFloorTint; uniform float uWave;
+vec3 lit(vec3 P, vec3 N, vec3 V, vec3 base, float soft, float gloss, float shade) {
+  float d = length(P);
+  vec3 S = -P / max(d, 1e-3);
+  vec3 sun = uSunTint * uSun.x / (1.0 + (d * d) / (uSun.y * uSun.y));
+  vec3 toLamp = uLamp.xyz - P;
+  float dl = length(toLamp);
+  toLamp /= max(dl, 1e-3);
+  float cone = smoothstep(-0.2, 0.9, dot(-toLamp, uLampAim));
+  vec3 lamp = vec3(0.80, 0.93, 1.0) * uLamp.w * (0.15 + 0.85 * cone) / (1.0 + (dl * dl) / (uLampReach * uLampReach));
+  vec3 col = vec3(0.0);
+  float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+  vec3 dirs[3]; vec3 inks[3];
+  dirs[0] = S; inks[0] = sun; dirs[1] = toLamp; inks[1] = lamp; dirs[2] = uKey; inks[2] = uKeyTint;
+  for (int i = 0; i < 3; i++) {
+    float n = dot(N, dirs[i]);
+    float diff = mix(max(n, 0.0), 0.7 * max(n, 0.0) + 0.3 * smoothstep(-0.75, 0.85, n), 0.25 + 0.75 * soft);
+    col += base * inks[i] * diff * shade;
+    if (gloss > 0.0) {
+      float p = mix(14.0, 220.0, gloss * gloss);
+      col += inks[i] * pow(max(dot(N, normalize(dirs[i] + V)), 0.0), p) * gloss * (0.35 + gloss) * shade;
+    }
+    col += inks[i] * base * rim * soft * 0.28 * smoothstep(-0.6, 0.6, dot(-V, dirs[i]) + n * 0.6);
+  }
+  vec3 around = mix(uFloorTint, uSkyTint, N.y * 0.5 + 0.5);
+  col += base * around * mix(0.45, 1.0, shade);
+  if (gloss > 0.0) {
+    vec3 R = reflect(-V, N);
+    float f = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+    col += mix(uFloorTint, uSkyTint, R.y * 0.5 + 0.5) * f * gloss * 1.6;
+  }
+  return col;
+}`
+
+const VERT = /* glsl */ `
+attribute vec4 aFx; attribute vec4 aFace;
+uniform float uTime; uniform vec4 uObj;
+varying vec3 vW, vN, vC, vL; varying vec4 vF;
+void main() {
+  vec3 pos = position;
+  if (aFace.w > 0.5) {
+    vec3 d = pos - aFace.xyz;
+    if (aFace.w < 1.5) d.y *= 1.0 - 0.93 * uObj.y;
+    else d *= vec3(1.0 - 0.18 * uObj.x + 0.5 * uObj.z, 0.32 + 1.5 * uObj.x, 1.0);
+    pos = aFace.xyz + d;
+  }
+  pos.x += aFx.z * sin(uTime * 0.9 + uObj.w) * 0.05;
+#ifdef USE_INSTANCING
+  mat4 m = modelMatrix * instanceMatrix;
+#else
+  mat4 m = modelMatrix;
+#endif
+  vec4 w = m * vec4(pos, 1.0);
+  vW = w.xyz; vL = position; vC = color; vF = aFx;
+#ifdef USE_INSTANCING_COLOR
+  vC *= instanceColor;
+#endif
+  vN = normalize(mat3(m) * normal);
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`
+
+const FRAG = /* glsl */ `
+${NOISE_GLSL}
+${WEAVE_GLSL}
+${LIT_GLSL}
+uniform float uTime, uGrain, uShow; uniform vec4 uArtAt; uniform sampler2D uArt; uniform vec4 uTint;
+varying vec3 vW, vN, vC, vL; varying vec4 vF;
+vec3 bent(vec3 N, float h, float k) {
+  vec3 px = dFdx(vW), py = dFdy(vW);
+  vec3 r1 = cross(py, N), r2 = cross(N, px);
+  float det = dot(px, r1);
+  vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+  return normalize(abs(det) * N - k * g);
+}
+void main() {
+#ifdef REVEAL
+  if (length(vW) > uWave) discard;
+#endif
+  vec3 N = normalize(vN);
+  if (!gl_FrontFacing) N = -N;
+  vec3 V = normalize(cameraPosition - vW);
+  vec3 base = vC * uTint.rgb;
+  float soft = vF.w, gloss = vF.y, shade = 1.0;
+  float px = length(fwidth(vL)) / max(uGrain, 1e-4);
+  float fine = 1.0 - smoothstep(0.4, 1.2, px);
+#if KIND == 1
+  // Cloth, seen from close enough to count the threads.
+  vec3 an = abs(normalize(cross(dFdx(vL), dFdy(vL))));
+  vec2 q = an.z > max(an.x, an.y) ? vL.xy : an.x > an.y ? vL.zy : vL.xz;
+  if (fine > 0.0 && soft > 0.3) {
+    vec3 k = weave(q / uGrain);
+    N = bent(N, k.z * uGrain, 0.8 * fine);
+    base *= mix(1.0, 0.62 + 0.55 * k.z, fine);
+  }
+  base *= 0.93 + 0.14 * snoise(vL * 0.35 / uGrain * 0.12);
+#elif KIND == 2
+  // Baked: bumpy, browner at the edges.
+  float n1 = snoise(vL / uGrain), n2 = snoise(vL / uGrain * 3.1 + 4.0), n3 = snoise(vL / uGrain * 9.0);
+  float h = n1 * 0.6 + n2 * 0.28 + n3 * 0.12 * fine;
+  if (gloss < 0.3) { N = bent(N, h * uGrain * 0.5, 0.8); base *= 0.86 + 0.24 * h + 0.10 * n3 * fine; shade = 0.8 + 0.2 * smoothstep(-0.7, 0.2, h); }
+#elif KIND == 3
+  // Struck metal that has been in a pocket for years.
+  float wear = snoise(vL / uGrain * 0.35);
+  float scratch = snoise(vec3(vL.xy * mat2(0.8, 0.6, -0.6, 0.8) / uGrain * vec2(0.12, 9.0), 1.0));
+  base *= 0.9 + 0.18 * wear;
+  gloss = clamp(0.78 + 0.2 * wear, 0.0, 1.0);
+  N = bent(N, scratch * 0.012 * uGrain, 0.9 * fine);
+#elif KIND == 4
+  // Paper.
+  float fibre = snoise(vL / uGrain * vec3(3.0, 1.0, 1.0)) * 0.5 + snoise(vL / uGrain * 5.0) * 0.5;
+  base *= 0.97 + 0.05 * fibre * fine;
+#endif
+#ifdef ART
+  vec2 uv = (vL.xy - uArtAt.xy) / uArtAt.zw + 0.5;
+  if (vL.z < 0.0 && uTint.w > 0.5) uv.x = 1.0 - uv.x;
+  if (all(greaterThan(uv, vec2(0.002))) && all(lessThan(uv, vec2(0.998)))) {
+    vec4 art = texture2D(uArt, uv);
+  #if KIND == 3
+    N = bent(N, art.r * uGrain * 0.55, 1.0);
+    base *= 0.62 + 0.5 * art.r;
+  #else
+    base = mix(base, art.rgb * uTint.rgb, art.a);
+  #endif
+  }
+#endif
+  vec3 col = lit(vW, N, V, base, soft, gloss, shade);
+#if KIND == 3
+  // Something to reflect: a warm stripe and a cool one.
+  vec3 R = reflect(-V, N);
+  float all_ = uSun.x * 0.55 / (1.0 + dot(vW, vW) / (uSun.y * uSun.y)) + uLamp.w * 0.25 / (1.0 + dot(uLamp.xyz - vW, uLamp.xyz - vW) / (uLampReach * uLampReach)) + dot(uKeyTint, vec3(0.2));
+  col += base * (smoothstep(0.1, 0.5, R.y) * vec3(0.6, 0.75, 1.0) + smoothstep(0.35, 0.0, abs(R.x * 0.7 + R.y * 0.4 - 0.2)) * vec3(1.6, 1.2, 0.7)) * all_;
+#endif
+  col += base * vF.x * 2.6;
+#ifdef REVEAL
+  // The morning, just as it gets here.
+  col += vec3(1.0, 0.72, 0.36) * exp(-(uWave - length(vW)) * 0.16) * 1.6 * smoothstep(0.0, 1.0, uWave);
+#endif
+  gl_FragColor = vec4(col, 1.0);
+}`
+
+export type BigKind = 'toy' | 'cloth' | 'biscuit' | 'metal' | 'paper'
+const kinds: BigKind[] = ['toy', 'cloth', 'biscuit', 'metal', 'paper']
+export type Big = T.ShaderMaterial & {
+  uniforms: { uObj: T.IUniform<T.Vector4>; uTint: T.IUniform<T.Vector4>; uArt: T.IUniform<T.Texture | null>; uArtAt: T.IUniform<T.Vector4> }
+}
+/** `grain` is the size of one thread, one crumb or one scratch, in the model's own units. */
+export function bigMaterial(light: BigLight, o: { kind?: BigKind; grain?: number; art?: T.Texture; at?: [number, number, number, number]; back?: boolean; reveal?: boolean; both?: boolean; pale?: number } = {}): Big {
+  return new T.ShaderMaterial({
+    name: 'Big ' + (o.kind ?? 'toy'),
+    defines: { KIND: kinds.indexOf(o.kind ?? 'toy'), ...(o.art ? { ART: '' } : {}), ...(o.reveal ? { REVEAL: '' } : {}) },
+    uniforms: {
+      ...light,
+      uGrain: { value: o.grain ?? 1 },
+      uObj: { value: new T.Vector4(0, 0, 0, 0) },
+      // Pale things would burn out next to dark blue ones.
+      uTint: { value: new T.Vector4(o.pale ?? 1, o.pale ?? 1, o.pale ?? 1, o.back ? 1 : 0) },
+      uArt: { value: o.art ?? null },
+      uArtAt: { value: new T.Vector4(...(o.at ?? [0, 0, 1, 1])) },
+    },
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    vertexColors: true,
+    side: o.both ? T.DoubleSide : T.FrontSide,
+  }) as unknown as Big
+}
