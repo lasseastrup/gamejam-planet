@@ -93,7 +93,7 @@ def perform(who, notes, x, syl, f0, sp, ap, key=0, formant=1.0):
     total = PRE + (max(n['at'] + n['len'] for n in notes)) * BEAT + 0.35
     N = int(total / FP); src = np.zeros(N); active = np.zeros(N); T = np.arange(N) * FP - PRE
     note = np.zeros(N); on = [n['at'] * BEAT for n in notes]; off = [(n['at'] + n['len']) * BEAT for n in notes]
-    lead = [min(max(s['vowel'] - s['start'], 0.0), 0.15) for s in syl]
+    lead = [min(max(s['vowel'] - s['start'], 0.0), 0.21 if s['first'] in 'MNLW' else 0.15) for s in syl]
     for i, (n, s) in enumerate(zip(notes, syl)):
         nxt = on[i + 1] - lead[i + 1] if i + 1 < len(notes) else 9e9
         stop = min(off[i] + 0.02, nxt) if nxt - off[i] > 0.12 else nxt
@@ -147,6 +147,8 @@ def perform(who, notes, x, syl, f0, sp, ap, key=0, formant=1.0):
         u = np.clip((T - on[i]) / max(0.2, off[i] - on[i]), 0, 1)
         g = 0.25 + 0.55 * np.sin(np.pi * np.clip(u * 0.9 + 0.1, 0, 1)) - 0.9 * np.clip((T - off[i] + 0.10) / 0.2, 0, 2) * (b > off[i])
         m = (T >= a) & (T < b); shape[m] = g[m]
+    for i, s in enumerate(syl):
+        if s['first'] in 'MNLW': shape[(T >= on[i] - lead[i]) & (T < on[i])] += 0.5
     shape = np.convolve(np.pad(np.exp(shape), 4, 'edge'), np.ones(9) / 9, 'valid'); S += 2 * np.log(shape + 1e-9)[:, None]
     F = np.where(voiced & (active > 0), 440 * 2 ** ((want - 69) / 12), 0.0)
     y = pw.synthesize(F, np.exp(S).copy(order='C'), np.clip(A, 0, 1).copy(order='C'), RATE, FP * 1000)
@@ -173,7 +175,7 @@ def notes_for(who, part):
     return n
 
 def job(a):
-    who, part = a
+    who, part = a[:2]; key = a[2] if len(a) > 2 else 0
     notes = notes_for(who, part); best = []
     for t in json.loads((CACHE / 'sung.json').read_text()):
         if t['who'] != who or t['part'] != part or 'file' not in t: continue
@@ -189,11 +191,11 @@ def job(a):
     out = []
     for r, (sc, t, x, syl) in enumerate(best[:2]):
         f0, sp, ap = analyse(x)
-        y, F, where = perform(who, notes, x, syl, f0, sp, ap, 0, STYLE[who][3])
+        y, F, where = perform(who, notes, x, syl, f0, sp, ap, key, STYLE[who][3])
         if who == 'frost':
-            up, _, _ = perform(who, [dict(n, note=n['note'] + 12) for n in notes], x, syl, f0, sp, ap, 0, STYLE[who][3])
-            m = min(len(y), len(up)); y = y[:m] + 0.32 * up[:m]
-        name = f'{who}-{part}-{r}'
+            up, _, _ = perform(who, [dict(n, note=n['note'] + 12) for n in notes], x, syl, f0, sp, ap, key, STYLE[who][3])
+            m = min(len(y), len(up)); y = y[:m] + 0.6 * up[:m]
+        name = f'{who}-{part}-{r}' + ('e' if key else '')
         import soundfile as sf
         sf.write(OUT / f'{name}.wav', y / max(1, np.abs(y).max() * 1.02), RATE)
         (OUT / f'{name}.json').write_text(json.dumps(dict(lips=lips(notes, syl, where), notes=notes, text=t['text'], say=t['say'], score=sc)))
@@ -201,7 +203,7 @@ def job(a):
     return out
 
 if __name__ == '__main__':
-    todo = [(w, p) for w in STYLE for p in ('solo', 'all') if len(sys.argv) < 2 or f'{w}-{p}' in sys.argv[1:] or w in sys.argv[1:]]
+    todo = [(w, p, k) for w in STYLE for p in ('solo', 'all') for k in (0, 2) if len(sys.argv) < 2 or f'{w}-{p}' in sys.argv[1:] or w in sys.argv[1:]]
     with ProcessPoolExecutor(int(os.environ.get('JOBS', 3))) as ex:
         for r in ex.map(job, todo):
             for line in r: print(*line, flush=True)
