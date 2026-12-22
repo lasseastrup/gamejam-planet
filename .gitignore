@@ -5,3 +5,6 @@ dist
 .vite
 coverage
 tmp-glbtest
+
+scripts/voice/cache.local
+__pycache__

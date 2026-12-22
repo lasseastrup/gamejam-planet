@@ -1,0 +1,220 @@
+# id | who | mood | what is said | how to say it (performance notes for the recording, optional)
+# M Maureen  B Bram  L Lagoon  H Honey  F Frost  R Rose  A Aurora  G Management
+
+# --- Orientation
+o1|M|happy|Hello! Hi. You're through to Head Office. I'm Maureen.|[cheerful, slightly flustered] Hello! Hi. You're through to Head Office. I'm Maureen.
+o2|M|happy|You'll be needing a badge. Pick a colour. Any colour.|[warm] You'll be needing a badge. Pick a colour. Any colour.
+o3|M|smug|It's the only choice you'll be offered, so do enjoy it.|[dry, friendly] It's the only choice you'll be offered, so do enjoy it.
+o4|M|happy|Oh, lovely. That suits you.|[delighted] Oh, lovely. That suits you.
+o5|M|happy|Employee four million and seventeen. Welcome aboard.|[reading from a list] Employee four million, and seventeen. [warm] Welcome aboard.
+o6|M|calm|And that's your planet. We don't name them. It's best not to get attached.|And that's your planet. We don't name them. [lightly] It's best not to get attached.
+o7|M|happy|Have a little fly about. That's it. Look at you go.|[encouraging] Have a little fly about. That's it. Look at you go!
+o8|M|calm|There's a crate down by the lake. Press and hold to pick it up.
+o9|M|smug|Ooh, what have we got? It's a drill. It's always a drill.|[excited] Ooh, what have we got? [flat] It's a drill. It's always a drill.
+o10|M|calm|Now pop it on the X. On that big round hill in the middle.|[helpful] Now pop it on the X. On that big round hill in the middle.
+o11|M|happy|Perfect. And we're extracting in three... two...|[pleased] Perfect. And we're extracting in three... two...
+o12|M|calm|No rush. I've got a biscuit.|[mouth full, content] No rush. I've got a biscuit.
+o13|M|calm|The big round one, dear. In the middle. You can't miss it.
+
+# --- Ow
+ow1|B|wince|Ow.|[small, polite] Ow.
+ow2|M|shock|...Sorry. Did you say something?|[long pause] [confused, quiet] Sorry... did you say something?
+ow3|B|wince|There's... a drill. On my nose.|[sleepy, elderly, mild] There's... a drill. [puzzled] On my nose.
+ow4|M|shock|Oh my goodness.|[whispers, trembling] Oh my goodness.
+ow5|B|worried|I don't mean to be a bother. It's just, it rather tickles.|[apologetic, elderly] I don't mean to be a bother. It's just, it rather... tickles.
+ow6|B|sneeze|It rather tick... ah... aah... AAAH...|[about to sneeze] It rather tick... ah... aaah... [inhales deeply] AAAAAH...
+ow7|B|choo|CHOOO!|[sneezes loudly] AAAH-CHOOOOO!
+
+# --- Act one: Bram
+a1|B|shy|Bless me. I am so sorry. That was ten thousand years of dust.|[mortified, elderly] Bless me. I am so sorry. That was ten thousand years of dust.
+a2|B|surprise|Oh! You're ever so small. Are you all right?|[surprised, gentle] Oh! You're ever so small. Are you all right?
+a3|B|happy|Beep? Lovely to meet you, Beep. I'm Bram.|[kindly] Beep? [warm] Lovely to meet you, Beep. I'm Bram.
+a4|B|shy|I wasn't asleep. I was resting my eyes.|[a little defensive] I wasn't asleep. I was resting my eyes.
+a5|B|curious|This one won't open all the way. Is there something on it?|[puzzled] This one won't open all the way. Is there something on it?
+a6|B|happy|Ooh. That's it. Gently. He's been up there for centuries.|[relieved] Ooh. That's it. Gently. He's been up there for centuries.
+a7|B|delight|Both eyes! What a luxury.|[delighted] Both eyes! What a luxury.
+a8|M|calm|I notice your drill has gone missing. That's fine. There's a form.|[brisk, distracted] I notice your drill has gone missing. That's fine. There's a form.
+a9|B|surprise|...Did that sheep just sing?|[astonished, quiet] Did that sheep... just sing?
+a10|B|tender|It's the light. When the morning touches you, you sing. That's how it used to go.|[remembering, wonder] It's the light. When the morning touches you, you sing. [soft] That's how it used to go.
+a11|B|sad|Everybody did it. It's been so quiet since.|[wistful] Everybody did it. It's been so quiet since.
+a12|B|happy|Would you put a few things about? Trees. Rocks. I'm not fussy.|[hopeful] Would you put a few things about? Trees. Rocks. I'm not fussy.
+a13|B|delight|Listen to that. That's a morning, that is.|[happy sigh] Listen to that. That's a morning, that is.
+b1|B|happy|Oh, hello. I know you.|[fondly] Oh, hello. I know you.
+b2|B|happy|A rock. Classic.|[approving] A rock. Classic.
+b3|B|delight|Ooh, that's a good one.|[pleased] Ooh, that's a good one.
+b4|B|surprise|I didn't know he could do that.|[impressed] I didn't know he could do that.
+b5|B|shy|Oh, not that side. That's my bad side.|[bashful] Oh, not that side. That's my bad side.
+b6|B|happy|He's got a lovely voice. For a shrub.|[sincere] He's got a lovely voice. For a shrub.
+b7|B|curious|What do you get if you put that on that?|[curious] What do you get if you put that... on that?
+b8|B|wince|Mmf. Was that a house?|[mouth full] Mmf. Was that... a house?
+b9|B|wince|That's my eye. I use that.|[mild] That's my eye. I use that.
+b10|B|shy|That's my nose. We've been through this.|[patient] That's my nose. We've been through this.
+b11|B|sleepy|One sheep. Two sheep. Three sheep. Four...|[getting sleepier and sleepier] One sheep. Two sheep. Three... sheep. Four... [snores softly]
+b12|B|surprise|I wasn't asleep!|[waking with a start] I wasn't asleep!
+n1|B|tender|There used to be people, you know. Little ones. With hats.|[remembering] There used to be people, you know. Little ones. With hats.
+n2|B|curious|I think they were made out of... a tree and a rock?|[unsure] I think they were made out of... a tree, and a rock?
+n3|B|delight|Oh! They've come with furniture.|[touched, delighted] Oh! They've come with furniture.
+n4|B|happy|Hello! Hello, down there. Mind the lake.|[calling out kindly] Hello! Hello, down there. Mind the lake.
+h1|B|shy|Can I ask you something personal?|[lowering his voice, embarrassed] Can I ask you something personal?
+h2|B|worried|Is there a bald patch? Round the back?|[anxious whisper] Is there a bald patch? Round the back?
+h3|B|worried|...You've gone very quiet.|[pause] [worried] You've gone very quiet.
+h4|B|shy|Four trees would do it. Nobody need know.|[confidential] Four trees would do it. Nobody need know.
+h5|B|bliss|Ooh. There's a breeze in it. I've got a breeze in my hair.|[blissful, moved] Ooh. There's a breeze in it. [emotional] I've got a breeze in my hair.
+t1|B|curious|It wants something, though. Underneath. A thumpy bit.|[musing] It wants something, though. Underneath. A thumpy bit.
+t2|M|calm|If you let go of something out past the edge, it doesn't come down. Don't ask me how I know.|[helpful, then evasive] If you let go of something out past the edge, it doesn't come down. Don't ask me how I know.
+t3|B|curious|...Is there something going round me?|[baffled] Is there something... going round me?
+t4|B|delight|It's in time. Look at that. It's in time!|[overjoyed] It's in time. Look at that. It's in time!
+s1|B|surprise|Hang on. I know this. I know this one.|[dawning recognition] Hang on. I know this. I know this one!
+s2|B|shy|We all had a bit each. Mine was first. You'll have to excuse me, I'm rusty.|[nervous, moved] We all had a bit each. Mine was first. You'll have to excuse me, I'm rusty.
+s3|B|curious|...And that's where she comes in.|[waiting, hopeful] And that's... where she comes in.
+s4|B|sad|There'd be a gap. And somebody would be in it.|[quiet, sad] There'd be a gap. And somebody would be in it.
+s5|B|tender|There were others, you see. Out there. We'd all sing, and Aurora would come up.|[tender] There were others, you see. Out there. We'd all sing, and Aurora would come up.
+s6|B|worried|Goodness. She's gone awfully dim.|[hushed, worried] Goodness. She's gone awfully dim.
+s7|B|tender|Would you go and see if anybody's up?|[gentle, hopeful] Would you go and see if anybody's up?
+s8|B|happy|Lagoon's nearest. She's the wet one. Say Bram sent you.|[brightening] Lagoon's nearest. She's the wet one. Say Bram sent you.
+s9|M|worried|That's not on your schedule. ...I'll move some things around.|[hesitant] That's not on your schedule. [pause] [soft] I'll move some things around.
+
+# --- Lagoon
+l1|M|calm|This one's all water. Nothing to drill. Nobody home.|[reading a form] This one's all water. Nothing to drill. Nobody home.
+l2|M|shock|...Are those bubbles?|[hopeful whisper] Are those... bubbles?
+l3|M|smug|I've sent you a bigger beam. It's rated for light architecture and small moons.|[conspiratorial] I've sent you a bigger beam. It's rated for light architecture, and small moons.
+l4|L|surprise|Blblblbl... oh! Air. How novel.|[gurgling underwater] Blblblblbl... [surfacing] oh! Air. [dreamy] How novel.
+l5|L|happy|Hello! I'm Lagoon. Have we met?|[dreamy, friendly] Hello! I'm Lagoon. Have we met?
+l6|L|tender|I've had the most marvellous dream. It was wet.|[dreamy] I've had the most marvellous dream. It was wet.
+l7|L|curious|Did I leave the tide on?|[vague] Did I leave the tide on?
+l8|L|curious|There's something on the tip of my tongue.|[searching for a word] There's something... on the tip of my tongue.
+l9|L|happy|No. That's a fish.|[pleased to have worked it out] No. That's a fish.
+l10|L|delight|Thank you. He's been there since the spring.|[grateful] Thank you. He's been there since the spring.
+l11|L|worried|Shh. Can you hear that? Whales. They're on the dry bit. They hate the dry bit.|[hushed] Shh. Can you hear that? Whales. They're on the dry bit. They hate the dry bit.
+l12|L|bliss|There they go. That's the bass section.|[blissful] There they go. That's the bass section.
+l13|L|tender|Somebody used to leave a light on for me.|[wistful] Somebody used to leave a light on for me.
+l14|L|delight|Oh... there it is.|[moved, almost a whisper] Oh... there it is.
+l15|L|surprise|Bram? Bram does the first line. Then there's a gap. Is it me? Am I the gap?|[excited, dreamy] Bram? Bram does the first line. Then there's a gap. Is it me? Am I the gap?
+l16|L|curious|And then it was somebody loud. Who was loud?|[thinking] And then it was somebody loud. Who was loud?
+l17|M|tender|That's two. That's... I'm only counting. For the form.|[voice catching] That's two. That's... [recovering] I'm only counting. For the form.
+l18|L|happy|I never forget a face. Who are you?|[confident, then lost] I never forget a face. [polite] Who are you?
+l19|L|curious|You can put things in bubbles, you know. They like it.|[helpful, dreamy] You can put things in bubbles, you know. They like it.
+l20|L|surprise|Was that the moon?|[mildly surprised] Was that the moon?
+
+# --- Honey
+d1|M|calm|This one's marked "inert". It's just sand. ...It's giving me a look.|[reading] This one's marked, inert. It's just sand. [uneasy] It's giving me a look.
+d2|H|sad|Wa... ter.|[parched, croaking, dramatic] Wa... ter.
+d3|H|cross|Don't just hover there looking decorative.|[hoarse southern diva, imperious] Don't just hover there looking decorative.
+d4|M|calm|She'll want a cloud. You'll have to bring your own. They're all round at Bram's.|[practical] She'll want a cloud. You'll have to bring your own. They're all round at Bram's.
+d5|H|bliss|Mmm. Oh, that's the good stuff.|[drinking deeply, savouring] Mmmm. Oh, that's the good stuff.
+d6|H|shock|Look at the STATE of me. I have tumbleweed.|[horrified southern diva] Look at the STATE of me. I have tumbleweed.
+d7|H|smug|I used to be lush, darling. Rain me up. And don't you dare miss my roots.|[grand southern diva] I used to be lush, darling. Rain me up. And don't you dare miss my roots.
+d8|H|happy|Round the back as well. People look.|[bossy, amused] Round the back as well. People look.
+d9|H|delight|Flowers! Oh, you shouldn't have. More.|[thrilled] Flowers! Oh, you shouldn't have. [immediately] More.
+d10|H|smug|Now. Everything here is far too small. Fetch me that jelly.|[commanding] Now. Everything here is far too small. Fetch me that jelly.
+d11|H|smug|Bigger.|[purring] Bigger.
+d12|H|happy|I can't go on without a big band.|[theatrical] I can't go on without a big band.
+d13|H|curious|...That's not what I meant. Keep it.|[pause] That's not what I meant. [delighted] Keep it.
+d14|H|delight|Nine hundred years I've had this song stuck in my head. Hit it.|[building excitement] Nine hundred years I've had this song stuck in my head. Hit it!
+d15|H|curious|Then it went low. One word. He was never chatty.|[remembering] Then it went low. One word. He was never chatty.
+d16|M|tender|Three. ...I've got something in my eye. Carry on.|[tearful, covering] Three. I've got something in my eye. Carry on.
+d17|H|cross|Careful. That's vintage.|[warning, playful] Careful. That's vintage.
+d18|H|smug|Is that for me? It's always for me.|[pleased] Is that for me? It's always for me.
+d19|H|delight|Look at me. No, really. Look at me.|[glorying] Look at me. No, really. Look at me.
+
+# --- Frost
+f1|M|worried|I'm reading one frown.|[nervous] I'm reading... one frown.
+f2|F|cross|Mmf.|[grunts, frozen] Mmf.
+f3|M|curious|He's frozen solid. You can't bring the sun to him. ...Could you bring him to the sun?|[thinking aloud] He's frozen solid. You can't bring the sun to him. [slowly] Could you... bring him to the sun?
+f4|M|tender|I've turned your beam all the way up. Don't tell... well. There's nobody to tell.|[secretive] I've turned your beam all the way up. Don't tell... [quietly] well. There's nobody to tell.
+f5|F|shock|Whoa.|[deep, startled] Whoa.
+f6|F|cross|Too hot.|[deep, flat] Too hot.
+f7|F|cross|Too cold.|[deep, flat] Too cold.
+f8|F|calm|...Good.|[deep, long consideration] Good.
+f9|F|tender|Thank.|[deep, slow] Thank.
+f10|F|tender|You.|[deep, slow] You.
+f11|F|sad|Head. Cold.|[deep, sad] Head. Cold.
+f12|F|curious|Hat.|[deep, hopeful] Hat.
+f13|F|smug|Nice hat.|[deep, quietly thrilled] Nice hat.
+f14|F|worried|Friends. In ice.|[deep, worried] Friends. In ice.
+f15|F|delight|Friends!|[deep, overjoyed] Friends!
+f16|F|shy|I do one note.|[deep, modest] I do... one note.
+f17|F|smug|It's a good note.|[deep, sincere] It's a good note.
+f18|F|sad|Then Rose.|[deep, soft] Then, Rose.
+f19|F|sad|...Miss Rose.|[deep, tender] Miss Rose.
+f20|M|tender|Four. That's four. Nobody's ever found four.|[breathless, awed] Four. That's four. [whispers] Nobody's ever found four.
+f21|F|cross|No.|[deep] No.
+f22|M|happy|Nobody weighs a planet, do they. I thought he'd be heavier.|[impressed, chatty] Nobody weighs a planet, do they. I thought he'd be heavier.
+
+# --- Rose
+r1|R|asleep|I'm asleep.|[young, theatrical, obviously awake] I'm asleep.
+r2|M|curious|...I don't think she's asleep.|[whispers] I don't think she's asleep.
+r3|R|asleep|I AM asleep. This is sleep-talking.|[indignant] I AM asleep. This is sleep-talking.
+r4|M|smug|Try looking the other way.|[whispers, sly] Try looking the other way.
+r5|R|shock|Fine! I'm awake. I've been awake the whole time. It's been very boring.|[caught, exasperated] Fine! I'm awake. I've been awake the whole time. It's been very boring.
+r6|R|curious|Who sent you? Was it Bram? It was Bram.|[suspicious] Who sent you? Was it Bram? [sighs] It was Bram.
+r7|R|cross|Well, I don't sing any more.|[prim, hurt] Well, I don't sing any more.
+r8|R|sad|I cracked. On the high note. In front of everybody.|[small, ashamed] I cracked. On the high note. In front of everybody.
+r9|R|sad|And then the light went down. And nobody ever sang again. So.|[quiet, matter of fact, hurting] And then the light went down. And nobody ever sang again. So.
+r10|R|sad|I broke the sun.|[very small voice] I broke the sun.
+r11|M|sad|Oh, love.|[whispers, heartbroken] Oh, love.
+r12|R|sad|If they weren't cross with me, they'd have said. Nobody said anything.|[sad, stubborn] If they weren't cross with me, they'd have said. Nobody said anything.
+r13|R|curious|What's this?|[suspicious, curious] What's this?
+r14|R|delight|He sent a sheep. It's a terrible sheep. I love it.|[laughing through tears] He sent a sheep. It's a terrible sheep. [soft] I love it.
+r15|R|tender|It's damp. That's definitely from Lagoon.|[fond] It's damp. That's definitely from Lagoon.
+r16|R|happy|Oh, that's Honey. Look at the size of it.|[laughing] Oh, that's Honey. Look at the size of it.
+r17|R|tender|One ice cube. From him, that's a letter.|[touched] One ice cube. From him, that's a letter.
+r18|R|tender|They're not cross.|[realising, whispered] They're not cross.
+r19|R|worried|I can't do the top one on my own. Would you hold on to me?|[scared, brave] I can't do the top one on my own. Would you hold on to me?
+r20|R|delight|I did it! Did you hear that? I did the top one!|[ecstatic, breathless] I did it! Did you hear that? I did the top one!
+r21|R|worried|So why isn't she coming up?|[joy fading] So... why isn't she coming up?
+r22|R|cross|I saw that.|[sing-song, smug] I saw that.
+r23|R|sad|Is this somebody's? People keep putting things on me.|[melancholy, theatrical] Is this somebody's? People keep putting things on me.
+
+# --- Act three
+z1|B|happy|All together, then. Somebody put us in a line.|[brave, bright] All together, then. Somebody put us in a line.
+z2|H|smug|Best side out, everybody.|[grand] Best side out, everybody.
+z3|L|happy|Oh, look, it's everyone! Who's everyone?|[delighted, dreamy] Oh, look, it's everyone! [polite] Who's everyone?
+z4|B|sad|...It's got a hole in it.|[quiet, puzzled] It's got a hole in it.
+z5|L|curious|There were six. I never forget a voice.|[suddenly certain] There were six. I never forget a voice.
+z6|F|sad|Little Mo.|[deep, tender] Little Mo.
+z7|H|tender|Always took the minutes.|[fond] Always took the minutes.
+z8|R|sad|She used to count us in.|[soft] She used to count us in.
+z9|B|worried|What did she sing? It was only three notes. Mo! Mo, can you hear us?|[calling into the dark] What did she sing? It was only three notes. [calling] Mo! Mo, can you hear us?
+z10|M|shock|I've... I've got another call.|[barely holding together] I've... I've got another call.
+m1|M|worried|You're not supposed to be here. This is a staff area.|[small, caught] You're not supposed to be here. This is a staff area.
+m2|M|shy|...Hello, Beep.|[giving up, gentle] Hello, Beep.
+m3|M|sad|It's not much of a Head Office, is it.|[rueful] It's not much of a Head Office, is it.
+m4|M|sad|When the light went, we all drifted. I was the smallest. I just... kept rolling.|[quiet, remembering] When the light went, we all drifted. I was the smallest. I just... kept rolling.
+m5|M|tender|I couldn't see anybody. So I thought, I'll send somebody out to look. And then somebody else.|[quiet] I couldn't see anybody. So I thought, I'll send somebody out to look. [pause] And then somebody else.
+m6|M|sad|The drills were only so they'd say something. Ten thousand years, hoping one of them would say ow.|[half laughing, half crying] The drills were only so they'd say something. Ten thousand years, hoping one of them would say, ow.
+m7|M|sad|Four million and sixteen of you came back and said, nothing to report.|[flat, tired] Four million and sixteen of you came back and said, nothing to report.
+m8|M|tender|And then you rang.|[full of wonder, whispered] And then... you rang.
+m9|M|shy|They won't want me. They're proper planets. I'm a rock with a telephone.|[ashamed, small] They won't want me. They're proper planets. I'm a rock with a telephone.
+m10|M|shock|What are you doing? Put me down! ...Don't put me down.|[alarmed] What are you doing? Put me down! [tiny] Don't put me down.
+w1|B|surprise|...Mo?|[disbelieving, tender] Mo?
+w2|M|shy|Hello, Bram.|[shy, trembling] Hello, Bram.
+w3|B|tender|You haven't changed a bit.|[choked up, warm] You haven't changed a bit.
+w4|M|shy|I've got a company.|[embarrassed] I've got a company.
+w5|H|delight|Get in here, you ridiculous pebble.|[laughing, tearful] Get in here, you ridiculous pebble.
+w6|M|happy|Right. Positions, please. From the top.|[sniffs, then brisk and happy] Right. Positions, please. From the top!
+w7|A|sleepy|Mm? Good morning, everyone.|[waking slowly, warm, vast] Mmm? [tender] Good morning, everyone.
+w8|A|curious|Why is it so dark in here?|[puzzled, sleepy] Why is it so dark in here?
+w9|H|shock|Is that... a button?|[slowly, incredulous] Is that... a button?
+w10|R|shock|It was a button? It was only ever a BUTTON?|[outraged, then laughing with relief] It was a button? It was only ever a BUTTON?
+w11|A|bliss|Ah. There you all are.|[radiant, loving] Ah. There you all are.
+w12|L|curious|Has the sky always had stitching?|[dreamy, puzzled] Has the sky always had stitching?
+w13|B|curious|Mo... what does that say?|[slowly] Mo... what does that say?
+w14|M|shy|...I just liked the label.|[tiny, embarrassed] I just liked the label.
+g1|G|calm|Is somebody singing in there?|[a giant, very gentle, curious, slow] Is somebody... singing in there?
+g2|G|calm|There you are.|[a giant, relieved, tender] There you are.
+g3|G|calm|I put you somewhere safe. And then I forgot which pocket.|[a giant, sheepish, gentle] I put you somewhere safe. [sighs] And then I forgot which pocket.
+g4|G|calm|It's all right. It's morning.|[a giant, soothing, loving] It's all right. It's morning.
+e1|B|surprise|Oh, I say. There's more of it.|[awestruck] Oh, I say. There's more of it.
+e2|M|bliss|Nothing to report.|[crying happily, soft] Nothing to report.
+e3|B|wince|Ow.|[very deep, sleepy, polite] Ow.
+
+# --- Afterwards, and here and there
+x1|M|happy|No schedule today. I've thrown it away. Do as you like.|[light, free] No schedule today. I've thrown it away. Do as you like.
+x2|M|smug|Hey diddle diddle.|[delighted, sing-song] Hey diddle diddle.
+x3|B|curious|Eight cows. I believe that's the Milky Way.|[pleased with himself] Eight cows. I believe that's the Milky Way.
+x4|M|calm|Still here! It's just me.|[bright, a bit lonely] Still here! It's just me.
+x5|M|calm|If anybody asks, you're on your break.|[confiding] If anybody asks, you're on your break.
+x6|M|curious|I'm not supposed to have favourites.|[shy, warm] I'm not supposed to have favourites.
+x7|M|happy|I've put the kettle on. I haven't got a kettle. It's a nice thing to say, though.|[cheerful, then wistful] I've put the kettle on. I haven't got a kettle. It's a nice thing to say, though.
+x8|M|calm|Do they always look at you like that?|[quietly fascinated] Do they always look at you like that?
