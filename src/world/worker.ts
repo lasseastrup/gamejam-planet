@@ -10,7 +10,15 @@ export interface Order {
 self.onmessage = ({ data }: MessageEvent<Order>) => {
   const world: WorldData = generateWorld(data.id, data.frequency, data.props, data.grass)
   const m = world.terrain.mesh
-  const transfer: Transferable[] = [m.positions.buffer, m.normals.buffer, m.data.buffer, m.ao.buffer, world.turf.position.buffer, world.turf.normal.buffer, world.turf.colour.buffer]
+  const transfer: Transferable[] = [
+    m.positions.buffer,
+    m.normals.buffer,
+    m.data.buffer,
+    m.ao.buffer,
+    world.turf.position.buffer,
+    world.turf.normal.buffer,
+    world.turf.colour.buffer,
+  ]
   if (m.indices) transfer.push(m.indices.buffer)
   ;(self as unknown as Worker).postMessage(world, transfer)
 }

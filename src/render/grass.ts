@@ -76,7 +76,9 @@ void main() {
   float sunDot = dot(up, uSunDir);
   float dayMask = smoothstep(-0.07, 0.12, sunDot);
   vec3 probe = wroot + N * uBlade.y * scale * 0.2;
-  vec3 sun = uSunColor * sunTransmittance(probe) * dayMask * sunShadowMap(probe, N) * moonShadow(probe);
+  // Asked with "up", not with the slope: slopes turned away from the sun skip the shadow map, and blades
+  // on them would catch light that the ground between them does not.
+  vec3 sun = uSunColor * sunTransmittance(probe) * dayMask * sunShadowMap(probe, up) * moonShadow(probe);
   vec3 V = normalize(cameraPosition - wroot);
   float diff = 0.75 * max(dot(N, uSunDir), 0.0) + 0.25 * smoothstep(-0.5, 0.6, dot(N, uSunDir));
   float through = pow(max(dot(-V, uSunDir), 0.0), 3.0) * 0.7;

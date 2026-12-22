@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MOUTH_GLSL, WARP_GLSL } from './materials/terrain';
 
 /** Objects on this layer cast sun shadows (terrain, props, puffy clouds). */
 export const SHADOW_LAYER = 2;
@@ -19,9 +20,34 @@ export class SunShadow {
   /** World → shadow clip space. */
   readonly matrix = new THREE.Matrix4();
   private target: THREE.WebGLRenderTarget;
-  /** Depth-only caster material; the slope-scaled offset keeps surfaces from shadowing themselves. */
-  private readonly depthOnly = new THREE.MeshBasicMaterial({
+  /**
+   * Depth-only caster material; the slope-scaled offset keeps surfaces from shadowing themselves.
+   * Ground that moves with a face has to move here as well, or a smile sits in the shadow of the
+   * cheeks it had before: see `follow`.
+   */
+  private readonly depthOnly = new THREE.ShaderMaterial({
+    name: 'SunShadow',
+    uniforms: {
+      uWarp: { value: 0 },
+      uMouth: { value: new THREE.Vector4() },
+      uMouth2: { value: new THREE.Vector4() },
+      uNose: { value: new THREE.Vector4() },
+    },
+    vertexShader: /* glsl */ `
+      ${MOUTH_GLSL}
+      ${WARP_GLSL}
+      uniform float uWarp;
+      void main() {
+        vec4 p = vec4(uWarp > 0.5 ? warpFace(position) : position, 1.0);
+        #ifdef USE_INSTANCING
+          p = instanceMatrix * p;
+        #endif
+        gl_Position = projectionMatrix * modelViewMatrix * p;
+      }`,
+    fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }',
     colorWrite: false,
+    // Eyelids are open shells, and light must not slip in behind them.
+    side: THREE.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: 1.5,
     polygonOffsetUnits: 2,
@@ -64,6 +90,19 @@ export class SunShadow {
     this.target.depthTexture?.dispose();
     this.target.dispose();
     this.target = SunShadow.createTarget(size);
+  }
+
+  /** Let the shadow of this ground follow the face in it, as its own material does. */
+  static follow(ground: THREE.Mesh, face: Record<string, THREE.IUniform>): void {
+    const set = (material: THREE.Material, on: boolean) => {
+      if (material.name !== 'SunShadow') return;
+      const m = material as THREE.ShaderMaterial;
+      m.uniforms.uWarp.value = on ? 1 : 0;
+      if (on) for (const k of ['uMouth', 'uMouth2', 'uNose']) m.uniforms[k].value.copy(face[k].value);
+      m.uniformsNeedUpdate = true;
+    };
+    ground.onBeforeRender = (_r, _s, _c, _g, material) => set(material, true);
+    ground.onAfterRender = (_r, _s, _c, _g, material) => set(material, false);
   }
 
   /** World units covered by one shadow-map texel. */

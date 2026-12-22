@@ -101,6 +101,11 @@ uniform vec3 uRockColor;
 uniform vec3 uSandColor;
 uniform vec3 uSeabedColor;
 uniform float uDetailBump;
+// How coarse a face is, compared with the ground around it.
+uniform float uSkinBump;
+// A complexion of one's own, instead of what the climate would grow there: rgb, how much.
+uniform vec4 uSkinTint;
+uniform float uFreckles;
 uniform float uDetailFreq;
 uniform float uCityLights;
 uniform vec3 uCityColor;
@@ -265,7 +270,28 @@ void main() {
 
   vec2 lutUV = vec2(clamp(moist + nd * 0.06, 0.01, 0.99), clamp(temp + nd * 0.04, 0.01, 0.99));
   albedo = texture2D(uBiomeLUT, lutUV).rgb;
+#ifdef SKIN
+  float skin = 1.0;
+#else
+  float skin = clamp(-vData.w * 1.4, 0.0, 1.0);
+#endif
+  albedo = mix(albedo, uSkinTint.rgb, skin * uSkinTint.w);
   albedo *= 0.9 + 0.2 * (n2 * 0.5 + 0.5);
+
+#if !defined(FLAT_SHADED) && !defined(SKIN)
+  // Freckles over the bridge of the nose and out along the cheeks.
+  if (uFreckles > 0.0 && vLocalPos.z > 0.0) {
+    vec2 q = vec2(atan(dir.x, dir.z), asin(clamp(dir.y, -1.0, 1.0)));
+    vec2 fp = q * 27.0;
+    vec2 cell = floor(fp);
+    vec2 c = cell + 0.5 + (vec2(hash13(vec3(cell, 1.7)), hash13(vec3(cell, 8.3))) - 0.5) * 0.6;
+    vec2 away = vec2(q.x / 0.36, (q.y - uNose.x + 0.035 * cos(q.x * 6.0) - 0.035) / 0.1);
+    float likely = 0.85 * exp(-dot(away, away));
+    float size = 0.13 + 0.1 * hash13(vec3(cell, 5.9));
+    float spot = (1.0 - smoothstep(size * 0.55, size * 1.25, length(fp - c))) * step(hash13(vec3(cell, 4.1)), likely);
+    albedo = mix(albedo, albedo * vec3(0.8, 0.52, 0.36), spot * uFreckles);
+  }
+#endif
 
 #ifndef FLAT_SHADED
   // Flowers come up where the rain fell.
@@ -338,6 +364,7 @@ void main() {
   float bump = n1 * uDetailBump;
 #else
   float bump = (n1 * 0.6 + n2 * 0.4) * uDetailBump * (underwater ? 0.3 : 1.0) * (1.0 - snow * 0.5);
+  bump *= mix(1.0, uSkinBump, skin);
 #endif
   N = perturbNormal(vWorldPos, N, bump);
 #endif
@@ -383,6 +410,11 @@ void main() {
   if (snow > 0.5 && uDetailBoost > 0.0) {
     float g = step(0.9975, hash13(floor(vLocalPos * 1400.0)));
     col += sunLight * g * (snow - 0.5) * 2.0 * min(uDetailBoost, 1.0) * (0.5 + pow(max(dot(N, H), 0.0), 8.0) * 2.0);
+  }
+  // So does sand.
+  if (skin * uSkinTint.w > 0.5 && uDetailBoost > 0.0) {
+    float g = step(0.997, hash13(floor(vLocalPos * 900.0)));
+    col += sunLight * vec3(1.0, 0.94, 0.8) * g * min(uDetailBoost, 1.0) * (0.1 + pow(max(dot(N, H), 0.0), 10.0));
   }
   float night = 1.0 - smoothstep(-0.16, 0.05, sunDot);
   if (uVillageCount > 0 && night > 0.001 && !underwater) {
@@ -431,6 +463,9 @@ export function createTerrainMaterial(
     uSandColor: { value: new THREE.Color() },
     uSeabedColor: { value: new THREE.Color() },
     uDetailBump: { value: 0.0025 },
+    uSkinBump: { value: 1 },
+    uSkinTint: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uFreckles: { value: 0 },
     uDetailFreq: { value: 21 },
     uCityLights: { value: 0 },
     uCityColor: { value: new THREE.Color() },

@@ -32,7 +32,12 @@ export async function loadWorld(id: HeadId, tier: Tier): Promise<WorldData> {
   // The smallest world does not need as many triangles, and nothing grows on the sun.
   const k = id === 'mo' || id === 'aurora' ? 0.7 : 1
   const bare = id === 'mo' || id === 'aurora'
-  const order = { id, frequency: Math.round(tier.frequency * k), props: Math.round(tier.props * k), grass: bare ? 0 : tier.grass }
+  const order = {
+    id,
+    frequency: Math.round(tier.frequency * k),
+    props: Math.round(tier.props * k),
+    grass: bare ? 0 : tier.grass,
+  }
   const w = start()
   if (w) {
     const made = await new Promise<WorldData | null>((done) => {

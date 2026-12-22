@@ -262,8 +262,11 @@ void main() {
   float r2 = dot(cc * vec2(uAspect, 1.0), cc * vec2(uAspect, 1.0));
   vec2 fr = cc * r2 * 0.003;
   vec3 col = scene(uv);
-  col.r = mix(col.r, texture2D(uMap, uv + fr).r, step(0.03, r2) * 0.65);
-  col.b = mix(col.b, texture2D(uMap, uv - fr).b, step(0.03, r2) * 0.65);
+  // Colours part a little towards the edges: of the finished picture, blur and all.
+  if (r2 > 0.03) {
+    col.r = mix(col.r, scene(uv + fr).r, 0.65);
+    col.b = mix(col.b, scene(uv - fr).b, 0.65);
+  }
 
   vec3 bloom = texture2D(uBloom, uv).rgb;
   col += bloom * uBloomAmount;

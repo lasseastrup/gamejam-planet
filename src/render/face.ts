@@ -427,6 +427,12 @@ export class Face {
     const c = who.face.cheek
     view.terrainMat.uniforms.uBlush.value.set(0, c.x, c.y, c.r)
     view.terrainMat.uniforms.uNose.value.set(who.face.nose.y, who.face.nose.r, 0, 0)
+    view.terrainMat.uniforms.uSkinBump.value = who.skin.bump ?? 1
+    view.terrainMat.uniforms.uFreckles.value = who.skin.freckles ?? 0
+    if (who.skin.tint) {
+      const t = new T.Color(who.skin.tint)
+      view.terrainMat.uniforms.uSkinTint.value.set(t.r, t.g, t.b, 0.88)
+    }
 
     const data: [number, number, number, number] = [
       sea + Math.max(who.face.land, 0.12),

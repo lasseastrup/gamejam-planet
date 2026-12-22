@@ -228,7 +228,7 @@ export class PlanetView {
     this.terrainMat.uniforms.uBiomeLUT.value = this.biomeTex;
     this.skinMat = createTerrainMaterial(u, quality, { flat: false, moon: false, skin: true });
     this.skinMat.uniforms.uBiomeLUT = this.terrainMat.uniforms.uBiomeLUT;
-    for (const k of ['uSnowColor', 'uRockColor', 'uSandColor', 'uSeabedColor', 'uDetailBump', 'uDetailFreq', 'uRain', 'uRainOn'])
+    for (const k of ['uSnowColor', 'uRockColor', 'uSandColor', 'uSeabedColor', 'uDetailBump', 'uSkinBump', 'uSkinTint', 'uDetailFreq', 'uRain', 'uRainOn'])
       this.skinMat.uniforms[k] = this.terrainMat.uniforms[k];
     this.oceanMat = createOceanMaterial(u, quality, { flat: false });
     this.moonMat = createTerrainMaterial(u, quality, { flat: false, moon: true });
@@ -256,6 +256,7 @@ export class PlanetView {
     this.ocean.renderOrder = 1;
     this.spin.add(this.terrain, this.ocean);
     this.terrain.layers.enable(SHADOW_LAYER);
+    SunShadow.follow(this.terrain, this.terrainMat.uniforms);
     this.configureShadows(quality);
 
     const sphere = sphereGeometry(40);

@@ -42,7 +42,8 @@ export function growTurf(mesh: MeshData, p: PlanetParams, who: CastMember, wante
       v = 1 - v
     }
     const w = 1 - u - v
-    const mix = (A: Float32Array, stride: number, k: number) => A[a * stride + k] * w + A[b * stride + k] * u + A[c * stride + k] * v
+    const mix = (A: Float32Array, stride: number, k: number) =>
+      A[a * stride + k] * w + A[b * stride + k] * u + A[c * stride + k] * v
     const h = mix(D, 4, 0)
     const elev = h - p.seaLevel
     if (p.liquid !== 'none' && elev < 0.035) continue
@@ -85,7 +86,13 @@ export function growTurf(mesh: MeshData, p: PlanetParams, who: CastMember, wante
       tall *= 0.55 + 0.45 * smoothstep(0.2, 0.6, moist)
     }
     if (dry) biomeColorSrgb(p, 0.6, 0.45 + rnd() * 0.25, rgb)
-    else biomeColorSrgb(p, Math.min(0.99, Math.max(0.01, temp)), Math.min(0.99, moist), rgb)
+    else {
+      biomeColorSrgb(p, Math.min(0.99, Math.max(0.01, temp)), Math.min(0.99, moist), rgb)
+      // Nothing grows on sand. Blades the colour of sand look like breadcrumbs.
+      const green = smoothstep(-0.06, 0.1, rgb[1] - rgb[0])
+      if (rnd() > green) continue
+      tall *= 0.5 + 0.5 * green
+    }
     const k = 0.9 + rnd() * 0.26
     const warm = (rnd() - 0.5) * 0.09
     position[count * 3] = x
@@ -101,5 +108,10 @@ export function growTurf(mesh: MeshData, p: PlanetParams, who: CastMember, wante
     colour[count * 4 + 3] = Math.min(255, tall * (0.55 + 0.45 * rnd()) * 255)
     count++
   }
-  return { count, position: position.slice(0, count * 3), normal: normal.slice(0, count * 4), colour: colour.slice(0, count * 4) }
+  return {
+    count,
+    position: position.slice(0, count * 3),
+    normal: normal.slice(0, count * 4),
+    colour: colour.slice(0, count * 4),
+  }
 }

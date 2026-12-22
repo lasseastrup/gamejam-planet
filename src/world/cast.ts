@@ -9,7 +9,8 @@ export type PlanetId = 'bram' | 'lagoon' | 'honey' | 'frost' | 'rose' | 'mo'
 export type HeadId = PlanetId | 'aurora'
 export const PLANETS: readonly PlanetId[] = ['bram', 'lagoon', 'honey', 'frost', 'rose', 'mo']
 
-export type Shrub = 'bush' | 'conifer' | 'broadleaf' | 'palm' | 'cactus' | 'rock' | 'icicle' | 'blossom' | 'kelp' | 'flame'
+export type Shrub =
+  'bush' | 'conifer' | 'broadleaf' | 'palm' | 'cactus' | 'rock' | 'icicle' | 'blossom' | 'kelp' | 'flame'
 
 export interface FaceSpec {
   /** How high the skin sits above the sea, in terrain units. */
@@ -33,7 +34,16 @@ export interface FaceSpec {
   mouth: { y: number; w: number; lip: number; tint: string | null; teeth: number; tongue: string }
   cheek: { x: number; y: number; r: number; h: number }
   blush: string
-  tash?: { kind: Shrub; rows: number; n: number; w: number; y: number; droop: number; size: number; tint: string }
+  tash?: {
+    kind: Shrub
+    rows: number
+    n: number
+    w: number
+    y: number
+    droop: number
+    size: number
+    tint: string
+  }
   beard?: { kind: Shrub; n: number; size: number; tint: string }
 }
 
@@ -48,8 +58,11 @@ export interface CastMember {
   home: [number, number, number]
   preset: string
   params: Partial<PlanetParams>
-  /** Target climate of the skin and of the "hair" on top and at the back. */
-  skin: { temp: number; moist: number }
+  /**
+   * Target climate of the skin and of the "hair" on top and at the back.
+   * Bump: how coarse the skin is. Tint: a complexion that does not depend on the climate.
+   */
+  skin: { temp: number; moist: number; bump?: number; tint?: string; freckles?: number }
   hair: { temp: number; moist: number; line: number; land: number }
   face: FaceSpec
 }
@@ -96,10 +109,19 @@ export const cast: Record<HeadId, CastMember> = {
       eye: { x: 0.27, y: 0.13, r: 0.172, sink: 0.3, iris: '#5c3513', iris2: '#c07a2c', size: 0.6, rest: 0.6 },
       brow: { kind: 'bush', n: 10, y: 0.285, w: 0.17, arc: 0.035, size: 0.095, tint: '#3d7a4a' },
       nose: { y: -0.075, r: 0.115, h: 0.1, wide: 1.12 },
-      mouth: { y: -0.4, w: 0.2, lip: 0.017, tint: '#a9b04a', teeth: 2, tongue: '#e8717b' },
+      mouth: { y: -0.4, w: 0.2, lip: 0.017, tint: '#74ab3b', teeth: 2, tongue: '#e8717b' },
       cheek: { x: 0.44, y: -0.17, r: 0.15, h: 0.035 },
       blush: '#ff8a72',
-      tash: { kind: 'conifer', rows: 3, n: 19, w: 0.36, y: -0.235, droop: 0.11, size: 0.088, tint: '#3f7d5c' },
+      tash: {
+        kind: 'conifer',
+        rows: 3,
+        n: 19,
+        w: 0.36,
+        y: -0.235,
+        droop: 0.11,
+        size: 0.088,
+        tint: '#3f7d5c',
+      },
     },
   },
   lagoon: {
@@ -117,20 +139,30 @@ export const cast: Record<HeadId, CastMember> = {
       cDeep: '#1459ae',
       cShallow: '#43ffe2',
       cSand: '#ffe7bb',
-      cGrass: '#ffe0a6',
+      cGrass: '#ffdcb0',
       cloudCoverage: 0,
       cloudAltitude: 0.15,
       houses: 0,
       trees: 0.8,
       oceanGlow: 0.18,
     },
-    skin: { temp: 0.62, moist: 0.4 },
+    skin: { temp: 0.62, moist: 0.31, bump: 0.35, tint: '#ffdca6', freckles: 0.8 },
     hair: { temp: 0.8, moist: 0.8, line: 0.52, land: 0 },
     face: {
       land: 0.09,
       plate: { w: 0.6, h: 0.62, y: -0.06 },
-      eye: { x: 0.28, y: 0.12, r: 0.176, sink: 0.3, iris: '#1470b8', iris2: '#5ff0e4', size: 0.66, rest: 0.66, lash: 'kelp' },
-      brow: { kind: 'kelp', n: 7, y: 0.29, w: 0.15, arc: 0.05, size: 0.06, tint: '#1f8a6a' },
+      eye: {
+        x: 0.28,
+        y: 0.12,
+        r: 0.176,
+        sink: 0.3,
+        iris: '#1470b8',
+        iris2: '#5ff0e4',
+        size: 0.66,
+        rest: 0.66,
+        lash: 'kelp',
+      },
+      brow: { kind: 'kelp', n: 13, y: 0.29, w: 0.15, arc: 0.05, size: 0.062, tint: '#1f8a6a' },
       nose: { y: -0.08, r: 0.09, h: 0.06, wide: 0.95 },
       mouth: { y: -0.35, w: 0.18, lip: 0.028, tint: '#ff7f7a', teeth: 0, tongue: '#f28a9a' },
       cheek: { x: 0.43, y: -0.16, r: 0.14, h: 0.03 },
@@ -174,7 +206,17 @@ export const cast: Record<HeadId, CastMember> = {
     face: {
       land: 0.5,
       plate: { w: 0.6, h: 0.64, y: -0.06 },
-      eye: { x: 0.27, y: 0.12, r: 0.17, sink: 0.3, iris: '#5b3a14', iris2: '#ffb52e', size: 0.62, rest: 0.72, lash: 'palm' },
+      eye: {
+        x: 0.27,
+        y: 0.12,
+        r: 0.17,
+        sink: 0.3,
+        iris: '#5b3a14',
+        iris2: '#ffb52e',
+        size: 0.62,
+        rest: 0.72,
+        lash: 'palm',
+      },
       brow: { kind: 'cactus', n: 8, y: 0.29, w: 0.15, arc: 0.07, size: 0.045, tint: '#5e9a3c' },
       nose: { y: -0.075, r: 0.09, h: 0.075, wide: 1 },
       mouth: { y: -0.36, w: 0.235, lip: 0.037, tint: '#d8432f', teeth: 8, tongue: '#e0606a' },
@@ -203,12 +245,21 @@ export const cast: Record<HeadId, CastMember> = {
       sunIntensity: 1.12,
       cSnow: '#dfeaf6',
     },
-    skin: { temp: 0.42, moist: 0.35 },
+    skin: { temp: 0.42, moist: 0.35, tint: '#e4ebfb' },
     hair: { temp: 0.36, moist: 0.75, line: 0.5, land: 1 },
     face: {
       land: 0.3,
       plate: { w: 0.64, h: 0.66, y: -0.07 },
-      eye: { x: 0.25, y: 0.12, r: 0.135, sink: 0.34, iris: '#23527c', iris2: '#9fdcff', size: 0.66, rest: 0.6 },
+      eye: {
+        x: 0.25,
+        y: 0.12,
+        r: 0.135,
+        sink: 0.34,
+        iris: '#23527c',
+        iris2: '#9fdcff',
+        size: 0.66,
+        rest: 0.6,
+      },
       brow: { kind: 'rock', n: 9, y: 0.215, w: 0.19, arc: 0.0, size: 0.12, tint: '#5d7ea6' },
       nose: { y: -0.08, r: 0.15, h: 0.12, wide: 1.15 },
       mouth: { y: -0.4, w: 0.29, lip: 0.024, tint: null, teeth: 6, tongue: '#c86a86' },
@@ -248,7 +299,17 @@ export const cast: Record<HeadId, CastMember> = {
     face: {
       land: 0.17,
       plate: { w: 0.6, h: 0.62, y: -0.06 },
-      eye: { x: 0.27, y: 0.12, r: 0.18, sink: 0.3, iris: '#5a2a82', iris2: '#e58cff', size: 0.66, rest: 0.88, lash: 'blossom' },
+      eye: {
+        x: 0.27,
+        y: 0.12,
+        r: 0.18,
+        sink: 0.3,
+        iris: '#5a2a82',
+        iris2: '#e58cff',
+        size: 0.66,
+        rest: 0.88,
+        lash: 'blossom',
+      },
       brow: { kind: 'blossom', n: 8, y: 0.31, w: 0.14, arc: 0.06, size: 0.04, tint: '#c2408a' },
       nose: { y: -0.08, r: 0.07, h: 0.05, wide: 0.95 },
       mouth: { y: -0.33, w: 0.145, lip: 0.031, tint: '#e0336c', teeth: 6, tongue: '#f0708c' },
@@ -330,7 +391,17 @@ export const cast: Record<HeadId, CastMember> = {
     face: {
       land: 0.5,
       plate: { w: 0.66, h: 0.68, y: -0.05 },
-      eye: { x: 0.27, y: 0.1, r: 0.178, sink: 0.3, iris: '#a8440c', iris2: '#ffc648', size: 0.68, rest: 0.8, lash: 'flame' },
+      eye: {
+        x: 0.27,
+        y: 0.1,
+        r: 0.178,
+        sink: 0.3,
+        iris: '#a8440c',
+        iris2: '#ffc648',
+        size: 0.68,
+        rest: 0.8,
+        lash: 'flame',
+      },
       brow: { kind: 'flame', n: 11, y: 0.315, w: 0.18, arc: 0.055, size: 0.135, tint: '#ff7a1c' },
       nose: { y: -0.09, r: 0.11, h: 0.1, wide: 1.02 },
       mouth: { y: -0.375, w: 0.21, lip: 0.028, tint: '#b81606', teeth: 0, tongue: '#ff7a5c' },

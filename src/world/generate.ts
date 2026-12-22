@@ -1,6 +1,11 @@
 /** Builds one member of the cast. Pure: runs in a worker, in Node or on the page. */
 import { generateTerrain, type TerrainResult } from '../tinyplanet/planet/generator.ts'
-import { effectiveHeightScale, sanitizeParams, shapeParamsOf, type PlanetParams } from '../tinyplanet/planet/params.ts'
+import {
+  effectiveHeightScale,
+  sanitizeParams,
+  shapeParamsOf,
+  type PlanetParams,
+} from '../tinyplanet/planet/params.ts'
 import { getPreset } from '../tinyplanet/planet/presets.ts'
 import { placeProps, type PropPlacement } from '../tinyplanet/planet/props.ts'
 import { cast, type CastMember, type HeadId } from './cast.ts'
@@ -30,7 +35,7 @@ export function generateWorld(id: HeadId, frequency = 96, budget = 2600, grass =
   // Climate targets in the cast are what you see, after the world's own offsets.
   const adjusted: CastMember = {
     ...who,
-    skin: { temp: who.skin.temp - params.temperature, moist: who.skin.moist - params.humidity },
+    skin: { ...who.skin, temp: who.skin.temp - params.temperature, moist: who.skin.moist - params.humidity },
     hair: { ...who.hair, temp: who.hair.temp - params.temperature, moist: who.hair.moist - params.humidity },
   }
   const terrain = generateTerrain(shape, false, frequency, sculptor(adjusted, params.seaLevel))

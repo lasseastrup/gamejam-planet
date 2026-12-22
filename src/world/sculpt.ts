@@ -40,10 +40,18 @@ export function sculptor(who: CastMember, sea: number): Sculpt {
       }
       if (z < -0.2) return
       // Sideburns: land frames the face on both sides, with the odd bay left in.
-      const frame = smoothstep(0.55, 0.75, Math.abs(lon)) * (1 - smoothstep(1.05, 1.35, Math.abs(lon))) * smoothstep(-0.55, -0.3, lat) * (1 - smoothstep(0.75, 1.05, lat))
-      const top = smoothstep(0.42, 0.6, lat) * (1 - smoothstep(0.8, 1.05, lat)) * (1 - smoothstep(0.5, 0.9, Math.abs(lon)))
+      const frame =
+        smoothstep(0.55, 0.75, Math.abs(lon)) *
+        (1 - smoothstep(1.05, 1.35, Math.abs(lon))) *
+        smoothstep(-0.55, -0.3, lat) *
+        (1 - smoothstep(0.75, 1.05, lat))
+      const top =
+        smoothstep(0.42, 0.6, lat) *
+        (1 - smoothstep(0.8, 1.05, lat)) *
+        (1 - smoothstep(0.5, 0.9, Math.abs(lon)))
       const mane = Math.max(frame, top) * who.hair.land
-      if (mane > 0) o.height = Math.max(o.height, lerp(o.height, sea + 0.1 + Math.max(o.height, 0) * 0.35, mane))
+      if (mane > 0)
+        o.height = Math.max(o.height, lerp(o.height, sea + 0.1 + Math.max(o.height, 0) * 0.35, mane))
       const m = plate(lon, lat)
       if (m > 0) {
         o.height = lerp(o.height, sea + f.land + o.height * 0.05, m)

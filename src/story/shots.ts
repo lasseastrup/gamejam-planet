@@ -27,7 +27,11 @@ export interface Close {
   /** Look past them, sideways. */
   past?: number
   fov?: number
+  /** Depth of field; 0 is none. */
+  soft?: number
 }
+/** What a portrait gets unless it says otherwise: a sharp face, and whoever is behind it as soft lights. */
+const PORTRAIT = 0.13
 /** Face to face, wherever they are hanging and however big they are. */
 export const close =
   (p: Sitter, o: Close = {}) =>
@@ -35,13 +39,16 @@ export const close =
     const s = p.living.size
     facing(p, f)
     x.crossVectors(Y, f).normalize()
+    const at = p.position.clone().addScaledVector(f, (o.dist ?? 3.3) * s).addScaledVector(x, (o.side ?? 0) * s).addScaledVector(Y, (o.up ?? 0.12) * s) // prettier-ignore
     return {
-      at: p.position.clone().addScaledVector(f, (o.dist ?? 3.3) * s).addScaledVector(x, (o.side ?? 0) * s).addScaledVector(Y, (o.up ?? 0.12) * s), // prettier-ignore
+      at,
       to: p.position
         .clone()
         .addScaledVector(Y, -(o.drop ?? 0.3) * s)
         .addScaledVector(x, (o.past ?? 0) * s),
       fov: o.fov ?? 38,
+      aperture: (o.soft ?? PORTRAIT) * s,
+      focus: Math.max(0.05, at.distanceTo(p.position) - 0.9 * s),
     }
   }
 export const pose = (at: [number, number, number], to: [number, number, number], fov = 40): Pose => ({
@@ -59,7 +66,7 @@ export interface Around {
   /** What to look at: sideways, up, and towards us. */
   aim?: XYZ
   fov?: number
-  /** Depth of field; 0 is none. */
+  /** Depth of field; 0 is none. From close by there is a little unless you say so. */
   soft?: number
   /** What is sharp, in radii in front of the middle of them. */
   sharp?: number
@@ -67,6 +74,7 @@ export interface Around {
 /** Round somebody, drifting from one position to another and then staying there. */
 export const around = (p: Sitter, a: Around, b: Around = a, seconds = 1) => {
   let since = -1
+  const usual = Math.min(a.dist ?? 3.3, b.dist ?? a.dist ?? 3.3) < 3.9 ? PORTRAIT : 0
   return (): Pose => {
     if (since < 0) since = p.game.time
     const u = clamp((p.game.time - since) / seconds)
@@ -85,7 +93,7 @@ export const around = (p: Sitter, a: Around, b: Around = a, seconds = 1) => {
       p.position.clone().addScaledVector(x, r * s).addScaledVector(Y, u_ * s).addScaledVector(f, o * s) // prettier-ignore
     const c = Math.cos(pitch)
     const at = from(Math.sin(yaw) * c * dist, Math.sin(pitch) * dist, Math.cos(yaw) * c * dist)
-    const soft = mix(a.soft ?? 0, b.soft)
+    const soft = mix(a.soft ?? usual, b.soft)
     return {
       at,
       to: from(mix(A[0], B[0]), mix(A[1], B[1]), mix(A[2], B[2])),
