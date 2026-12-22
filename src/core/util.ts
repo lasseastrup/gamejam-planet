@@ -75,4 +75,5 @@ export const wander = (t: number, seed = 0) => {
   const u = f * f * (3 - 2 * f)
   return lerp(hash(i + seed * 57.3), hash(i + 1 + seed * 57.3), u) * 2 - 1
 }
-export const pick = <T>(list: readonly T[], r = Math.random()): T => list[Math.floor(r * list.length) % list.length]
+export const pick = <T>(list: readonly T[], r = Math.random()): T =>
+  list[Math.floor(r * list.length) % list.length]

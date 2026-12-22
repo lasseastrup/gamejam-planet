@@ -31,6 +31,8 @@ export interface Save {
   taken: Partial<Record<PlanetId, string[]>>
   moved: Partial<Record<PlanetId, [number, number, number]>>
   options: Options
+  /** The best picture this computer has turned out to manage. */
+  rated?: TierName
   played: number
   /** Where it has rained on Honey. */
   rain?: string
@@ -78,5 +80,5 @@ export function writeSave(s: Save) {
 }
 /** Start again, but keep the volume where it was. */
 export function newGame(old: Save): Save {
-  return { ...blank(), options: old.options }
+  return { ...blank(), options: old.options, rated: old.rated }
 }

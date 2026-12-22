@@ -2,6 +2,7 @@
 import * as T from 'three'
 import { FIRST_LIGHT, LOOP, Transport } from './core/clock'
 import { Bus, type Happenings } from './core/events'
+import { Governor } from './core/governor'
 import { readSave, writeSave, type Save } from './core/save'
 import { clamp, ease, lerp, smooth } from './core/util'
 import { Album } from './play/album'
@@ -13,6 +14,7 @@ import { Rig } from './play/rig'
 import { Saucer } from './play/saucer'
 import type { Thing } from './play/thing'
 import type { Big } from './render/big'
+import { guessTier } from './render/guess'
 import { Living } from './render/living'
 import { Pocket } from './render/pocket'
 import { paintSky, starField } from './render/sky'
@@ -29,23 +31,6 @@ export interface Part {
 
 /** How much bigger worlds are drawn on the map. */
 const MAP = 4.1
-
-export function guessTier(gl: WebGLRenderingContext | WebGL2RenderingContext): TierName {
-  let name = ''
-  try {
-    const x = gl.getExtension('WEBGL_debug_renderer_info')
-    name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
-  } catch {
-    // Some browsers keep it to themselves.
-  }
-  const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900
-  if (/swiftshader|llvmpipe|basic render|software/i.test(name)) return 'A'
-  if (phone) return /Apple GPU|Adreno \(TM\) [78]\d\d/i.test(name) ? 'AA' : 'A'
-  if (/RTX\s*(3080|3090|40[789]0|50[6789]0)|RX\s*(69|78|79|90)\d0|M\d (Ultra|Max)/i.test(name)) return 'AAAAA'
-  if (/RTX|RX\s*[5-9]\d{3}|M\d Pro|Arc.*[AB][57]|M[3-9]\b/i.test(name)) return 'AAAA'
-  if (/Intel|UHD|Iris|GTX\s*[69]|Vega/i.test(name)) return 'AA'
-  return 'AAA'
-}
 
 export class Game {
   readonly stage: Stage
@@ -81,18 +66,17 @@ export class Game {
   /** Worlds stay as big as they look on the map, however close the camera is. */
   grand = 0
   paused = false
-  private slow = 0
-  private frames = 0
   private lastDraw = 0
   /** Leave the picture size alone. */
   steady = false
+  /** What was asked for when all this started. */
+  readonly wish: TierName | 'auto'
+  private readonly governor = new Governor()
 
   constructor(canvas: HTMLCanvasElement, o: { tier?: TierName; sky?: number } = {}) {
     this.save = readSave()
-    const probe = document.createElement('canvas').getContext('webgl2')
-    const wish = o.tier ?? this.save.options.tier
-    this.tier = tiers[wish === 'auto' ? (probe ? guessTier(probe) : 'A') : wish]
-    probe?.getExtension('WEBGL_lose_context')?.loseContext()
+    this.wish = o.tier ?? this.save.options.tier
+    this.tier = tiers[this.wish === 'auto' ? this.best() : this.wish]
     this.stage = new Stage(canvas, this.tier)
     this.input = new Input(canvas)
     this.saucer = new Saucer(this.tier.defines)
@@ -116,6 +100,18 @@ export class Game {
 
   resize() {
     this.stage.resize(innerWidth, innerHeight)
+  }
+
+  /** As much as this computer can manage, going by what happened last time. */
+  private best(): TierName {
+    const probe = document
+      .createElement('canvas')
+      .getContext('webgl2', { powerPreference: 'high-performance' })
+    if (!probe) return 'A'
+    const guess = guessTier(probe)
+    probe.getExtension('WEBGL_lose_context')?.loseContext()
+    const { rated } = this.save
+    return rated && tierNames.indexOf(rated) < tierNames.indexOf(guess) ? rated : guess
   }
 
   /** Make a world and hang it up. */
@@ -295,17 +291,28 @@ export class Game {
   }
 
   /** Keep the frame rate by trading a little sharpness for it. */
-  govern(real: number) {
-    if (this.steady || document.hidden) return
-    this.frames++
-    this.slow = lerp(this.slow || real, real, 0.06)
-    if (this.frames < 50) return
-    const s = this.stage
-    if (this.slow > 1 / 42 && s.resolution > 0.5) s.resolution = Math.max(0.5, s.resolution * 0.86)
-    else if (this.slow < 1 / 75 && s.resolution < 1) s.resolution = Math.min(1, s.resolution * 1.08)
-    else return void (this.frames = 30)
-    this.frames = 0
-    this.resize()
+  private govern(real: number) {
+    if (this.steady || document.hidden || real > 0.4) return
+    const G = this.governor
+    if (G.frame(real)) {
+      this.stage.resolution = G.scale
+      this.resize()
+    }
+    if (this.wish !== 'auto') return
+    const now = tierNames.indexOf(this.tier.name)
+    if (G.drowning > 2 && now > 0) {
+      // Less of everything, then, and start with that next time.
+      G.drowning = 0
+      this.save.rated = tierNames[now - 1]
+      this.tier = tiers[this.save.rated]
+      this.stage.setTier(this.tier)
+    } else if (G.easy > 400 && this.save.rated === this.tier.name) {
+      // It might have been having a bad day.
+      const up = tierNames[now + 1]
+      if (up) this.save.rated = up
+      else delete this.save.rated
+      G.easy = -Infinity
+    }
   }
 
   /** Hold everything, and everybody's breath. */

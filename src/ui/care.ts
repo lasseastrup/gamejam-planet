@@ -88,7 +88,7 @@ export class Care implements Sheet {
       o.tier = t
       for (const b of seg.children) b.setAttribute('aria-checked', String((b as HTMLElement).dataset.t === t))
       blurb.textContent = t === 'auto' ? `Whatever suits this computer. (It says ${now}.)` : tiers[t].blurb
-      again.hidden = t === 'auto' ? true : t === now
+      again.hidden = t === g.wish || t === now
       blurb.append(' ', again)
     }
     const seg = h(
