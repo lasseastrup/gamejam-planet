@@ -37,6 +37,8 @@ export class Company {
   /** Once there is nothing left to do. */
   evening: Evening | null = null
   onEvening: ((e: Evening) => void) | null = null
+  /** Somebody has just been to the other pocket. */
+  back = false
   private boats: Fleet | null = null
 
   constructor(

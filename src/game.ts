@@ -259,6 +259,7 @@ export class Game {
       pk.light.uFloorTint.value.setRGB(lerp(0.03, 0.26, up), lerp(0.015, 0.17, up), lerp(0.03, 0.18, up))
       // Nobody has ever noticed it. It is only a place with no stars.
       ;(pk.note.material as Big).uniforms.uHush.value = smooth(0.45, 0.95, a.is)
+      this.stage.bright = smooth(60, 330, pk.reach) * smooth(0.3, 0.9, a.is)
       pk.motesSize(this.stage.height)
       pk.update(dt, this.time)
     }

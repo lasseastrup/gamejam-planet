@@ -6,6 +6,11 @@
     <meta name="theme-color" content="#091834" />
     <link rel="icon" href="./art/brand.svg" />
     <title>Pocket Industries</title>
+    <style>
+      html {
+        background: #0a1430;
+      }
+    </style>
   </head>
   <body>
     <main id="stage">
@@ -53,6 +58,8 @@
     <div id="message" role="status" hidden></div>
     <dialog id="dialog"></dialog>
     <div id="boot"><img src="./art/brand.svg" alt="" /> Growing your world…</div>
+    <!-- Everything above is version one's own page. This is only how you get in and out. -->
+    <script type="module" src="/src/doorway/door.ts"></script>
     <script type="module" src="/src/classic/main.ts"></script>
   </body>
 </html>

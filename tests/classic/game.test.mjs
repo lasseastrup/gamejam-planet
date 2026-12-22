@@ -20,7 +20,14 @@ import {
   rate,
 } from '../../src/classic/sim.ts'
 import { connect } from '../../src/classic/network.ts'
-import { beltPath, beltLength, smoothBends, sampleStroke, maxStroke, maxBends } from '../../src/classic/belts.ts'
+import {
+  beltPath,
+  beltLength,
+  smoothBends,
+  sampleStroke,
+  maxStroke,
+  maxBends,
+} from '../../src/classic/belts.ts'
 import { decode } from '../../src/classic/storage.ts'
 import { machines, kinds } from '../../src/classic/catalog.ts'
 

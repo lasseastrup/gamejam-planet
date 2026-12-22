@@ -350,3 +350,9 @@ q1|M|surprise|That's everything. That is actually everything. I've ticked it twi
 q2|M|tender|Employee of the month. ...Every month.|[formal, reading from a card] Employee of the month. [pause] [warm, proud] Every month.
 q3|B|delight|Speech!|[shouting happily from the back of a crowd] Speech!
 q4|R|bliss|I laughed. I cried.|[theatrical, dabbing her eyes, overcome] I laughed. I cried.
+
+# --- A hole in the lining
+k1|M|curious|Oh, that goes through to the other pocket. Nobody's ever come back to say what's in it.|[bright, gossipy] Oh, that goes through to the other pocket. [lowering her voice] Nobody's ever come back to say what's in it.
+k2|B|curious|There you are! Was I in it? ...How did I seem?|[relieved, elderly, kind] There you are! [curious] Was I in it? [pause] [hopeful] How did I seem?
+k3|M|calm|Productive, apparently.|[reading it off, dry] Productive, apparently.
+k4|B|sad|Oh. ...Poor chap.|[quietly, with real sympathy] Oh. [long pause] Poor chap.

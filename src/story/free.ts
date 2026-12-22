@@ -12,6 +12,7 @@ import { Saucer } from '../play/saucer'
 import type { Pose } from '../play/track'
 import { drawing } from '../render/gifts'
 import { GlowStars } from '../render/glowstars'
+import { Hole } from '../render/hole'
 import { Marble } from '../render/marble'
 import type { Badge } from '../ui/badges'
 import { Guide, short } from '../ui/guide'
@@ -92,6 +93,7 @@ export class Evening {
   readonly c: Company
   readonly marble: Marble
   readonly glow: GlowStars
+  readonly hole: Hole
   /** Everybody who can be a neighbour. */
   readonly bodies: Body[]
   /** Whoever is being carried is about to live next to this. */
@@ -107,6 +109,8 @@ export class Evening {
   private mapped = 0
   private hearts = 0
   private asked = false
+  /** Off to see what is through there. */
+  private leaving = false
   private wanted: string[] = []
   private taps = 0
   private boy: Saucer | null = null
@@ -124,6 +128,15 @@ export class Evening {
     this.glow.mesh.visible = false
     g.stage.scene.add(this.marble.mesh, this.glow.mesh)
     this.bodies = [...this.people, this.marble]
+    this.hole = new Hole(g.sew(), new T.Vector3(-55.7, -101.5, -65.8))
+    this.hole.tap = () => (this.leaving = true)
+    let clanks = 0
+    this.hole.onClank = () => {
+      const e = d.sound?.engine
+      e?.play(['anvil', 'ratchet', 'anvil', 'wood'][clanks % 4], { gain: 0.07, rate: 0.7 + 0.1 * (clanks % 3), dark: 900, room: 0.9, bus: 'effects' }) // prettier-ignore
+      clanks++
+    }
+    g.sew().group.add(this.hole.group)
 
     const self = this
     const aurora: Trinket = {
@@ -156,7 +169,7 @@ export class Evening {
       d.sound?.engine.play('glock', { note: 93, gain: 0.12, bus: 'things', room: 0.9 })
       d.sound?.engine.play('dink', { gain: 0.22, rate: 1.9, bus: 'effects', room: 0.5 })
     }
-    g.hand.trinkets.push(aurora, button, this.marble)
+    g.hand.trinkets.push(aurora, button, this.marble, this.hole)
     g.onHaul = (p, to, dt) => this.carry(p, to, dt)
     g.onRoll = (what, to, dt) => {
       if (what === button) this.wear(to, dt)
@@ -733,6 +746,12 @@ export class Evening {
       b.group.rotateZ(this.spin * dt)
       b.group.scale.setScalar(1.1 * her.radius)
     }
+    const over_ = g.hand.hover
+    this.hole.update(
+      dt,
+      time,
+      g.hand.enabled && !g.hand.tow && over_.kind === 'trinket' && over_.what === this.hole,
+    )
     if (rig.film) {
       if (!this.filming) {
         for (const p of this.people) {
@@ -1054,6 +1073,73 @@ export class Evening {
 
   // ---------------------------------------------------------------- and that is the evening
 
+  /** Head first. What is on the other side is another page, and another game altogether. */
+  private *through(): Beat {
+    const { d, hole } = this,
+      g = d.game,
+      sound = d.sound
+    d.mark('through')
+    g.keep()
+    yield d.film(function* (crane) {
+      d.music('space', 0.1)
+      crane.go({ at: hole.above(62, 16), to: hole.above(0), fov: 42 }, 2.8)
+      yield 0.5
+      const talk = d.runner.run(d.say('k1'))
+      yield 2.6
+      crane.go({ at: hole.above(40, 5), to: hole.above(-4), fov: 42 }, 1.9)
+      yield 1.7
+      sound?.engine.whoosh({ from: 260, to: 1500, time: 1.5, gain: 0.5, attack: 1.2 })
+      const from = hole.above(40, 5),
+        aim = hole.above(-4),
+        { at, to, fov } = hole.end
+      yield over(1.35, (k) => {
+        const e = k ** 2.6
+        crane.cut({
+          at: from.clone().lerp(at, e),
+          to: aim.clone().lerp(to, Math.min(1, k * 1.4)),
+          fov,
+        })
+      })
+      talk.stop()
+      d.talk.hush()
+      try {
+        sessionStorage.setItem('through', '1')
+      } catch {
+        // Then it will not look quite as neat.
+      }
+      location.assign('./classic.html')
+      let waited = 0
+      yield (dt) => (waited += dt) > 20
+    })
+  }
+  /** Up out of the hole, backwards, until it is all in the picture again. */
+  private *surface(): Beat {
+    const { d, c, hole } = this,
+      st = d.game.stage
+    c.back = false
+    const map = { at: new T.Vector3(0, 59.1, 48.7), to: new T.Vector3(0, 0, -11), fov: 42 }
+    yield d.film(function* (crane) {
+      crane.cut(hole.end)
+      yield over(0.5, (k) => (st.fade = 1 - k))
+      d.sound?.engine.whoosh({ from: 1300, to: 240, time: 1.5, gain: 0.4, attack: 0.05 })
+      crane.go({ at: hole.above(60, 14), to: hole.above(0), fov: 42 }, 2.1)
+      yield 1.75
+      crane.go(map, 2.6)
+      yield 2.6
+    })
+  }
+  /** You were gone ages. */
+  private *returned(): Beat {
+    const { d } = this
+    yield d.say('k2')
+    yield 0.25
+    d.sound?.beep('hi')
+    yield 0.9
+    yield d.say('k3')
+    yield 0.5
+    yield d.say('k4')
+  }
+
   *run(): Beat {
     const { d, c } = this,
       g = d.game,
@@ -1086,9 +1172,17 @@ export class Evening {
     rig.pitch.set(rig.wide.pitch)
     rig.pitch.to = rig.wide.pitch
     d.music('space', 0.42)
-    yield 0.4
-    yield over(1.6, (k) => (st.fade = 1 - k))
+    if (c.back) yield this.surface()
+    else {
+      yield 0.4
+      yield over(1.6, (k) => (st.fade = 1 - k))
+    }
     if (d.ui) d.ui.hushed = false
+    if (d.flag('through') && !d.flag('returned')) {
+      d.mark('returned')
+      yield 0.8
+      yield this.returned()
+    }
     if (first) {
       yield 0.4
       yield d.say('x1')
@@ -1117,7 +1211,12 @@ export class Evening {
       const free = !d.talk.scene && !d.talk.now && !rig.film && !rig.travelling
       if (!free || this.night) {
         if (this.wanted.length && free) yield this.delivery(this.wanted.shift()!)
-        this.asked = false
+        this.asked = this.leaving = false
+        continue
+      }
+      if (this.leaving) {
+        this.leaving = false
+        yield this.through()
         continue
       }
       if (this.asked) {

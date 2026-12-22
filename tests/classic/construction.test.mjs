@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Vector3 } from 'three'
-import { cellAngle, construct, gridSlots, placementAt, planConstruction } from '../../src/classic/construction.ts'
+import {
+  cellAngle,
+  construct,
+  gridSlots,
+  placementAt,
+  planConstruction,
+} from '../../src/classic/construction.ts'
 import { build, handcraft, colony, fresh, dot, recycle } from '../../src/classic/sim.ts'
 import { decode } from '../../src/classic/storage.ts'
 

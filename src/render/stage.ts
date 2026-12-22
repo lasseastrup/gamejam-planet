@@ -260,7 +260,7 @@ void main() {
     uv -= d / max(l, 1e-3) * ring * 0.045;
   }
   float r2 = dot(cc * vec2(uAspect, 1.0), cc * vec2(uAspect, 1.0));
-  vec2 fr = cc * r2 * 0.0065;
+  vec2 fr = cc * r2 * 0.003;
   vec3 col = scene(uv);
   col.r = mix(col.r, texture2D(uMap, uv + fr).r, step(0.03, r2) * 0.65);
   col.b = mix(col.b, texture2D(uMap, uv - fr).b, step(0.03, r2) * 0.65);
@@ -329,6 +329,8 @@ export class Stage {
   /** Out in broad daylight: the corners of the picture stay bright. */
   day = 0
   bloom = 0.58
+  /** How well lit everything is. Things glow in the dark; in a bright room they only haze it over. */
+  bright = 0
   shafts = 0.5
   grain = 0.016
   flash = 0
@@ -665,7 +667,7 @@ export class Stage {
     const f = p.final.uniforms
     f.uMap.value = picture.texture
     f.uBloom.value = this.mips[0].texture
-    f.uBloomAmount.value = this.bloom * 0.34
+    f.uBloomAmount.value = this.bloom * 0.34 * (1 - 0.76 * Math.max(this.bright, this.day))
     f.uShafts.value = this.shaftA.texture
     f.uShaftAmount.value = shaft
     f.uSoft.value = this.soft.texture

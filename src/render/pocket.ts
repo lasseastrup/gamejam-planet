@@ -38,6 +38,13 @@ const folds = (u: number, t: number) => {
   f += 1.7 * Math.sin(u * 9 - t * 26) * (0.3 + low)
   return f * smooth(0, 0.12, t)
 }
+/** How far out the edge of a hole in it is, all the way round: not exactly a circle. */
+export const worn = (a: number) =>
+  1 +
+  0.1 * Math.sin(a * 2 + 0.7) +
+  0.055 * Math.sin(a * 3 + 2) +
+  0.035 * Math.sin(a * 7 + 1) +
+  0.02 * Math.sin(a * 17)
 /** A point on the lining: `u` round it, `t` from the bottom to the hem, `open` how far somebody has pulled it apart. */
 function lining(u: number, t: number, open: number, o: T.Vector3) {
   const round = t < 0.44 ? Math.sin(((t / 0.44) * Math.PI) / 2) ** 0.72 : 1
@@ -436,7 +443,15 @@ export class Pocket {
       clothGeometry(Math.round(260 * Math.sqrt(rich)), Math.round(150 * Math.sqrt(rich))),
       new T.ShaderMaterial({
         name: 'Lining',
-        uniforms: { ...L, uSky: { value: sky }, uOpen: { value: 0 }, uPrint: { value: 1 } },
+        uniforms: {
+          ...L,
+          uSky: { value: sky },
+          uOpen: { value: 0 },
+          uPrint: { value: 1 },
+          uHole: { value: new T.Vector4(0, 0, 0, 0) },
+          uHoleX: { value: new T.Vector3() },
+          uHoleY: { value: new T.Vector3() },
+        },
         vertexShader: /* glsl */ `
           attribute vec3 aPos2, aNor2, aUv; uniform float uOpen; varying vec3 vW, vN, vU;
           void main() {
@@ -449,8 +464,17 @@ export class Pocket {
           ${WEAVE_GLSL}
           ${LIT_GLSL}
           uniform samplerCube uSky; uniform float uTime, uPrint; varying vec3 vW, vN, vU;
+          uniform vec4 uHole; uniform vec3 uHoleX, uHoleY;
+          bool worn(vec3 p) {
+            vec3 q = p - uHole.xyz;
+            if (dot(q, q) > uHole.w * uHole.w * 1.6) return false;
+            vec2 at = vec2(dot(q, uHoleX), dot(q, uHoleY));
+            float a = atan(at.y, at.x);
+            return length(at) < uHole.w * (1.0 + 0.1 * sin(a * 2.0 + 0.7) + 0.055 * sin(a * 3.0 + 2.0) + 0.035 * sin(a * 7.0 + 1.0) + 0.02 * sin(a * 17.0));
+          }
           const float GRAIN = ${THREAD.toFixed(2)};
           void main() {
+            if (uHole.w > 0.0 && worn(vW)) discard;
             vec3 V = normalize(cameraPosition - vW);
             float d = length(vW);
             float got = smoothstep(uWave, uWave - 42.0, d);
