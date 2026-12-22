@@ -379,6 +379,17 @@ export class Sound implements Part {
       else e.play(w.play, { note: n + (w.up ?? 0), at: at + i * 0.14, gain: w.gain * 0.8, len: w.len, attack: w.attack, room: 0.4, bus: 'effects' })
     }) // prettier-ignore
   }
+  /** One note of it, in tune with whatever is being played. */
+  note(id: string, at: number, loud: number, pan = 0) {
+    const it = items[id]
+    if (!it || !this.ready) return
+    const e = this.engine,
+      w = ways[it.voice]
+    const want = 62 + Math.floor(Math.random() * 13) + (w.up ?? 0) + this.score.key
+    const note = nearest(chordAt(this.game.song.position / STEP), want)
+    if (it.voice === 'synth') this.synth(note, at, loud * 0.4, pan, false)
+    else e.play(w.play, { note, at, gain: w.gain * loud, len: w.len ? w.len * 0.5 : undefined, attack: w.attack, release: w.release ?? 0.12, room: 0.4, bus: 'things', pan }) // prettier-ignore
+  }
   /** A light tick for buttons. */
   tick(kind: 'over' | 'press' | 'open' | 'close' = 'press') {
     const e = this.engine

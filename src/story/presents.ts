@@ -7,7 +7,7 @@ import { clamp, hash, smooth } from '../core/util'
 import { burst, party } from '../play/effects'
 import type { Place } from '../play/place'
 import type { Thing } from '../play/thing'
-import type { Crane } from '../play/track'
+import type { Crane, Pose } from '../play/track'
 import { decal } from '../render/decal'
 import { bigMaterial } from '../render/big'
 import { drawing, duckGeometry } from '../render/gifts'
@@ -16,6 +16,7 @@ import { fromLonLat } from '../world/sculpt'
 import { firework, fountain } from './finale'
 import { STAGE, turn, turned, type Evening } from './free'
 import { Beyond } from './outside'
+import { Parade } from './parade'
 import { over, type Beat } from './runner'
 import { around, facing, pose } from './shots'
 
@@ -751,7 +752,8 @@ function* fifth(e: Evening): Beat {
 export function* everything(e: Evening): Beat {
   const { d, s } = e,
     g = d.game
-  const kept = new Map(e.people.map((p) => [p, p.position.clone()]))
+  const kept = new Map(e.people.map((p) => [p, p.position.clone()])),
+    marble = e.marble.position.clone()
   yield d.film(
     function* (crane) {
       for (const p of e.people) {
@@ -773,12 +775,14 @@ export function* everything(e: Evening): Beat {
       sc.group.visible = true
       sc.snap = true
       const fly = d.runner.run((dt) => {
+        // Not in front of everybody.
+        e.marble.position.lerp(w.set(-33, 5, -52), Math.min(1, dt * 3))
         sc.radius = 1.5
         sc.alone = true
         sc.update(
           dt,
           g.time,
-          w.copy(goal).setY(9 + 0.2 * Math.sin(g.time * 2)),
+          w.copy(goal).setY(goal.y + 0.2 * Math.sin(g.time * 2)),
           Y,
           v.set(0, 0.1, 1),
           null,
@@ -801,20 +805,127 @@ export function* everything(e: Evening): Beat {
       }
       yield 0.4
       // ---- the crowd goes wild
-      d.music('finale', 0.9)
-      d.strike(14, 0.35)
-      sc.paint(GOLD)
-      sparkle(e, sc.position, 40, 0.5)
-      crane.cut(pose([0, 40, 24], [0, 6, -46], 68))
-      crane.go(pose([0, 34, 14], [0, 6, -46], 68), BAR * 3)
+      const eng = d.sound?.engine
+      d.music('finale', 0.95)
+      d.strike(7, 1.55)
+      eng?.play('timproll', { gain: 0.34, len: 1.6, attack: 0.9, bus: 'effects', room: 0.6 })
+      crane.go(pose([0.8, 9.1, -8.4], [0, 8.8, -13], 38), 1.5)
+      for (const p of e.people) {
+        p.living.face.express('surprise')
+        p.living.face.lookAt.copy(sc.position)
+      }
+      yield d.bar(0)
+      g.stage.blink = 0.7
+      sc.gild()
+      sc.jolt.kick(5)
+      d.sound?.beep('ooh')
+      eng?.play('crash', { gain: 0.4, bus: 'effects', room: 0.6 })
+      eng?.play('gong', { gain: 0.26, bus: 'effects', room: 0.8 })
+      sparkle(e, sc.position, 70, 0.5)
+      s.air.emit({ at: sc.position, kind: 'ring', colour: '#ffe9a8', size: 6, life: 0.7 })
+      yield d.bar(1) // ---- and all of it comes to the party
+      const parade = new Parade(s)
+      const ride = d.runner.run((dt) => (parade.update(dt), false))
+      const hops = d.runner.run(
+        (function* (): Beat {
+          for (;;)
+            for (const p of e.people) {
+              p.living.hop.kick(2.6)
+              yield BEAT / 2
+            }
+        })(),
+      )
+      d.choir.together = true
+      d.choir.front = 'all'
+      goal.set(0, 15.5, 0)
+      const show = (p: Pose, to = p.at) => {
+        crane.cut(p)
+        s.her.facing(v.copy(to), true)
+      }
+      const look = (x: number, y: number, z: number) => {
+        for (const p of e.people) p.living.face.lookAt.set(x, y, z)
+      }
       for (const p of e.people) {
         p.living.face.express('delight')
-        p.living.hop.kick(4)
         fountain(p, ['star', 'heart', 'note'], party, 60)
       }
-      for (let i = 0; i < 14; i++)
-        firework(s, v.set((i - 7) * 8, 16 + hash(i + 3) * 14, -44 - hash(i + 9) * 18), i, 0.3 + i * 0.32)
-      yield BAR * 2.2
+      look(0, 4, 0)
+      s.her.face.express('delight')
+      show(pose([0, 27, 29], [0, 0.5, -15], 55))
+      crane.go(pose([0, 21, 24], [0, 1.5, -15], 55), BAR * 2)
+      yield d.bar(3) // ---- from between Bram and Rose
+      show({ ...pose([7.6, 2.6, -28.2], [-1, 2.6, 0], 50), aperture: 0.5, focus: 6 })
+      crane.go({ ...pose([1.8, 3.4, -27.6], [-1, 2.8, 0], 50), aperture: 0.5, focus: 6 }, BAR * 2)
+      yield d.bar(5) // ---- somebody is having her line
+      show({ ...pose([2.6, 2.1, -20.2], [7, -0.1, -30.3], 46), aperture: 0.4, focus: 10.6 }, at(0, 8, -14))
+      crane.go({ ...pose([5.6, 2.3, -20.4], [7.1, -0.1, -30.3], 42), aperture: 0.4, focus: 9.8 }, BAR * 1.8)
+      yield d.bar(5.9) // ---- lights down
+      const boom = (
+        x: number,
+        y: number,
+        z: number,
+        wait: number,
+        i: number,
+        o: Parameters<typeof firework>[4] = {},
+      ) => firework(s, v.set(x, y, z), i, wait, { size: 21, loud: 0.8, ...o })
+      const until = (n: number) => n * BAR - d.sofar
+      g.aurora.to = 0.52
+      yield d.bar(6.55)
+      show(pose([0, 27, 47], [0, 11, -20], 62))
+      crane.go(pose([0, 25, 43], [0, 12, -20], 62), BAR * 1.5)
+      look(0, 26, -20)
+      boom(0, 39, -56, until(7), 0, { shape: 'willow', ink: '#ffb347', size: 29 })
+      boom(-48, 30, -52, until(7.125), 1, { shape: 'ball', ink: '#ff4f7a', second: '#ffd84a' })
+      boom(46, 31, -52, until(7.25), 2, { shape: 'ball', ink: '#4fd0ff', second: '#ffffff' })
+      boom(-24, 44, -60, until(7.5), 3, { shape: 'ring', ink: '#5fe0c8', second: '#ffd84a' })
+      boom(25, 43, -60, until(7.625), 4, { shape: 'ring', ink: '#c78bff', second: '#ffd84a' })
+      yield d.bar(7)
+      parade.leap()
+      yield d.bar(7.75)
+      // Everybody's face, by the light of it.
+      look(0, 40, 14)
+      for (const p of e.people) p.living.face.burden({ lid: 0.34, brow: 0.5, pupil: -0.2, low: -0.2 })
+      ;(['#ff4f7a', '#ffd84a', '#5fe0c8', '#6bb8ff', '#ff4f7a', '#ffd84a'] as const).forEach(
+        (ink, i) =>
+        boom((i % 2 ? 1 : -1) * (7 + 3 * i), 44, 26 + i, until(7.98 + i * 0.16), i + 6, { shape: 'ball', ink, second: '#fff6d8', glow: 2.6, loud: 0.6, sudden: true }), // prettier-ignore
+      )
+      yield d.bar(7.95)
+      show(pose([-6.6, 1.5, -19.6], [-6.2, 0.7, -30.5], 58), at(0, 26, 10))
+      crane.go(pose([4.4, 1.3, -20], [5.2, 0.5, -30.5], 58), BAR * 1.1)
+      yield d.bar(8.4)
+      hops.stop()
+      // ---- all of it, and quite a lot of it is pictures
+      boom(-62, 32, -50, until(9), 20, { shape: 'heart', ink: '#ff3f7a', second: '#ffb0c8', size: 23 })
+      boom(-21, 47, -58, until(9.08), 21, { shape: 'button', ink: '#fff0c4', second: '#ff8a3a', size: 23 })
+      boom(24, 48, -58, until(9.16), 22, { shape: 'smile', ink: '#ffd24a', second: '#ff7a4a', size: 23 })
+      boom(62, 32, -50, until(9.24), 23, { shape: 'star', ink: '#7fdcff', second: '#ffffff', size: 23 })
+      for (let i = 0; i < 9; i++)
+        boom((i - 4) * 17 + 9 * hash(i + 8), 26 + 30 * hash(i * 2.3 + 4), -58 - 26 * hash(i), until(9.46 + 0.5 * hash(i * 4.1)), i + 30, { shape: 'willow', ink: i % 2 ? '#ffb347' : '#ffd76a', second: '#fff6d8', size: 19 + 9 * hash(i + 1), loud: 0.45, glow: 0.6 }) // prettier-ignore
+      yield d.bar(8.97)
+      show(pose([0, 25, 50], [0, 14, -20], 64))
+      crane.go(pose([0, 22, 45], [0, 15, -20], 64), BAR * 2)
+      look(0, 34, -40)
+      yield d.bar(9)
+      g.stage.blink = 0.25
+      parade.leap()
+      d.choir.together = false
+      d.choir.front = null
+      d.music('silence')
+      d.sound?.score.flourish('big')
+      yield d.bar(9.7) // ---- and home again, before anybody is missed
+      parade.leave()
+      goal.set(-14.5, 13, 5)
+      yield d.bar(10.35)
+      ride.stop()
+      parade.done()
+      for (const p of e.people) {
+        p.living.face.burden({})
+        p.living.face.express('happy')
+      }
+      // One more. There is always one more.
+      boom(0, 33, -46, 0.95, 40, { shape: 'sheep', ink: '#ffffff', second: '#a8d8ff', size: 27 })
+      yield 3.3
+      g.aurora.to = 1
       const rose = s.P('rose')
       crane.cut(around(rose, { yaw: -0.24, pitch: 0.05, dist: 3.4, aim: [0, -0.25, 0], fov: 38 }, { yaw: -0.14, dist: 3 }, 5)) // prettier-ignore
       yield d.say('q4')
@@ -825,9 +936,9 @@ export function* everything(e: Evening): Beat {
     { saucer: false },
   )
   for (const [p, at] of kept) p.position.copy(at)
+  e.marble.position.copy(marble)
   e.after()
 }
-export const GOLD = '#ffc21a'
 
 /** In the order they are thought of. */
 export const presents: [flag: string, b: (e: Evening) => Beat][] = [

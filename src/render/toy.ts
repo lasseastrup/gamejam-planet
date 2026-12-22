@@ -68,6 +68,9 @@ uniform vec4 uObj2;   // ice, electric, rose, ghost
 uniform vec3 uTint;
 uniform float uInside; // 1 = no shadow map (inside a mouth)
 uniform float uLift;   // extra fill light, for close-ups
+#ifdef GILT
+uniform float uGilt;   // solid gold
+#endif
 varying vec3 vWorldPos;
 varying vec3 vNormal;
 varying vec3 vColor2;
@@ -125,6 +128,19 @@ void main() {
     float win = 1.0 - smoothstep(0.0, 0.09, max(w.x, w.y));
     col += vec3(1.0, 0.98, 0.94) * win * gloss * gloss * 0.35 * step(0.0, rv.z + 0.9);
   }
+#ifdef GILT
+  if (uGilt > 0.0 && vFx.y > 0.5 && vFx.x <= 0.0) {
+    // Gold is mostly whatever is around it: something dark below, something warm above, and a row of lamps.
+    vec3 rv = (viewMatrix * vec4(reflect(-V, N), 0.0)).xyz;
+    vec3 env = mix(vec3(0.16, 0.055, 0.012), vec3(1.25, 0.74, 0.20), smoothstep(-0.62, 0.06, rv.y));
+    env = mix(env, vec3(0.36, 0.15, 0.03), smoothstep(0.10, 0.24, rv.y) * (1.0 - smoothstep(0.30, 0.55, rv.y)));
+    env += vec3(1.5, 1.12, 0.52) * smoothstep(0.66, 0.92, rv.y);
+    float lamp = exp(-pow((rv.x * 0.8 + rv.y * 0.55 - 0.18 - 0.5 * sin(uTime * 0.5)) * 8.0, 2.0));
+    env += vec3(2.6, 2.1, 1.2) * lamp * smoothstep(-0.3, 0.2, rv.y);
+    env *= mix(0.42, 1.0, smoothstep(0.03, 0.4, dot(base, vec3(0.333)))) * (0.42 + 0.58 * dayMask);
+    col = mix(col, env + sun * pow(max(dot(N, normalize(L + V)), 0.0), 90.0) * 0.8, uGilt);
+  }
+#endif
   float night = 1.0 - smoothstep(-0.18, 0.06, sunDot);
   float glow = vFx.x > 1.0 ? (vFx.x - 1.0) * (0.06 + night) : vFx.x;
   col += base * glow * 3.2;
@@ -153,6 +169,8 @@ export interface ToyOptions {
   inside?: boolean
   doubleSide?: boolean
   ghost?: boolean
+  /** Might turn out to be solid gold. */
+  gilt?: boolean
   name?: string
 }
 
@@ -173,7 +191,7 @@ export function toyMaterial(
 ): Toy {
   return new T.ShaderMaterial({
     name: o.name ?? 'Toy',
-    defines: { ...quality, ...(o.ghost ? { GHOST: '' } : {}) },
+    defines: { ...quality, ...(o.ghost ? { GHOST: '' } : {}), ...(o.gilt ? { GILT: '' } : {}) },
     uniforms: {
       ...shared,
       uObj: { value: new T.Vector4(0, 0, 0, 0) },
@@ -181,6 +199,7 @@ export function toyMaterial(
       uTint: { value: new T.Color(1, 1, 1) },
       uInside: { value: o.inside ? 1 : 0 },
       uLift: { value: 0 },
+      ...(o.gilt ? { uGilt: { value: 0 } } : {}),
     },
     vertexShader: VERT,
     fragmentShader: FRAG,

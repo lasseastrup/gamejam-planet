@@ -8,6 +8,7 @@ import type { Place } from '../play/place'
 import type { Crane, Pose } from '../play/track'
 import type { Aurora } from '../render/aurora'
 import type { Button } from '../render/button'
+import { Fireworks, type Shape } from '../render/fireworks'
 import { Sparks } from '../render/fx'
 import { joins } from './bram'
 import type { Company } from './company'
@@ -35,11 +36,13 @@ export interface Stage {
   button: Button
   /** Dust, sparks and confetti that belong to nobody's gravity. */
   air: Sparks
+  rockets: Fireworks
   P: (id: Singer) => Place
   sun: Sitter
 }
 
 let air: Sparks | null = null
+let rockets: Fireworks | null = null
 /** Get everybody together, however we got here, and carry on from there. */
 export function* together(d: Director, c: Company, next: (s: Stage) => Beat): Beat {
   const g = d.game
@@ -57,6 +60,13 @@ export function* together(d: Director, c: Company, next: (s: Stage) => Beat): Be
     g.stage.scene.add(dust)
     g.parts.push({ update: (dt) => dust.update(dt) })
   }
+  if (!rockets) {
+    const r = (rockets = new Fireworks(g.sew().light))
+    g.stage.scene.add(r)
+    g.parts.push({
+      update: (dt) => r.update(dt, g.stage.camera, g.stage.height, g.stage.bright, g.places.values()),
+    })
+  }
   const s: Stage = {
     d,
     c,
@@ -64,6 +74,7 @@ export function* together(d: Director, c: Company, next: (s: Stage) => Beat): Be
     her,
     button,
     air,
+    rockets,
     P: (id) => d.place(id),
     sun: { game: g, living: her, position: her.position },
   }
@@ -311,7 +322,7 @@ export function* song(s: Stage, after?: (crane: Crane) => Beat): Beat {
     )
     yield bar(9.3)
     // Up, and out, and there is everybody.
-    const wide = pose([0, 25, 30], [0, 1.5, -20], 50)
+    const wide = pose([0, 25, 30], [0, 3.2, -20], 52)
     crane.go(wide, BAR * 0.86)
     d.energy(0.95)
     light(0.47)
@@ -325,8 +336,8 @@ export function* song(s: Stage, after?: (crane: Crane) => Beat): Beat {
       q.living.hop.kick(3)
     })
     for (let i = 0; i < 9; i++)
-      firework(s, v.set((hash(i) - 0.5) * 74, 10 + hash(i + 5) * 17, -24 - hash(i + 8) * 26), i, i * 0.22)
-    crane.go(pose([-11, 21, 27], [0, 1.5, -21], 52), BAR * 1.9)
+      firework(s, v.set(((i * 4) % 9 - 4) * 13 + 6 * hash(i), 6 + hash(i + 5) * 17, -52 - hash(i + 8) * 24), i, i * 0.22, { size: 15 + 5 * hash(i + 2) }) // prettier-ignore
+    crane.go(pose([-11, 21, 27], [0, 3.4, -21], 54), BAR * 1.9)
     const jigs = five.map((id) => jig(s, id))
     yield bar(11.3)
     d.energy(0.3)
@@ -359,7 +370,7 @@ export function* song(s: Stage, after?: (crane: Crane) => Beat): Beat {
     crane.go(pose([0, 7.2, -8.4], [0, 0.6, -33], 58), BAR * 2)
     g.stage.blink = 0.12
     const last = six.map((id) => jig(s, id))
-    for (let i = 0; i < 7; i++) firework(s, v.set((i - 3) * 9, 13 + hash(i + 2) * 6, -40 - hash(i + 4) * 14), i + 2, BAR * (0.25 + i * 0.13)) // prettier-ignore
+    for (let i = 0; i < 7; i++) firework(s, v.set(((i * 3) % 7 - 3) * 12, 7 + hash(i + 2) * 9, -62 - hash(i + 4) * 16), i + 2, BAR * (0.25 + i * 0.13), { size: 15 }) // prettier-ignore
     if (after) {
       // And this is what it looks like from where they are.
       yield bar(14.98)
@@ -408,23 +419,56 @@ function spout(s: Stage, p: Place, lon: number, lat: number) {
     pan: lon > 0 ? 0.4 : -0.4,
   })
 }
-/** In the wide open air, a long way from anybody. */
-export function firework(s: Stage, at: T.Vector3, i: number, wait = 0) {
-  const e = s.d.sound?.engine
-  const here = at.clone(),
-    c = party[i % party.length]
+/** In the wide open air, a long way from anybody. It opens after `wait` seconds. */
+export function firework(
+  s: Stage,
+  at: T.Vector3,
+  i: number,
+  wait = 0,
+  o: {
+    shape?: Shape
+    size?: number
+    ink?: string
+    second?: string
+    loud?: number
+    glow?: number
+    /** Nobody sees this one coming. */
+    sudden?: boolean
+  } = {},
+) {
+  const e = s.d.sound?.engine,
+    here = at.clone(),
+    ink = o.ink ?? party[i % party.length],
+    shape = o.shape ?? shapes[i % shapes.length],
+    loud = o.loud ?? 1,
+    pan = clamp(at.x / 60, -0.7, 0.7)
+  const launch = (wait: number) =>
+    s.rockets.launch({ at: here, ink, second: o.second ?? party[(i + 2) % party.length], shape, size: o.size, wait, glow: o.glow }) // prettier-ignore
+  if (!o.sudden) launch(wait)
+  if (e && wait > 0.5 && !o.sudden) {
+    const t = e.now + Math.max(0, wait - 0.85)
+    e.whoosh({ from: 700, to: 3400, time: 0.8, gain: 0.05 * loud, attack: 0.5, q: 2, at: t, room: 0.5, pan })
+    e.tone({ from: 620 + 300 * hash(i), to: 1500 + 500 * hash(i + 2), time: 0.78, type: 'sine', gain: 0.012 * loud, attack: 0.3, at: t, room: 0.7, pan }) // prettier-ignore
+  }
   s.d.runner.run(
     (function* (): Beat {
       yield wait
-      s.air.emit({ at: here, kind: 'glow', colour: c, size: 7, life: 0.5, power: 1.4 })
-      for (let j = 0; j < 46; j++) {
-        w.randomDirection().multiplyScalar(9 + 4 * Math.random())
-        s.air.emit({ at: here, vel: w, kind: j % 3 ? 'sparkle' : 'star', colour: j % 4 ? c : '#fff6d8', size: 0.55 + Math.random() * 0.4, life: 1.5 + Math.random() * 0.9, drag: 1.7, weight: 1.6, spin: 3 }) // prettier-ignore
-      }
-      e?.play('boom', { gain: 0.1, rate: 1.4 + 0.5 * hash(i), bus: 'effects', room: 0.9 })
+      if (o.sudden) launch(0)
+      s.air.emit({ at: here, kind: 'glow', colour: ink, size: 0.42 * (o.size ?? 13), life: 0.4, power: 4 })
+      if (!e) return
+      const t = e.now
+      e.play('boom', { gain: 0.24 * loud, rate: 0.95 + 0.5 * hash(i), bus: 'effects', room: 0.8, pan })
+      e.whoosh({ from: 1500, to: 220, time: 0.7, gain: 0.09 * loud, attack: 0.01, q: 0.5, room: 0.9, pan })
+      // Crackling, all the way down.
+      if (shape === 'willow' || shape === 'ball')
+        for (let k = 0; k < 16; k++)
+          e.play('hat', { at: t + 0.75 + 1.1 * hash(k * 3.1 + i), gain: 0.028 * loud, rate: 1.2 + hash(k + i), bus: 'effects', room: 0.7, pan }) // prettier-ignore
+      if (shape === 'sheep')
+        e.play('baa', { note: 69, at: t + 0.35, gain: 0.3, bus: 'effects', room: 0.9, pan })
     })(),
   )
 }
+const shapes: Shape[] = ['ball', 'willow', 'ring', 'ball', 'star', 'ball', 'heart']
 /** Rows and rows of them, sitting up. */
 function rows(s: Stage, crane: Crane) {
   const home = v.set(62, 4, -78).clone(),

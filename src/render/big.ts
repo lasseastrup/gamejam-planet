@@ -21,6 +21,9 @@ export const createBigLight = () => ({
   /** Somebody said "beep?" in the dark: where, and how far it has got by now. */
   uPing: { value: new T.Vector4(0, 0, 0, 0) },
   uPinged: { value: 0 },
+  /** Up to three rockets at once: where, how bright, and what colour. */
+  uFlash: { value: [new T.Vector4(), new T.Vector4(), new T.Vector4()] },
+  uFlashInk: { value: [new T.Vector3(), new T.Vector3(), new T.Vector3()] },
   /** Whatever comes in from outside. */
   uKey: { value: new T.Vector3(0, 1, 0) },
   uKeyTint: { value: new T.Color(0, 0, 0) },
@@ -52,7 +55,7 @@ vec3 weave(vec2 p) {
 export const LIT_GLSL = /* glsl */ `
 uniform vec2 uSun; uniform vec3 uSunTint; uniform vec4 uLamp; uniform vec3 uLampAim; uniform float uLampReach;
 uniform vec3 uKey, uKeyTint, uSkyTint, uFloorTint; uniform float uWave;
-uniform vec4 uPing; uniform float uPinged;
+uniform vec4 uPing; uniform float uPinged; uniform vec4 uFlash[3]; uniform vec3 uFlashInk[3];
 vec3 lit(vec3 P, vec3 N, vec3 V, vec3 base, float soft, float gloss, float shade) {
   float d = length(P);
   vec3 S = -P / max(d, 1e-3);
@@ -80,6 +83,12 @@ vec3 lit(vec3 P, vec3 N, vec3 V, vec3 base, float soft, float gloss, float shade
   }
   vec3 around = mix(uFloorTint, uSkyTint, N.y * 0.5 + 0.5);
   col += base * around * mix(0.45, 1.0, shade);
+  for (int i = 0; i < 3; i++) if (uFlash[i].w > 0.0) {
+    vec3 f = uFlash[i].xyz - P; float r = length(f);
+    f /= max(r, 1e-3);
+    vec3 ink = uFlashInk[i] * uFlash[i].w * 2.4 / (1.0 + r * r / 2600.0);
+    col += ink * (base * (0.3 + 0.7 * max(dot(N, f), 0.0)) * shade + pow(max(dot(N, normalize(f + V)), 0.0), 40.0) * gloss * 0.6);
+  }
   if (uPinged > 0.0) {
     vec3 e = uPing.xyz - P; float r = length(e);
     float ring = exp(-pow((r - uPing.w) * 0.42, 2.0)) + 0.35 * smoothstep(uPing.w, uPing.w - 14.0, r) * smoothstep(0.0, 10.0, uPing.w);

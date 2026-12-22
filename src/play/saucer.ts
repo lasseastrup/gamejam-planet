@@ -1,6 +1,7 @@
 /** You: a very small employee in a very small saucer, and the beam underneath it. */
 import * as T from 'three'
-import { clamp, ease, lerp, Spring } from '../core/util'
+import { clamp, ease, lerp, Spring, TAU } from '../core/util'
+import { Sparks } from '../render/fx'
 import { createSharedUniforms, type SharedUniforms } from '../tinyplanet/render/PlanetView'
 import type { QualityDefines } from '../tinyplanet/render/quality'
 import { Kit, type XYZ } from '../render/kit'
@@ -16,7 +17,10 @@ export function drawPilot(k: Kit, colour: string, o: { detail?: number; arms?: b
   const coat = { soft: 0.75, gloss: 0.05 }
   k.lathe(colour, [0, 0, 0], [[0, 0], [0.3, 0], [0.345, 0.05], [0.33, 0.2], [0.27, 0.4], [0.19, 0.52], [0, 0.54]], [0, 0, 0], coat, Math.round(30 * d)) // prettier-ignore
   // Lapels, a collar, and somewhere for the buttons to go.
-  for (const s of [-1, 1]) k.at([s * 0.085, 0.4, 0.2], [-0.35, s * 0.25, s * 0.5], 1, () => k.box(colour, [0, 0, 0], [0.12, 0.2, 0.035], 0.017, [0, 0, 0], coat))
+  for (const s of [-1, 1])
+    k.at([s * 0.085, 0.4, 0.2], [-0.35, s * 0.25, s * 0.5], 1, () =>
+      k.box(colour, [0, 0, 0], [0.12, 0.2, 0.035], 0.017, [0, 0, 0], coat),
+    )
   k.ring(colour, [0, 0.52, 0], 0.165, 0.055, [Math.PI / 2 - 0.1, 0, 0], coat)
   k.box('#000000', [0, 0.18, 0.329], [0.008, 0.34, 0.01], 0)
   ;[0.3, 0.19, 0.08].forEach((y, i) => {
@@ -43,7 +47,9 @@ export function drawButton(k: Kit, pos: XYZ, r: number, rot: XYZ = [0, 0, 0], ti
   k.at(pos, rot, r, () => {
     k.tube(tint, [0, 0, 0], 1, 0.26, 1, [Math.PI / 2, 0, 0], { gloss: 0.6 }, 28)
     k.ring(tint, [0, 0, 0.13], 0.86, 0.13, [0, 0, 0], { gloss: 0.6 })
-    for (const x of [-1, 1]) for (const y of [-1, 1]) k.tube('#4b3a35', [x * 0.27, y * 0.27, 0.125], 0.13, 0.03, 0.13, [Math.PI / 2, 0, 0], {}, 12)
+    for (const x of [-1, 1])
+      for (const y of [-1, 1])
+        k.tube('#4b3a35', [x * 0.27, y * 0.27, 0.125], 0.13, 0.03, 0.13, [Math.PI / 2, 0, 0], {}, 12)
   })
 }
 
@@ -70,7 +76,14 @@ export function saucerGeometry(colour: string) {
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2
     k.ball(ink, [Math.sin(a) * 0.78, 0.125, Math.cos(a) * 0.78], 0.085, [1, 0.6, 1], {}, 0.6)
-    k.ball(i % 3 ? '#7ffcff' : '#ffd95c', [Math.sin(a) * 0.78, 0.155, Math.cos(a) * 0.78], 0.062, [1, 0.75, 1], { glow: 0.85 }, 0.6)
+    k.ball(
+      i % 3 ? '#7ffcff' : '#ffd95c',
+      [Math.sin(a) * 0.78, 0.155, Math.cos(a) * 0.78],
+      0.062,
+      [1, 0.75, 1],
+      { glow: 0.85 },
+      0.6,
+    )
   }
   k.tube('#6bf3ff', [0, -0.33, 0], 0.24, 0.04, 0.27, [0, 0, 0], { glow: 0.9 }, 28)
   for (const s of [-1, 1]) {
@@ -84,6 +97,8 @@ export function saucerGeometry(colour: string) {
   return g
 }
 
+export const GOLD = '#ffc21a'
+const flakes = ['#ffd76a', '#fff0b8', '#ffb52e']
 const up = new T.Vector3(0, 1, 0),
   va = new T.Vector3(),
   vb = new T.Vector3(),
@@ -93,6 +108,8 @@ const up = new T.Vector3(0, 1, 0),
 export class Saucer {
   readonly group = new T.Group()
   readonly light: SharedUniforms = createSharedUniforms()
+  /** What comes off it, if it is gold. */
+  readonly dust = new Sparks(420, 0)
   readonly toy: Toy
   readonly hull: T.Mesh
   readonly pilot: T.Mesh
@@ -119,7 +136,11 @@ export class Saucer {
   private roll = new T.Vector3()
 
   constructor(quality: QualityDefines) {
-    this.toy = toyMaterial(this.light, { ...quality, SUN_SHADOWS: 0 }, { doubleSide: true, name: 'Saucer' })
+    this.toy = toyMaterial(
+      this.light,
+      { ...quality, SUN_SHADOWS: 0 },
+      { doubleSide: true, gilt: true, name: 'Saucer' },
+    )
     this.toy.uniforms.uLift.value = 0.35
     this.hull = new T.Mesh(saucerGeometry(this.colour), this.toy)
     const p = toyMaterial(this.light, { ...quality, SUN_SHADOWS: 0 }, { doubleSide: true, name: 'Pilot' })
@@ -132,7 +153,8 @@ export class Saucer {
       new T.ShaderMaterial({
         name: 'Dome',
         uniforms: { uSunDir: this.light.uSunDir },
-        vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+        vertexShader:
+          'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
         fragmentShader: /* glsl */ `
           uniform vec3 uSunDir; varying vec3 vN; varying vec3 vP;
           void main() {
@@ -163,7 +185,8 @@ export class Saucer {
       new T.ShaderMaterial({
         name: 'Beam',
         uniforms: { uTime: this.light.uTime, uOn: { value: 0 }, uTint: { value: new T.Color(this.colour) } },
-        vertexShader: 'varying vec3 vN; varying vec3 vP; varying float vY; varying float vA; void main(){ vY = -position.y; vA = atan(position.x, position.z); vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+        vertexShader:
+          'varying vec3 vN; varying vec3 vP; varying float vY; varying float vA; void main(){ vY = -position.y; vA = atan(position.x, position.z); vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
         fragmentShader: /* glsl */ `
           uniform float uTime, uOn; uniform vec3 uTint; varying vec3 vN; varying vec3 vP; varying float vY; varying float vA;
           void main() {
@@ -190,10 +213,22 @@ export class Saucer {
 
   paint(colour: string) {
     this.colour = colour
+    this.gold = 0
+    this.toy.uniforms.uGilt.value = 0
     this.hull.geometry = saucerGeometry(colour)
     this.pilot.geometry = pilotGeometry(colour)
     ;(this.beam.material.uniforms.uTint.value as T.Color).set(colour)
   }
+
+  /** Solid gold, and it sheds. The coat stays the colour it is. */
+  gild() {
+    this.gold = 1
+    this.toy.uniforms.uGilt.value = 1
+    this.hull.geometry = saucerGeometry(GOLD)
+    ;(this.beam.material.uniforms.uTint.value as T.Color).set(GOLD)
+  }
+  gold = 0
+  private shed = 0
 
   /** Borrow the nearest world's sky. */
   daylight(from: SharedUniforms) {
@@ -217,7 +252,16 @@ export class Saucer {
   }
 
   /** Fly towards a spot, leaning into it. `upright` is which way is up for the saucer. */
-  update(dt: number, time: number, goal: T.Vector3, upright: T.Vector3, facing: T.Vector3, target: T.Vector3 | null, width: number, snappy = 16) {
+  update(
+    dt: number,
+    time: number,
+    goal: T.Vector3,
+    upright: T.Vector3,
+    facing: T.Vector3,
+    target: T.Vector3 | null,
+    width: number,
+    snappy = 16,
+  ) {
     va.copy(this.position)
     if (this.tumbling > 0) {
       this.tumbling -= dt
@@ -246,8 +290,28 @@ export class Saucer {
       this.dome.rotation.copy(this.hull.rotation)
     }
     const j = this.jolt.step(dt)
-    this.group.position.copy(this.position).addScaledVector(upright, Math.sin(time * 2.1) * 0.05 * this.radius)
-    this.group.scale.set(this.radius * (1 + j * 0.3), this.radius * (1 - j * 0.45), this.radius * (1 + j * 0.3))
+    this.group.position
+      .copy(this.position)
+      .addScaledVector(upright, Math.sin(time * 2.1) * 0.05 * this.radius)
+    this.group.scale.set(
+      this.radius * (1 + j * 0.3),
+      this.radius * (1 - j * 0.45),
+      this.radius * (1 + j * 0.3),
+    )
+    // Bits of it come off, the faster the more.
+    if (this.gold && this.group.visible) {
+      this.shed += dt * (5 + clamp(this.velocity.length() / this.radius, 0, 40) * 3.2)
+      for (; this.shed > 1; this.shed--) {
+        const a = Math.random() * TAU
+        va.set(Math.sin(a), -0.1, Math.cos(a))
+          .applyQuaternion(this.group.quaternion)
+          .multiplyScalar(this.radius * 0.95)
+        vb.copy(va).multiplyScalar(0.5).addScaledVector(this.velocity, 0.12)
+        va.add(this.position)
+        this.dust.emit({ at: va, vel: vb, kind: 'sparkle', colour: flakes[Math.floor(Math.random() * 3)], size: this.radius * (0.16 + 0.34 * Math.random() ** 2), life: 0.7 + Math.random() * 0.9, drag: 2.4, weight: this.radius * 0.5, spin: 3, power: 3 }) // prettier-ignore
+      }
+    }
+    this.dust.update(dt)
     this.singing = Math.max(0, this.singing - dt)
     this.sing = lerp(this.sing, this.singing > 0 ? 1 : 0, ease(20, dt))
     const pu = (this.pilot.material as Toy).uniforms.uObj.value
@@ -260,7 +324,9 @@ export class Saucer {
       this.beam.material.uniforms.uOn.value = this.pull
       vb.copy(this.group.position).sub(target)
       const len = vb.length()
-      this.beam.position.copy(this.group.position).addScaledVector(vb, (-0.25 * this.radius) / Math.max(len, 1e-3))
+      this.beam.position
+        .copy(this.group.position)
+        .addScaledVector(vb, (-0.25 * this.radius) / Math.max(len, 1e-3))
       this.beam.quaternion.setFromUnitVectors(up, vb.divideScalar(Math.max(len, 1e-4)))
       this.beam.scale.set(width, len + width * 0.4, width)
     }

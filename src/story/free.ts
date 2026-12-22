@@ -24,7 +24,7 @@ import { FRONT, SEATS } from './line'
 import { lines } from './lines'
 import { Beyond } from './outside'
 import { pairOf, pairs, type Pair } from './pairs'
-import { everything, float, GOLD, presents, stickPlaster } from './presents'
+import { everything, float, presents, stickPlaster } from './presents'
 import { over, type Beat } from './runner'
 import { around, type Sitter } from './shots'
 
@@ -225,7 +225,7 @@ export class Evening {
     if (d.flag('plaster')) stickPlaster(s.P('bram'))
     if (d.flag('duck')) float(s.P('lagoon'), d.sound).grow.set(1)
     if (d.flag('picture')) g.sew().group.add(drawing(g.sew().light, g.save.colour).mesh)
-    if (d.flag('gold')) g.saucer.paint(GOLD)
+    if (d.flag('gold')) g.saucer.gild()
     g.power = 3
     g.grand = 0
     g.sew().openTo = 0

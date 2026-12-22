@@ -331,7 +331,7 @@ export class Sparks extends T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial> 
     this.visible = this.clock < this.until
     if (this.hi >= 0) {
       for (const q of [this.a, this.b, this.c, this.d]) {
-        q.clearUpdateRanges()
+        // The renderer clears these once they have been sent.
         q.addUpdateRange(this.lo * 4, (this.hi - this.lo + 1) * 4)
         q.needsUpdate = true
       }

@@ -84,7 +84,7 @@ export class Game {
     const big = tierNames.indexOf(this.tier.name)
     this.stage.scene.background = paintSky(this.stage.renderer, o.sky ?? [512, 768, 1024, 2048, 2048][big])
     this.stars = starField(600, [3000, 5000, 7000, 9000, 12000][big])
-    this.stage.scene.add(this.stars, this.sun, this.saucer.group, this.saucer.beam)
+    this.stage.scene.add(this.stars, this.sun, this.saucer.group, this.saucer.beam, this.saucer.dust)
     this.stage.sun.set(0, 0, 0)
     this.album = new Album(this)
     this.resize()
