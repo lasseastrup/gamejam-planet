@@ -1,10 +1,10 @@
 /** Get a world made, off to one side if the browser allows it. */
 import type { WorldData } from './generate'
-import type { PlanetId } from './cast'
+import type { HeadId } from './cast'
 import type { Tier } from '../render/tiers'
 
 let worker: Worker | null | undefined
-const waiting = new Map<PlanetId, (w: WorldData | null) => void>()
+const waiting = new Map<HeadId, (w: WorldData | null) => void>()
 
 function start() {
   if (worker !== undefined) return worker
@@ -28,10 +28,11 @@ function start() {
   return worker
 }
 
-export async function loadWorld(id: PlanetId, tier: Tier): Promise<WorldData> {
-  // The smallest world does not need as many triangles.
-  const k = id === 'mo' ? 0.7 : 1
-  const order = { id, frequency: Math.round(tier.frequency * k), props: Math.round(tier.props * k), grass: id === 'mo' ? 0 : tier.grass }
+export async function loadWorld(id: HeadId, tier: Tier): Promise<WorldData> {
+  // The smallest world does not need as many triangles, and nothing grows on the sun.
+  const k = id === 'mo' || id === 'aurora' ? 0.7 : 1
+  const bare = id === 'mo' || id === 'aurora'
+  const order = { id, frequency: Math.round(tier.frequency * k), props: Math.round(tier.props * k), grass: bare ? 0 : tier.grass }
   const w = start()
   if (w) {
     const made = await new Promise<WorldData | null>((done) => {

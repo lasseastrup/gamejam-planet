@@ -54,7 +54,18 @@ export class UI implements Part {
       ['photo', 'Camera', 'Postcard (P)'],
       ['options', 'Settings', 'Settings (Esc)'],
     ] as const) {
-      const b = h('button', { class: 'round', title, 'aria-label': title, hidden: true, onclick: () => (game.input.onAction(k), b.blur()), onpointerenter: () => this.sound?.tick('over') }, icon(glyph))
+      const b = h(
+        'button',
+        {
+          class: 'round',
+          title,
+          'aria-label': title,
+          hidden: true,
+          onclick: () => (game.input.onAction(k), b.blur()),
+          onpointerenter: () => this.sound?.tick('over'),
+        },
+        icon(glyph),
+      )
       this.buttons[k] = b
       this.corner.append(b)
     }
@@ -92,7 +103,8 @@ export class UI implements Part {
     this.speech.classList.toggle('off', !this.game.save.options.subtitles)
   }
   words(t: number, line: Line) {
-    while (this.shown < this.spans.length && line.at[this.shown] <= t + 0.04) this.spans[this.shown++].classList.add('in')
+    while (this.shown < this.spans.length && line.at[this.shown] <= t + 0.04)
+      this.spans[this.shown++].classList.add('in')
   }
   hush() {
     this.fading = 0.35
@@ -125,7 +137,12 @@ export class UI implements Part {
     this.pips.forEach((p, i) => {
       if (i < n && !p.classList.contains('sewn')) {
         p.classList.add('sewn')
-        this.sound?.engine.play('marimba', { note: 74 + [0, 4, 7, 12, 16, 19, 24, 28][i % 8], gain: 0.4, bus: 'effects', room: 0.3 })
+        this.sound?.engine.play('marimba', {
+          note: 74 + [0, 4, 7, 12, 16, 19, 24, 28][i % 8],
+          gain: 0.4,
+          bus: 'effects',
+          room: 0.3,
+        })
       } else if (i >= n) p.classList.remove('sewn')
     })
   }
@@ -154,13 +171,21 @@ export class UI implements Part {
   }
   given(mod: Mod) {
     const p = products[mod]
-    this.cards.push({ kicker: 'New trick', title: `${p.prefix}`, text: p.joke, id: mod === 'electric' ? 'thunder' : mod })
+    this.cards.push({
+      kicker: 'New trick',
+      title: `${p.prefix}`,
+      text: p.joke,
+      id: mod === 'electric' ? 'thunder' : mod,
+    })
   }
   private next() {
     const c = this.cards.shift()
     if (!c) return
     this.cardFor = this.cards.length > 2 ? 2.2 : 4.2
-    this.cardBox.replaceChildren(h('img', { src: this.studio.portrait(c.id), alt: '' }), h('div', null, h('small', null, c.kicker), h('b', null, c.title), h('p', null, c.text)))
+    this.cardBox.replaceChildren(
+      h('img', { src: this.studio.portrait(c.id), alt: '' }),
+      h('div', null, h('small', null, c.kicker), h('b', null, c.title), h('p', null, c.text)),
+    )
     this.cardBox.classList.add('on')
     again(this.cardBox, 'pop')
   }
@@ -168,7 +193,14 @@ export class UI implements Part {
   /** The name of wherever you have just arrived. */
   arrive(name: string, sub: string, colour: string) {
     this.titleBox.style.setProperty('--who', colour)
-    this.titleBox.replaceChildren(h('h2', null, ...[...name].map((c, i) => h('span', { style: { '--i': String(i) } }, c === ' ' ? '\u00a0' : c))), h('p', null, sub))
+    this.titleBox.replaceChildren(
+      h(
+        'h2',
+        null,
+        ...[...name].map((c, i) => h('span', { style: { '--i': String(i) } }, c === ' ' ? '\u00a0' : c)),
+      ),
+      h('p', null, sub),
+    )
     again(this.titleBox, 'on')
     this.titleFor = 4.4
   }
@@ -180,6 +212,7 @@ export class UI implements Part {
       if (this.cardFor <= 0) this.cardBox.classList.remove('on')
     } else if (this.cards.length && !this.veiled && (this.cardFor -= dt) < -0.35) this.next()
     if (this.titleFor > 0 && (this.titleFor -= dt) <= 0) this.titleBox.classList.remove('on')
+    this.root.classList.toggle('film', !!this.game.rig.film)
     this.label()
   }
   /** Who has been woken up, and may be called by name. */

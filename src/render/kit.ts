@@ -222,7 +222,14 @@ export class Kit {
   ) {
     const shape = new T.Shape(outline.map(([x, y]) => new T.Vector2(x, y)))
     const bevel = Math.min(depth * 0.3, 0.02)
-    const g = new T.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1, curveSegments: 10 })
+    const g = new T.ExtrudeGeometry(shape, {
+      depth,
+      bevelEnabled: true,
+      bevelSize: bevel,
+      bevelThickness: bevel,
+      bevelSegments: 1,
+      curveSegments: 10,
+    })
     g.translate(0, 0, -depth / 2)
     return this.add(g, color, pos, rot, look)
   }

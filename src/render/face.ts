@@ -51,7 +51,16 @@ export const moods = {
   calm: {},
   happy: { smile: 0.42, low: 0.3, brow: 0.2, blush: 0.5, wide: 0.15 },
   delight: { smile: 0.7, low: 0.42, brow: 0.55, blush: 0.75, wide: 0.35, open: 0.16, pupil: 0.4, lid: 0.06 },
-  tender: { smile: 0.3, low: 0.22, lid: -0.14, brow: 0.15, browTilt: 0.45, tilt: 0.25, blush: 0.5, pupil: 0.45 },
+  tender: {
+    smile: 0.3,
+    low: 0.22,
+    lid: -0.14,
+    brow: 0.15,
+    browTilt: 0.45,
+    tilt: 0.25,
+    blush: 0.5,
+    pupil: 0.45,
+  },
   worried: { smile: -0.22, brow: 0.35, browTilt: 0.85, tilt: 0.4, blush: 0.15, pupil: -0.1 },
   sad: { smile: -0.38, lid: -0.28, brow: 0.05, browTilt: 1, tilt: 0.6, blush: 0.15, pupil: 0.3 },
   shy: { smile: 0.25, lid: -0.24, brow: 0.2, browTilt: 0.6, tilt: 0.3, blush: 1, wide: -0.2, skew: 0.02 },
@@ -62,8 +71,28 @@ export const moods = {
   shock: { lid: 0.26, brow: 1.1, open: 0.16, wide: -0.7, smile: -0.1, pupil: -0.6 },
   sleepy: { lid: -0.46, brow: 0.1, smile: 0.08, tilt: 0.15 },
   asleep: { lid: -1.2, low: 0.1, brow: -0.15, smile: 0.12, open: 0.05, wide: -0.35 },
-  sneeze: { lid: -0.36, low: 0.55, brow: 0.9, browTilt: 0.7, open: 0.55, wide: -0.1, smile: -0.2, nose: 1, blush: 0.9 },
-  choo: { lid: -1.2, low: 0.9, brow: -0.9, browTilt: -0.4, open: 1.3, wide: 0.1, smile: -0.1, nose: 0.5, blush: 1 },
+  sneeze: {
+    lid: -0.36,
+    low: 0.55,
+    brow: 0.9,
+    browTilt: 0.7,
+    open: 0.55,
+    wide: -0.1,
+    smile: -0.2,
+    nose: 1,
+    blush: 0.9,
+  },
+  choo: {
+    lid: -1.2,
+    low: 0.9,
+    brow: -0.9,
+    browTilt: -0.4,
+    open: 1.3,
+    wide: 0.1,
+    smile: -0.1,
+    nose: 0.5,
+    blush: 1,
+  },
   wince: { lid: -0.75, low: 0.8, brow: -0.6, browTilt: 0.5, smile: -0.35, wide: 0.3, open: 0.1 },
   sing: { smile: 0.22, brow: 0.45, browTilt: 0.3, lid: -0.1, low: 0.15, blush: 0.6, pupil: 0.2 },
   bliss: { lid: -1.2, low: 0.35, smile: 0.55, brow: 0.4, browTilt: 0.4, blush: 0.9 },
@@ -279,11 +308,35 @@ function shrub(kind: Shrub): T.BufferGeometry {
     for (let i = 0; i < 4; i++) {
       const a = i * 1.7,
         lean = 0.1 + 0.07 * i
-      b.frond([Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05], a, lean * 2.2, 0.09, -0.1, 0.9 + 0.12 * i, 5, PART.tint)
+      b.frond(
+        [Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05],
+        a,
+        lean * 2.2,
+        0.09,
+        -0.1,
+        0.9 + 0.12 * i,
+        5,
+        PART.tint,
+      )
     }
     return b.build()
   }
+  if (kind === 'flame') return flameGeometry()
   return propGeometry(kind, 0)
+}
+
+/** One tongue of fire, a unit tall: `y` runs from the root to the tip. */
+export function flameGeometry(rows = 12, sides = 9) {
+  const g = new T.CylinderGeometry(1, 1, 1, sides, rows, true).translate(0, 0.5, 0)
+  const p = g.getAttribute('position')
+  for (let i = 0; i < p.count; i++) {
+    const t = p.getY(i)
+    const r = 0.19 * (1 - t) ** 0.7 * (0.62 + 1.5 * t)
+    p.setXYZ(i, p.getX(i) * r, t, p.getZ(i) * r)
+  }
+  g.computeVertexNormals()
+  g.deleteAttribute('uv')
+  return g
 }
 
 const up = new T.Vector3(0, 1, 0)
@@ -353,7 +406,15 @@ export class Face {
   /** Something standing on it, whatever the mood. */
   private load: Partial<Expression> = {}
 
-  constructor(who: CastMember, view: PlanetView, mesh: { positions: Float32Array; normals: Float32Array; data: Float32Array; frequency?: number }, heightScale: number, sea: number, climate: { temp: number; moist: number }, quality: QualityDefines) {
+  constructor(
+    who: CastMember,
+    view: PlanetView,
+    mesh: { positions: Float32Array; normals: Float32Array; data: Float32Array; frequency?: number },
+    heightScale: number,
+    sea: number,
+    climate: { temp: number; moist: number },
+    quality: QualityDefines,
+  ) {
     this.who = who
     this.view = view
     this.seed = who.home[0] * 0.37 + who.scale * 11
@@ -367,7 +428,12 @@ export class Face {
     view.terrainMat.uniforms.uBlush.value.set(0, c.x, c.y, c.r)
     view.terrainMat.uniforms.uNose.value.set(who.face.nose.y, who.face.nose.r, 0, 0)
 
-    const data: [number, number, number, number] = [sea + Math.max(who.face.land, 0.12), climate.temp, climate.moist, 0]
+    const data: [number, number, number, number] = [
+      sea + Math.max(who.face.land, 0.12),
+      climate.temp,
+      climate.moist,
+      0,
+    ]
     this.buildEyes(data, quality)
     this.buildBrows()
     this.buildMouth(data, quality)
@@ -381,9 +447,14 @@ export class Face {
       const dir = new T.Vector3(...fromLonLat(side * f.x, f.y))
       const base = this.skin
       eye.root.position.copy(dir).multiplyScalar(base - f.r * f.sink)
-      const fwd = dir.clone().lerp(new T.Vector3(0, 0.02, 1), 0.55).normalize()
+      const fwd = dir
+        .clone()
+        .lerp(new T.Vector3(0, 0.02, 1), 0.55)
+        .normalize()
       const right = new T.Vector3().crossVectors(up, fwd).normalize()
-      eye.root.quaternion.setFromRotationMatrix(tmpM.makeBasis(right, new T.Vector3().crossVectors(fwd, right), fwd))
+      eye.root.quaternion.setFromRotationMatrix(
+        tmpM.makeBasis(right, new T.Vector3().crossVectors(fwd, right), fwd),
+      )
       const mat = new T.ShaderMaterial({
         name: 'Eye',
         defines: { ...quality },
@@ -421,17 +492,26 @@ export class Face {
     const f = this.who.face
     const n = kind === 'palm' ? 7 : 9
     const g = shrub(kind)
-    const mesh = this.instances(g, n, kind === 'palm' ? '#3f9a46' : f.brow.tint, kind === 'palm' ? '#8a6238' : '#5a3a4a')
+    const mesh = this.instances(
+      g,
+      n,
+      kind === 'palm' ? '#3f9a46' : f.brow.tint,
+      kind === 'palm' ? '#8a6238' : '#5a3a4a',
+    )
     const r = f.eye.r * 1.08
     for (let i = 0; i < n; i++) {
       const u = i / (n - 1)
       const th = Math.PI * (0.12 + 0.76 * u)
-      const dir = tmpV.set(-Math.cos(th), 0.10, Math.sin(th)).normalize()
+      const dir = tmpV.set(-Math.cos(th), 0.1, Math.sin(th)).normalize()
       // Lashes fan outwards, longest at the outer corner.
       const outer = eye.side > 0 ? u : 1 - u
-      const lean = tmpA.copy(dir).multiplyScalar(0.75).add(tmpB.set((u - 0.5) * 1.1, 0.75, 0.15)).normalize()
+      const lean = tmpA
+        .copy(dir)
+        .multiplyScalar(0.75)
+        .add(tmpB.set((u - 0.5) * 1.1, 0.75, 0.15))
+        .normalize()
       tmpQ.setFromUnitVectors(up, lean)
-      const s = f.eye.r * (kind === 'palm' ? 0.42 : 0.34) * (0.7 + 0.6 * outer)
+      const s = f.eye.r * (kind === 'palm' ? 0.42 : kind === 'flame' ? 0.6 : 0.34) * (0.7 + 0.6 * outer)
       mesh.setMatrixAt(i, tmpM.compose(tmpC.copy(dir).multiplyScalar(r), tmpQ, tmpS.setScalar(s)))
     }
     eye.upper.add(mesh)
@@ -591,6 +671,10 @@ export class Face {
     this.express(mood)
     for (const k of Object.keys(zero) as Key[]) this.springs[k].set(this.target[k])
   }
+  /** How far open her mouth is just now. */
+  get mouth() {
+    return clamp(this.springs.open.x)
+  }
   burden(load: Partial<Expression>) {
     this.load = load
     this.retarget()
@@ -655,7 +739,8 @@ export class Face {
     const tc = clamp(t, -1, 1)
     const gape = Math.max(1 - tc * tc, 0) ** 0.62
     const dv = m2.x * (tc * tc - 0.3) + (v >= 0 ? m.z : -m.w) * gape
-    const swell = (0.01 * smooth(0, 0.2, m.z + m.w) + 0.05 * Math.max(m2.x, 0) * smooth(0.7, 1.25, Math.abs(t))) * fall
+    const swell =
+      (0.01 * smooth(0, 0.2, m.z + m.w) + 0.05 * Math.max(m2.x, 0) * smooth(0.7, 1.25, Math.abs(t))) * fall
     return [lat + dv * fall, swell]
   }
 
@@ -679,14 +764,21 @@ export class Face {
       if (wander(time * 7.7, this.seed + 3) > 0.7) this.blinkIn = 0.32
     }
     this.blinkT += dt
-    const shut = this.blinkT < 0.07 ? this.blinkT / 0.07 : this.blinkT < 0.1 ? 1 : Math.max(0, 1 - (this.blinkT - 0.1) / 0.14)
+    const shut =
+      this.blinkT < 0.07
+        ? this.blinkT / 0.07
+        : this.blinkT < 0.1
+          ? 1
+          : Math.max(0, 1 - (this.blinkT - 0.1) / 0.14)
 
     // Little jumps of attention.
     this.saccadeIn -= dt
     if (this.saccadeIn < 0) {
       this.saccadeIn = 0.5 + Math.abs(wander(time * 5, this.seed + 9)) * 2.4
       const far = this.looking ? 0.05 : 0.2
-      this.saccade.set(wander(time * 9.1, this.seed + 1) * far, wander(time * 8.3, this.seed + 2) * far * 0.6).multiplyScalar(this.liveliness)
+      this.saccade
+        .set(wander(time * 9.1, this.seed + 1) * far, wander(time * 8.3, this.seed + 2) * far * 0.6)
+        .multiplyScalar(this.liveliness)
     }
 
     this.updateEyes(e, shut, dt, time)
@@ -699,7 +791,9 @@ export class Face {
   }
 
   private updateEyes(e: Expression, shut: number, dt: number, time: number) {
-    const sunDot = tmpV.copy(this.view.uniforms.uSunDir.value).dot(tmpA.set(0, 0, 1).transformDirection(this.group.matrixWorld))
+    const sunDot = tmpV
+      .copy(this.view.uniforms.uSunDir.value)
+      .dot(tmpA.set(0, 0, 1).transformDirection(this.group.matrixWorld))
     const night = 1 - smooth(-0.3, 0.15, sunDot)
     for (const eye of this.eyes) {
       const openness = clamp((e.lid + (eye.side < 0 ? e.lidL : e.lidR)) * (1 - shut), 0, 1.18)
@@ -774,7 +868,10 @@ export class Face {
       // Bunch points up at the corners.
       const t = -Math.cos(u * Math.PI)
       const th = Math.max(0, 1 - t * t) ** 0.42
-      const bow = f.tint && top ? 0.22 * Math.exp(-((t / 0.13) ** 2)) * -1 + 0.2 * Math.exp(-(((Math.abs(t) - 0.3) / 0.2) ** 2)) : 0
+      const bow =
+        f.tint && top
+          ? 0.22 * Math.exp(-((t / 0.13) ** 2)) * -1 + 0.2 * Math.exp(-(((Math.abs(t) - 0.3) / 0.2) ** 2))
+          : 0
       const thick = f.lip * plump * (0.34 + 0.66 * th) * (top ? 0.92 + bow : 1.06)
       const lon = m2.z + t * half
       const lat = edge(t, top) + (top ? 1 : -1) * thick * 0.62 * (0.25 + 0.75 * th)
@@ -806,7 +903,12 @@ export class Face {
           sa = Math.sin(a)
         const h = thick * (f.tint ? 1.15 : 0.95)
         const q = i * (sides + 1) + j
-        pos.setXYZ(q, p1.x + side.x * ca * thick + nrm.x * sa * h, p1.y + side.y * ca * thick + nrm.y * sa * h, p1.z + side.z * ca * thick + nrm.z * sa * h)
+        pos.setXYZ(
+          q,
+          p1.x + side.x * ca * thick + nrm.x * sa * h,
+          p1.y + side.y * ca * thick + nrm.y * sa * h,
+          p1.z + side.z * ca * thick + nrm.z * sa * h,
+        )
         nor.setXYZ(q, side.x * ca + nrm.x * sa, side.y * ca + nrm.y * sa, side.z * ca + nrm.z * sa)
       }
       for (let j = 0; j <= rings; j++) {
@@ -823,7 +925,12 @@ export class Face {
         const g = want / l
         cp.setXYZ(q, px * g, py * g, pz * g)
         const inw = 0.6
-        cn.setXYZ(q, nrm.x * (1 - s1 * 0.2) + (mid.x - p1.x) * inw, nrm.y + (mid.y - p1.y) * inw, nrm.z + (mid.z - p1.z) * inw)
+        cn.setXYZ(
+          q,
+          nrm.x * (1 - s1 * 0.2) + (mid.x - p1.x) * inw,
+          nrm.y + (mid.y - p1.y) * inw,
+          nrm.z + (mid.z - p1.z) * inw,
+        )
       }
     }
     pos.needsUpdate = nor.needsUpdate = cp.needsUpdate = cn.needsUpdate = true
@@ -836,7 +943,11 @@ export class Face {
         top = edge(0, true)
       const lat = low + 0.3 * gape * 0.5 + 0.004
       const r = this.skin - 0.062 + 0.012 * clamp(open)
-      this.tongue.position.set(Math.sin(m2.z) * Math.cos(lat) * r, Math.sin(lat) * r, Math.cos(m2.z) * Math.cos(lat) * r)
+      this.tongue.position.set(
+        Math.sin(m2.z) * Math.cos(lat) * r,
+        Math.sin(lat) * r,
+        Math.cos(m2.z) * Math.cos(lat) * r,
+      )
       this.tongue.scale.set(half * 0.62, Math.max(0.018, gape * 0.34), 0.055)
       this.tongue.rotation.set(-lat * 0.6, 0, 0)
       const n = this.teeth.length
@@ -849,7 +960,11 @@ export class Face {
         const lon = m2.z + t * half
         const rr = this.skin - 0.02
         const la = y - h * 0.32
-        tooth.position.set(Math.sin(lon) * Math.cos(la) * rr, Math.sin(la) * rr, Math.cos(lon) * Math.cos(la) * rr)
+        tooth.position.set(
+          Math.sin(lon) * Math.cos(la) * rr,
+          Math.sin(la) * rr,
+          Math.cos(lon) * Math.cos(la) * rr,
+        )
         tooth.scale.set(tw * 0.96, h * 0.72, 0.016)
         tooth.rotation.set(-la, lon, 0, 'YXZ')
         tooth.visible = top - low > 0.02
@@ -857,7 +972,16 @@ export class Face {
     } else for (const t of this.teeth) t.visible = false
   }
 
-  private place(mesh: T.InstancedMesh, i: number, lon: number, lat: number, lift: number, lean: T.Vector3 | null, scale: number, spin: number) {
+  private place(
+    mesh: T.InstancedMesh,
+    i: number,
+    lon: number,
+    lat: number,
+    lift: number,
+    lean: T.Vector3 | null,
+    scale: number,
+    spin: number,
+  ) {
     const dir = tmpV.set(...fromLonLat(lon, lat))
     const r = this.ground(lon, lat) + lift
     tmpC.copy(dir).multiplyScalar(r)
@@ -879,7 +1003,10 @@ export class Face {
         const lat = b.y + raise + b.arc * (1 - u * u) - u * e.browTilt * 0.062
         const s = b.size * (0.72 + 0.42 * Math.sqrt(Math.max(0, 1 - ((u + 0.15) / 1.25) ** 2)))
         const d = tmpA.set(...fromLonLat(lon, lat))
-        const lean = tmpS.copy(d).add(tmpB.set(side * 0.22 * (u + 0.2), 0.18, 0.12)).clone()
+        const lean = tmpS
+          .copy(d)
+          .add(tmpB.set(side * 0.22 * (u + 0.2), 0.18, 0.12))
+          .clone()
         this.place(this.brows, k, lon, lat, -s * 0.12, lean, s, k * 2.1)
         k++
       }
@@ -895,7 +1022,12 @@ export class Face {
           const t = (i / (m.n - 1)) * 2 - 1 + (row ? 0.03 : 0)
           const at = Math.abs(t)
           const lon0 = t * m.w * (1 - row * 0.1)
-          const lat0 = m.y - m.droop * at ** 1.6 + 0.035 * row - 0.016 * Math.exp(-((t / 0.1) ** 2)) + 0.03 * smooth(0.8, 1, at)
+          const lat0 =
+            m.y -
+            m.droop * at ** 1.6 +
+            0.035 * row -
+            0.016 * Math.exp(-((t / 0.1) ** 2)) +
+            0.03 * smooth(0.8, 1, at)
           const [lat, swell] = this.warp(lon0, lat0)
           const lon = lon0 * (1 + 0.05 * e.wide)
           const s = m.size * (1.1 - 0.42 * at ** 2) * (row ? 0.86 : 1) * (1 + 0.06 * Math.sin(i * 7.7))
@@ -905,7 +1037,13 @@ export class Face {
           const lean = new T.Vector3()
             .copy(d)
             .multiplyScalar(0.72 + row * 0.35)
-            .add(tmpB.set(Math.sign(t) * (0.28 + 0.75 * at), -0.62 + 0.72 * at ** 1.5 + puff * 0.35 + flutter, 0.1))
+            .add(
+              tmpB.set(
+                Math.sign(t) * (0.28 + 0.75 * at),
+                -0.62 + 0.72 * at ** 1.5 + puff * 0.35 + flutter,
+                0.1,
+              ),
+            )
           this.place(this.tash, k, lon, lat, swell - s * 0.05, lean, s, i * 1.9 + row)
           k++
         }
@@ -920,7 +1058,10 @@ export class Face {
         const lat0 = f.mouth.y - 0.13 - 0.1 * (1 - at * at) + 0.22 * at ** 3
         const [lat, swell] = this.warp(lon0, lat0)
         const d = tmpA.set(...fromLonLat(lon0, lat))
-        const lean = new T.Vector3().copy(d).multiplyScalar(0.55).add(tmpB.set(t * 0.2, -1, 0.1))
+        const lean = new T.Vector3()
+          .copy(d)
+          .multiplyScalar(0.55)
+          .add(tmpB.set(t * 0.2, -1, 0.1))
         const s = h.size * (1.25 - 0.75 * at ** 1.3) * (0.82 + 0.3 * Math.abs(Math.sin(i * 5.3)))
         this.place(this.beard, i, lon0, lat, swell, lean, s, i)
       }
@@ -931,7 +1072,9 @@ export class Face {
   /** World position of a point on the face, in front of the ground. */
   point(lon: number, lat: number, lift = 0, target = new T.Vector3()) {
     const [l, s] = this.warp(lon, lat)
-    return this.group.localToWorld(target.set(...fromLonLat(lon, l)).multiplyScalar(this.ground(lon, lat) + s + lift))
+    return this.group.localToWorld(
+      target.set(...fromLonLat(lon, l)).multiplyScalar(this.ground(lon, lat) + s + lift),
+    )
   }
 
   /** Somewhere to stand on an upper eyelid, in the world. */
@@ -939,7 +1082,11 @@ export class Face {
     const eye = this.eyes[side < 0 ? 0 : 1]
     eye.upper.updateWorldMatrix(true, false)
     const c = Math.cos(above)
-    return eye.upper.localToWorld(target.set(Math.sin(across) * c, Math.sin(above), Math.cos(across) * c).multiplyScalar(this.who.face.eye.r * 1.075))
+    return eye.upper.localToWorld(
+      target
+        .set(Math.sin(across) * c, Math.sin(above), Math.cos(across) * c)
+        .multiplyScalar(this.who.face.eye.r * 1.075),
+    )
   }
 
   dispose() {
@@ -950,7 +1097,10 @@ export class Face {
 }
 
 /** Distance of the ground from the centre over the face, on a small grid. */
-function groundMap(mesh: { positions: Float32Array; normals: Float32Array; data: Float32Array }, fallback: number) {
+function groundMap(
+  mesh: { positions: Float32Array; normals: Float32Array; data: Float32Array },
+  fallback: number,
+) {
   const W = 72,
     H = 72
   const lon0 = -1,

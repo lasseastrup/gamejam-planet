@@ -1,6 +1,9 @@
 /** Aurora. She is asleep, and something is wrong with the light. */
 import * as T from 'three'
+import { lerp, smooth } from '../core/util'
 import { NOISE_GLSL } from '../tinyplanet/render/shaders/noise'
+import type { Aurora } from './aurora'
+import type { Button } from './button'
 
 export const SUN_RADIUS = 4.6
 
@@ -13,17 +16,12 @@ export class Sun extends T.Group {
     uTime: { value: 0 },
     /** 0 = as dim as we found her, 1 = full morning. */
     uAwake: { value: 0 },
-    uEyes: { value: 0 },
-    uSmile: { value: 0.35 },
-    uSing: { value: 0 },
-    /** Her face looks this way. */
-    uFaceInv: { value: new T.Matrix3() },
-    uFaceOn: { value: 0 },
   }
   readonly core: T.Mesh
   private corona: T.Mesh
-  /** Holds her face and whatever has landed on it. */
-  readonly face = new T.Group()
+  /** All of her, once there is any chance of seeing her from the front. */
+  her: Aurora | null = null
+  button: Button | null = null
 
   constructor() {
     super()
@@ -35,8 +33,7 @@ export class Sun extends T.Group {
         fragmentShader: /* glsl */ `
           ${NOISE_GLSL}
           varying vec3 vP; varying vec3 vW;
-          uniform float uTime, uAwake, uEyes, uSmile, uSing, uFaceOn; uniform mat3 uFaceInv;
-          float line(float d, float w) { float a = fwidth(d); return 1.0 - smoothstep(w - a, w + a, abs(d)); }
+          uniform float uTime, uAwake;
           void main() {
             vec3 n = normalize(vP);
             vec3 V = normalize(cameraPosition - vW);
@@ -54,32 +51,6 @@ export class Sun extends T.Group {
             vec3 col = mix(low, high, clamp(hot * (0.45 + 0.75 * limb), 0.0, 1.2));
             col *= mix(1.45, 5.2, uAwake) * (0.35 + 0.75 * limb);
             col += vec3(1.0, 0.35, 0.08) * pow(1.0 - mu, 3.0) * mix(1.2, 3.0, uAwake);
-            if (uFaceOn > 0.0) {
-              vec3 f = uFaceInv * n;
-              if (f.z > 0.0) {
-                vec2 p = vec2(f.x, f.y) / (0.35 + 0.65 * f.z);
-                float ink = 0.0;
-                vec2 e = vec2(abs(p.x) - 0.40, p.y - 0.10);
-                // Shut: a downward curve with lashes. Open: warm discs.
-                float shut = line(e.y + e.x * e.x * 1.6 - 0.02, 0.020) * step(abs(e.x), 0.17);
-                for (int i = -2; i <= 2; i++) {
-                  float x = float(i) * 0.072; vec2 b = e - vec2(x, 0.02 - x * x * 1.6);
-                  vec2 dir = normalize(vec2(x * 3.0, -1.0)); float al = dot(b, dir);
-                  shut = max(shut, line(dot(b, vec2(-dir.y, dir.x)), 0.012) * step(0.0, al) * step(al, 0.075));
-                }
-                float r = length(e * vec2(1.0, 0.92));
-                float open = 1.0 - smoothstep(0.125, 0.140, r);
-                float shine = 1.0 - smoothstep(0.035, 0.045, length(e - vec2(-0.035, 0.045)));
-                ink = mix(shut, open * (1.0 - shine), smoothstep(0.35, 0.65, uEyes));
-                float my = p.y + 0.20 + uSmile * (0.09 - p.x * p.x * 1.1);
-                float mouth = line(my, 0.020) * step(abs(p.x), 0.24);
-                float sing = 1.0 - smoothstep(0.98, 1.05, length(vec2(p.x / (0.10 + 0.04 * uSing), (p.y + 0.25) / max(0.02, 0.15 * uSing))));
-                ink = max(ink, mix(mouth, sing, smoothstep(0.05, 0.25, uSing)));
-                vec2 ck = vec2(abs(p.x) - 0.58, p.y + 0.12);
-                col = mix(col, col * vec3(1.0, 0.45, 0.30), exp(-dot(ck, ck) * 60.0) * 0.6 * uFaceOn);
-                col = mix(col, vec3(0.36, 0.06, 0.01) * mix(1.0, 1.6, uAwake), ink * uFaceOn);
-              }
-            }
             gl_FragColor = vec4(col, 1.0);
           }`,
       }),
@@ -129,12 +100,25 @@ export class Sun extends T.Group {
     )
     this.corona.frustumCulled = false
     this.corona.renderOrder = -5
-    this.add(this.core, this.corona, this.face)
+    this.add(this.core, this.corona)
   }
 
-  update(time: number) {
+  /** From now on there is somebody in there. */
+  rouse(her: Aurora, button: Button) {
+    this.her = her
+    this.button = button
+  }
+  update(time: number, dt: number, eye: T.Vector3) {
     this.u.uTime.value = time
-    this.face.updateWorldMatrix(true, false)
-    this.u.uFaceInv.value.setFromMatrix4(this.face.matrixWorld).transpose()
+    const her = this.her
+    this.core.visible = !her?.view.root.visible
+    if (!her || this.core.visible) return
+    her.radius = SUN_RADIUS * this.scale.x
+    her.awake = this.u.uAwake.value
+    // From further away than you could sensibly look at her, she is mostly light.
+    const far = smooth(4.2, 7.5, eye.distanceTo(this.position) / her.radius)
+    her.u.uGlare.value = lerp(1, 1.55 + 1.1 * her.awake, far)
+    her.update(time, dt)
+    this.button?.update(dt, time, her)
   }
 }

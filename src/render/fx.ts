@@ -2,7 +2,24 @@
 import * as T from 'three'
 import { TAU } from '../core/util'
 
-export const kinds = ['glow', 'sparkle', 'note', 'notes', 'heart', 'puff', 'drop', 'star', 'petal', 'z', 'ask', 'bang', 'ring', 'leaf', 'flake', 'paper'] as const
+export const kinds = [
+  'glow',
+  'sparkle',
+  'note',
+  'notes',
+  'heart',
+  'puff',
+  'drop',
+  'star',
+  'petal',
+  'z',
+  'ask',
+  'bang',
+  'ring',
+  'leaf',
+  'flake',
+  'paper',
+] as const
 export type Kind = (typeof kinds)[number]
 /** These add light; the rest are paint. */
 const light = new Set<Kind>(['glow', 'sparkle', 'ring'])
@@ -85,7 +102,14 @@ function atlas() {
     g.fill()
   })
   cell('puff', () => {
-    for (const [x, y, r] of [[-18, 8, 28], [16, 12, 26], [0, -12, 32], [26, -8, 20], [-28, -10, 18]]) { // prettier-ignore
+    for (const [x, y, r] of [
+      [-18, 8, 28],
+      [16, 12, 26],
+      [0, -12, 32],
+      [26, -8, 20],
+      [-28, -10, 18],
+    ]) {
+      // prettier-ignore
       g.save()
       g.translate(x, y)
       radial(r, [[0, 'rgba(255,255,255,.95)'], [0.7, 'rgba(255,255,255,.75)'], [1, 'rgba(255,255,255,0)']]) // prettier-ignore
@@ -221,7 +245,12 @@ export class Sparks extends T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial> 
       g,
       new T.ShaderMaterial({
         name: 'Sparks',
-        uniforms: { uTime: { value: 0 }, uMap: { value: atlas() }, uRound: { value: round }, uSize: { value: 1 } },
+        uniforms: {
+          uTime: { value: 0 },
+          uMap: { value: atlas() },
+          uRound: { value: round },
+          uSize: { value: 1 },
+        },
         vertexShader: /* glsl */ `
           attribute vec4 aPos, aVel, aTint, aMore;
           uniform float uTime, uRound, uSize;
@@ -324,8 +353,14 @@ export function reticle() {
     new T.PlaneGeometry(2, 2),
     new T.ShaderMaterial({
       name: 'Reticle',
-      uniforms: { uTime: { value: 0 }, uOn: { value: 0 }, uTint: { value: new T.Color('#fff6d8') }, uWish: { value: 0 } },
-      vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      uniforms: {
+        uTime: { value: 0 },
+        uOn: { value: 0 },
+        uTint: { value: new T.Color('#fff6d8') },
+        uWish: { value: 0 },
+      },
+      vertexShader:
+        'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
         varying vec2 vP; uniform float uTime, uOn, uWish; uniform vec3 uTint;
         void main() {
@@ -360,8 +395,17 @@ export function lane() {
     new T.PlaneGeometry(2, 2),
     new T.ShaderMaterial({
       name: 'Lane',
-      uniforms: { uTime: { value: 0 }, uOn: { value: 0 }, uBeads: { value: 8 }, uAt: { value: 0 }, uTint: { value: new T.Color('#9ff4ff') }, uFull: { value: 0 }, uR: { value: 1.4 } },
-      vertexShader: 'varying vec2 vP; uniform float uR; void main(){ vP = position.xy * uR * 1.06; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy * uR * 1.06, 0.0, 1.0); }',
+      uniforms: {
+        uTime: { value: 0 },
+        uOn: { value: 0 },
+        uBeads: { value: 8 },
+        uAt: { value: 0 },
+        uTint: { value: new T.Color('#9ff4ff') },
+        uFull: { value: 0 },
+        uR: { value: 1.4 },
+      },
+      vertexShader:
+        'varying vec2 vP; uniform float uR; void main(){ vP = position.xy * uR * 1.06; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy * uR * 1.06, 0.0, 1.0); }',
       fragmentShader: /* glsl */ `
         varying vec2 vP; uniform float uTime, uOn, uBeads, uAt, uFull, uR; uniform vec3 uTint;
         void main() {

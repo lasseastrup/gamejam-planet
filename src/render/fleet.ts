@@ -5,6 +5,8 @@ import { LIT_GLSL, type BigLight } from './big'
 import { Kit } from './kit'
 import type { Tier } from './tiers'
 
+/** There is only room for so many in a formation. */
+const RINGS = 2600
 const coats = [
   '#ff5a3c',
   '#ffb02e',
@@ -104,12 +106,24 @@ export class Fleet {
         varying vec3 vW, vN, vC; varying vec4 vF; varying float vUp, vId, vTurn, vTall;
         mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
         vec3 way(float t) {
-          // Everybody has their own way round.
-          float r = uRing.w * (0.45 + 0.75 * iSeed.y);
-          float a = iSeed.x * 6.28318 + t * (0.32 + 0.3 * iSeed.z) * (iSeed.w < 0.8 ? 1.0 : -1.0);
+          float R = uRing.w;
+          // Most of them have rehearsed: three rings, tilted, waving as they go round.
+          if (gl_InstanceID < ${RINGS} && iSeed.w < 0.9) {
+            float k = floor(iSeed.w / 0.3), way_ = k == 1.0 ? -1.0 : 1.0;
+            float a = iSeed.x * 6.28318 + way_ * t * (0.15 + 0.03 * k);
+            float r = R * (1.0 + 0.17 * k + 0.06 * (iSeed.y - 0.5));
+            vec3 p = vec3(cos(a) * r, R * (0.05 * (iSeed.z - 0.5) + 0.028 * sin(a * 9.0 + t * 2.2 * way_)), sin(a) * r);
+            p.yz = turn((k - 1.0) * 0.3 - 0.16) * p.yz;
+            p.xy = turn((k - 1.0) * 0.2) * p.xy;
+            return p + uRing.xyz;
+          }
+          // The rest are simply very happy, all over the place.
+          float far = gl_InstanceID < ${RINGS} ? 1.0 : 1.2 + 2.0 * fract(iSeed.y * 7.7);
+          float r = R * far * (0.95 + 0.6 * iSeed.y);
+          float a = iSeed.x * 6.28318 + t * (0.3 + 0.3 * iSeed.z) / far * (iSeed.w < 0.95 ? 1.0 : -1.0);
           vec3 p = vec3(cos(a) * r, 0.0, sin(a) * r);
-          p.y = (iSeed.z - 0.5) * uRing.w * 0.55 + sin(a * 2.0 + iSeed.y * 20.0) * uRing.w * 0.10;
-          p += vec3(sin(t * 1.7 + iSeed.x * 50.0), sin(t * 2.3 + iSeed.y * 50.0), cos(t * 1.9 + iSeed.z * 50.0)) * uRing.w * 0.035;
+          p.y = (iSeed.z - 0.5) * R * 1.1 * far + sin(a * 2.0 + iSeed.y * 20.0) * R * 0.12;
+          p += vec3(sin(t * 1.7 + iSeed.x * 50.0), sin(t * 2.3 + iSeed.y * 50.0), cos(t * 1.9 + iSeed.z * 50.0)) * R * 0.035;
           return p + uRing.xyz;
         }
         void main() {

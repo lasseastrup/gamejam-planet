@@ -3,12 +3,12 @@ import { generateTerrain, type TerrainResult } from '../tinyplanet/planet/genera
 import { effectiveHeightScale, sanitizeParams, shapeParamsOf, type PlanetParams } from '../tinyplanet/planet/params.ts'
 import { getPreset } from '../tinyplanet/planet/presets.ts'
 import { placeProps, type PropPlacement } from '../tinyplanet/planet/props.ts'
-import { cast, type CastMember, type PlanetId } from './cast.ts'
+import { cast, type CastMember, type HeadId } from './cast.ts'
 import { planting, sculptor } from './sculpt.ts'
 import { growTurf, type Turf } from './turf.ts'
 
 export interface WorldData {
-  id: PlanetId
+  id: HeadId
   params: PlanetParams
   terrain: TerrainResult
   props: PropPlacement
@@ -22,7 +22,7 @@ export function paramsOf(who: CastMember): PlanetParams {
   return sanitizeParams({ ...getPreset(who.preset)!.params, ...who.params })
 }
 
-export function generateWorld(id: PlanetId, frequency = 96, budget = 2600, grass = 0): WorldData {
+export function generateWorld(id: HeadId, frequency = 96, budget = 2600, grass = 0): WorldData {
   const who = cast[id]
   const params = paramsOf(who)
   const shape = shapeParamsOf(params, frequency)

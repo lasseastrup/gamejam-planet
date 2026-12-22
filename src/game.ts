@@ -243,7 +243,7 @@ export class Game {
       p.update(dt, this.time)
       p.living.update(this.time, dt)
     }
-    this.sun.update(this.time)
+    this.sun.update(this.time, dt, this.stage.camera.position)
     const w = this.stars.material.uniforms
     w.uTime.value = this.time
     w.uPx.value = Math.max(1, this.stage.height / 900)

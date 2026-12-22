@@ -1,6 +1,7 @@
 /** The whole evening, in order. */
 import type { Director } from './director'
 import type { Company } from './company'
+import { finale } from './finale'
 import { frost } from './frost'
 import { honey } from './honey'
 import { lagoon } from './lagoon'
@@ -76,4 +77,5 @@ export function* story(d: Director, c: Company): Beat {
     yield mo(d, c)
     d.chapter('finale')
   }
+  if (g.save.chapter === 'finale') yield finale(d, c)
 }

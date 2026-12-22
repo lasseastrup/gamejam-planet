@@ -105,7 +105,9 @@ export class Ice extends T.Mesh<T.BufferGeometry, T.ShaderMaterial> {
         const s = Math.sin(i * 91.7 + k * 47.3) * 43758.5
         return s - Math.floor(s) - 0.5
       }
-      seeds.push(new T.Vector3(Math.cos(a) * r + n(1) * 0.2, y + n(2) * 0.2, Math.sin(a) * r + n(3) * 0.2).normalize())
+      seeds.push(
+        new T.Vector3(Math.cos(a) * r + n(1) * 0.2, y + n(2) * 0.2, Math.sin(a) * r + n(3) * 0.2).normalize(),
+      )
     }
     const src = new T.IcosahedronGeometry(1, 15)
     const p = src.getAttribute('position')
@@ -131,7 +133,8 @@ export class Ice extends T.Mesh<T.BufferGeometry, T.ShaderMaterial> {
       return [k, Math.acos(Math.min(1, b)) - Math.acos(Math.min(1, a))] as const
     }
     // Each lump is a shallow boulder: high in the middle, chamfered at the cracks.
-    const height = (k: number, gap: number) => radius * (0.985 + 0.05 * (((k * 37) % 11) / 11) - 0.05 * Math.max(0, 1 - gap / 0.1) ** 2)
+    const height = (k: number, gap: number) =>
+      radius * (0.985 + 0.05 * (((k * 37) % 11) / 11) - 0.05 * Math.max(0, 1 - gap / 0.1) ** 2)
     for (let i = 0; i < p.count; i += 3) {
       m.set(0, 0, 0)
       for (let j = 0; j < 3; j++) m.add(v.fromBufferAttribute(p, i + j))
@@ -144,7 +147,10 @@ export class Ice extends T.Mesh<T.BufferGeometry, T.ShaderMaterial> {
         const h = height(k, gap)
         pos.push(v.x * h, v.y * h, v.z * h)
         // Flat-ish on top, so each one catches the light by itself.
-        const n = v.clone().lerp(c, 0.72 * Math.min(1, gap / 0.09)).normalize()
+        const n = v
+          .clone()
+          .lerp(c, 0.72 * Math.min(1, gap / 0.09))
+          .normalize()
         nor.push(n.x, n.y, n.z)
         mid.push(c.x * radius, c.y * radius, c.z * radius)
         way.push(axis.x, axis.y, axis.z, ((k * 53) % 17) / 17)
@@ -159,7 +165,19 @@ export class Ice extends T.Mesh<T.BufferGeometry, T.ShaderMaterial> {
     g.setAttribute('aWay', new T.Float32BufferAttribute(way, 4))
     g.setAttribute('aEdge', new T.Float32BufferAttribute(edge, 1))
     const u = { ...view.uniforms, uBreak: { value: 0 }, uMelt: { value: 0 }, uCrack: { value: 0 } }
-    super(g, new T.ShaderMaterial({ name: 'Ice', defines: { ...quality }, uniforms: u, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: T.FrontSide }))
+    super(
+      g,
+      new T.ShaderMaterial({
+        name: 'Ice',
+        defines: { ...quality },
+        uniforms: u,
+        vertexShader: VERT,
+        fragmentShader: FRAG,
+        transparent: true,
+        depthWrite: false,
+        side: T.FrontSide,
+      }),
+    )
     this.u = u
     this.frustumCulled = false
     this.renderOrder = 3
@@ -187,7 +205,8 @@ export class Cosy extends T.Mesh<T.RingGeometry, T.ShaderMaterial> {
       new T.ShaderMaterial({
         name: 'Cosy',
         uniforms: { uOn: on, uRight: right, uTime: time, uIn: { value: inner }, uOut: { value: outer } },
-        vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        vertexShader:
+          'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: /* glsl */ `
           uniform float uOn; uniform float uRight; uniform float uTime; uniform float uIn; uniform float uOut; varying vec3 vP;
           void main() {

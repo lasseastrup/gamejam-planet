@@ -5,9 +5,11 @@
 import type { PlanetParams } from '../tinyplanet/planet/params.ts'
 
 export type PlanetId = 'bram' | 'lagoon' | 'honey' | 'frost' | 'rose' | 'mo'
+/** Somebody with a face, on the map or not. */
+export type HeadId = PlanetId | 'aurora'
 export const PLANETS: readonly PlanetId[] = ['bram', 'lagoon', 'honey', 'frost', 'rose', 'mo']
 
-export type Shrub = 'bush' | 'conifer' | 'broadleaf' | 'palm' | 'cactus' | 'rock' | 'icicle' | 'blossom' | 'kelp'
+export type Shrub = 'bush' | 'conifer' | 'broadleaf' | 'palm' | 'cactus' | 'rock' | 'icicle' | 'blossom' | 'kelp' | 'flame'
 
 export interface FaceSpec {
   /** How high the skin sits above the sea, in terrain units. */
@@ -36,7 +38,7 @@ export interface FaceSpec {
 }
 
 export interface CastMember {
-  id: PlanetId
+  id: HeadId
   /** What everyone calls them. */
   name: string
   /** What it says on the map. */
@@ -62,7 +64,7 @@ const shared: Partial<PlanetParams> = {
   cityLights: 0,
 }
 
-export const cast: Record<PlanetId, CastMember> = {
+export const cast: Record<HeadId, CastMember> = {
   bram: {
     id: 'bram',
     name: 'Bram',
@@ -296,6 +298,44 @@ export const cast: Record<PlanetId, CastMember> = {
       mouth: { y: -0.34, w: 0.17, lip: 0.024, tint: '#a2645a', teeth: 4, tongue: '#d8747e' },
       cheek: { x: 0.44, y: -0.16, r: 0.14, h: 0.03 },
       blush: '#ff9a86',
+    },
+  },
+  // Not on the map, because she is where the map gets its light from.
+  aurora: {
+    id: 'aurora',
+    name: 'Aurora',
+    title: 'Aurora',
+    colour: '#ffe98a',
+    scale: 4.6,
+    home: [0, 0, 0],
+    preset: 'luna',
+    params: {
+      ...shared,
+      seed: 9,
+      size: 0,
+      heightScale: 0.02,
+      liquid: 'none',
+      seaLevel: -0.6,
+      craters: 0,
+      mountainHeight: 0.05,
+      roughness: 0.2,
+      atmoDensity: 0,
+      cloudCoverage: 0,
+      trees: 0,
+      rocks: 0,
+      houses: 0,
+    },
+    skin: { temp: 0.6, moist: 0.3 },
+    hair: { temp: 0.6, moist: 0.3, line: 0.6, land: 0 },
+    face: {
+      land: 0.5,
+      plate: { w: 0.66, h: 0.68, y: -0.05 },
+      eye: { x: 0.27, y: 0.1, r: 0.178, sink: 0.3, iris: '#a8440c', iris2: '#ffc648', size: 0.68, rest: 0.8, lash: 'flame' },
+      brow: { kind: 'flame', n: 11, y: 0.315, w: 0.18, arc: 0.055, size: 0.135, tint: '#ff7a1c' },
+      nose: { y: -0.09, r: 0.11, h: 0.1, wide: 1.02 },
+      mouth: { y: -0.375, w: 0.21, lip: 0.028, tint: '#b81606', teeth: 0, tongue: '#ff7a5c' },
+      cheek: { x: 0.45, y: -0.17, r: 0.16, h: 0.04 },
+      blush: '#ff3c28',
     },
   },
 }

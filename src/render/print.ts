@@ -8,7 +8,12 @@ export const HAND = "'Gaegu'",
   ROUND = "'Fredoka Variable'"
 
 /** Fonts that only ever appear on canvases have to be asked for by name. */
-export const inks = () => Promise.all([`700 40px ${HAND}`, `400 40px ${HAND}`, `400 40px ${LOUD}`, `600 40px ${ROUND}`].map((f) => document.fonts.load(f))).catch(() => {})
+export const inks = () =>
+  Promise.all(
+    [`700 40px ${HAND}`, `400 40px ${HAND}`, `400 40px ${LOUD}`, `600 40px ${ROUND}`].map((f) =>
+      document.fonts.load(f),
+    ),
+  ).catch(() => {})
 
 function sheet(w: number, h: number, draw: (c: C) => void, colour = true) {
   const e = document.createElement('canvas')
@@ -81,63 +86,70 @@ export const labelArt = () =>
       middle(k, 'POCKET', 1024, 290, `400 350px ${LOUD}`, 14)
       middle(k, 'INDUSTRIES', 1024, 566, `400 236px ${LOUD}`, 10)
     })
-    sewn(c, 2048, 1280, ...navy, (k) => {
-      middle(k, 'Fine Outerwear', 1024, 760, `600 104px ${ROUND}`, 4)
-      middle(k, 'Check pockets before washing', 1024, 1130, `600 80px ${ROUND}`, 2)
-      // Care instructions.
-      k.lineWidth = 13
-      k.lineCap = k.lineJoin = 'round'
-      const y = 944
-      const at = (i: number) => 1024 + (i - 2) * 250
-      const cross_ = (x: number) => {
+    sewn(
+      c,
+      2048,
+      1280,
+      ...navy,
+      (k) => {
+        middle(k, 'Fine Outerwear', 1024, 760, `600 104px ${ROUND}`, 4)
+        middle(k, 'Check pockets before washing', 1024, 1130, `600 80px ${ROUND}`, 2)
+        // Care instructions.
+        k.lineWidth = 13
+        k.lineCap = k.lineJoin = 'round'
+        const y = 944
+        const at = (i: number) => 1024 + (i - 2) * 250
+        const cross_ = (x: number) => {
+          k.beginPath()
+          k.moveTo(x - 74, y - 66)
+          k.lineTo(x + 74, y + 66)
+          k.moveTo(x + 74, y - 66)
+          k.lineTo(x - 74, y + 66)
+          k.stroke()
+        }
+        // Wash gently.
+        let x = at(0)
         k.beginPath()
-        k.moveTo(x - 74, y - 66)
-        k.lineTo(x + 74, y + 66)
-        k.moveTo(x + 74, y - 66)
-        k.lineTo(x - 74, y + 66)
+        k.moveTo(x - 76, y - 34)
+        k.lineTo(x - 56, y + 52)
+        k.lineTo(x + 56, y + 52)
+        k.lineTo(x + 76, y - 34)
+        for (let i = 0; i <= 12; i++) k.lineTo(x + 76 - (152 * i) / 12, y - 34 + Math.sin(i * 1.05) * 12)
         k.stroke()
-      }
-      // Wash gently.
-      let x = at(0)
-      k.beginPath()
-      k.moveTo(x - 76, y - 34)
-      k.lineTo(x - 56, y + 52)
-      k.lineTo(x + 56, y + 52)
-      k.lineTo(x + 76, y - 34)
-      for (let i = 0; i <= 12; i++) k.lineTo(x + 76 - (152 * i) / 12, y - 34 + Math.sin(i * 1.05) * 12)
-      k.stroke()
-      middle(k, '♥', x, y + 12, `400 62px ${ROUND}`)
-      // No drills.
-      x = at(1)
-      k.fillRect(x - 40, y - 62, 80, 44)
-      k.beginPath()
-      k.moveTo(x - 27, y - 10)
-      k.lineTo(x + 27, y - 10)
-      k.lineTo(x, y + 62)
-      k.closePath()
-      k.fill()
-      cross_(x)
-      // Do not tumble.
-      x = at(2)
-      k.strokeRect(x - 58, y - 58, 116, 116)
-      k.beginPath()
-      k.arc(x, y, 38, 0, 7)
-      k.stroke()
-      cross_(x)
-      // Warm.
-      x = at(3)
-      k.beginPath()
-      k.arc(x, y, 32, 0, 7)
-      k.fill()
-      for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * Math.PI * 2
+        middle(k, '♥', x, y + 12, `400 62px ${ROUND}`)
+        // No drills.
+        x = at(1)
+        k.fillRect(x - 40, y - 62, 80, 44)
         k.beginPath()
-        k.moveTo(x + Math.cos(a) * 48, y + Math.sin(a) * 48)
-        k.lineTo(x + Math.cos(a) * 68, y + Math.sin(a) * 68)
+        k.moveTo(x - 27, y - 10)
+        k.lineTo(x + 27, y - 10)
+        k.lineTo(x, y + 62)
+        k.closePath()
+        k.fill()
+        cross_(x)
+        // Do not tumble.
+        x = at(2)
+        k.strokeRect(x - 58, y - 58, 116, 116)
+        k.beginPath()
+        k.arc(x, y, 38, 0, 7)
         k.stroke()
-      }
-      middle(k, 'S', at(4), y + 4, `400 150px ${LOUD}`)
-    }, 0.6)
+        cross_(x)
+        // Warm.
+        x = at(3)
+        k.beginPath()
+        k.arc(x, y, 32, 0, 7)
+        k.fill()
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2
+          k.beginPath()
+          k.moveTo(x + Math.cos(a) * 48, y + Math.sin(a) * 48)
+          k.lineTo(x + Math.cos(a) * 68, y + Math.sin(a) * 68)
+          k.stroke()
+        }
+        middle(k, 'S', at(4), y + 4, `400 150px ${LOUD}`)
+      },
+      0.6,
+    )
   })
 
 /** Somebody small and round, from the side. Heights, not colours. */
@@ -290,7 +302,10 @@ export function postcard(picture: CanvasImageSource | null, caption: string, see
       for (let i = 1; i <= n; i++) {
         const k = i / n
         const s = Math.sin(k * n * Math.PI) * 0
-        c.lineTo(x0 + (x1 - x0) * k + (y1 === y0 ? 0 : i % 2 ? 7 : 0) + s, y0 + (y1 - y0) * k + (x1 === x0 ? 0 : i % 2 ? 7 : 0))
+        c.lineTo(
+          x0 + (x1 - x0) * k + (y1 === y0 ? 0 : i % 2 ? 7 : 0) + s,
+          y0 + (y1 - y0) * k + (x1 === x0 ? 0 : i % 2 ? 7 : 0),
+        )
       }
     }
     c.moveTo(4, 4)

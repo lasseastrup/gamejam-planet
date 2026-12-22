@@ -5,7 +5,13 @@ import type { QualityDefines } from '../tinyplanet/render/quality'
 import { geometryOf } from '../play/models'
 import { toyMaterial, type Toy } from './toy'
 
-const plain: QualityDefines = { SUN_STEPS: 1, CLOUD_OCTAVES: 1, SHADOW_OCTAVES: 1, CLOUD_SHADOWS: 0, SUN_SHADOWS: 0 }
+const plain: QualityDefines = {
+  SUN_STEPS: 1,
+  CLOUD_OCTAVES: 1,
+  SHADOW_OCTAVES: 1,
+  CLOUD_SHADOWS: 0,
+  SUN_SHADOWS: 0,
+}
 
 /** Even, flattering light from the upper left, with no planet in the way. */
 export function studioLight() {
@@ -52,7 +58,10 @@ export class Studio {
     const c = b.getCenter(new T.Vector3())
     const r = Math.max(0.5, b.getSize(new T.Vector3()).length() * 0.46)
     const d = (r / Math.sin((this.camera.fov * Math.PI) / 360)) * 1.02
-    this.camera.position.set(Math.sin(-yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(d).add(c)
+    this.camera.position
+      .set(Math.sin(-yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
+      .multiplyScalar(d)
+      .add(c)
     this.camera.lookAt(c)
     this.renderer.render(this.scene, this.camera)
     return this.renderer.domElement

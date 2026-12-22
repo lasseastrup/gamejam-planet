@@ -1,6 +1,6 @@
 /** A world with somebody in it: ground, air, grass, a face, and a day that goes round. */
 import * as T from 'three'
-import { cast, type CastMember, type PlanetId } from '../world/cast'
+import { cast, type CastMember, type HeadId } from '../world/cast'
 import type { WorldData } from '../world/generate'
 import { clamp, lerp, smooth, Spring, TAU } from '../core/util'
 import { PlanetView } from '../tinyplanet/render/PlanetView'
@@ -14,7 +14,7 @@ export const DECLINATION = 0.27
 const Y = new T.Vector3(0, 1, 0)
 
 export class Living {
-  readonly id: PlanetId
+  readonly id: HeadId
   readonly who: CastMember
   readonly view: PlanetView
   readonly face: Face
@@ -34,10 +34,11 @@ export class Living {
   /** Is this the world we are standing on? */
   focus = false
   light = 1
-  private tilt = new T.Quaternion()
+  protected tilt = new T.Quaternion()
   private sunLon = 0
   private hit: SurfaceHit = { radius: 1, height: 0, nx: 0, ny: 1, nz: 0 }
   private baseSun: number
+  private baseSky = new T.Color()
   readonly sunDir = new T.Vector3()
   /** Drawn bigger than life when seen from far away. */
   mag = 1
@@ -45,18 +46,21 @@ export class Living {
   /** The lean of the axis, without the day. */
   readonly lean = this.tilt
 
-  constructor(data: WorldData, tier: Tier) {
+  /** `dress` may change what the ground is made of before anybody gets a face. */
+  constructor(data: WorldData, tier: Tier, dress?: (view: PlanetView) => void) {
     this.data = data
     this.id = data.id
     this.who = cast[data.id]
     this.view = new PlanetView(tier.defines)
     this.view.shadowSize = tier.shadow || 1024
     this.view.setQuality(tier.defines)
+    dress?.(this.view)
     this.view.setTerrain(data.terrain, data.heightScale, false)
     this.view.applyParams(data.params)
     this.view.setScale(this.who.scale)
     this.view.setProps(data.props)
     this.baseSun = data.params.sunIntensity
+    this.baseSky.copy(this.view.uniforms.uSkyLight.value)
     this.home = new T.Vector3(...this.who.home)
     this.position = this.home.clone()
     this.face = new Face(
@@ -84,6 +88,8 @@ export class Living {
 
   /** How much the neighbours shine on somebody's dark side, instead of the night. */
   company = 0
+  /** Something is in front of the sun. */
+  dim = 0
 
   /** Radius of the ground under a planet-local direction. */
   radiusAt(dir: T.Vector3): number {
@@ -159,7 +165,10 @@ export class Living {
     u.uNightTint.value.set(lerp(0.105, 0.6, by), lerp(0.225, 0.39, by), lerp(0.62, 0.29, by))
     u.uSunColor.value
       .setRGB(1, lerp(0.7, 0.95, near), lerp(0.42, 0.86, near))
-      .multiplyScalar(2 * this.baseSun * this.light * lerp(0.3, 1, near))
+      .multiplyScalar(2 * this.baseSun * this.light * lerp(0.3, 1, near) * (1 - this.dim))
+    const t = u.uNightTint.value
+    u.uSkyLight.value.copy(this.baseSky)
+    if (this.dim) u.uSkyLight.value.lerp(dusk.setRGB(t.x * 0.75, t.y * 0.75, t.z * 0.75), this.dim)
     // Dawn travels the way the music reads: left to right.
     u.uDawn.value.set(0, -1, 0, u.uDawn.value.w)
     tmp.set(0, -1, 0).applyQuaternion(v.root.quaternion)
@@ -182,4 +191,5 @@ export class Living {
     this.view.dispose()
   }
 }
-const tmp = new T.Vector3()
+const tmp = new T.Vector3(),
+  dusk = new T.Color()

@@ -333,6 +333,8 @@ export class Yarn {
     colour: string,
     readonly thick: number,
     segments = 160,
+    /** Bright enough to be seen by itself. */
+    glow = 0,
   ) {
     this.n = segments
     const count = (segments + 1) * (this.m + 1)
@@ -349,7 +351,7 @@ export class Yarn {
     const c = new T.Color(colour)
     for (let i = 0; i < count; i++) c.toArray(col, i * 3)
     g.setAttribute('color', new T.BufferAttribute(col, 3))
-    plain(g, { soft: 0.8 })
+    plain(g, { soft: 0.8, glow })
     const ix: number[] = []
     for (let i = 0; i < segments; i++)
       for (let j = 0; j < this.m; j++) {

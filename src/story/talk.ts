@@ -53,6 +53,7 @@ export class Talk implements Part {
 
   face(who: Who): Face | null {
     if (who === 'M' && this.radio) return null
+    if (who === 'A') return this.game.sun.her?.face ?? null
     const id = world[who]
     return (id && this.game.places.get(id)?.living.face) || null
   }
@@ -104,7 +105,6 @@ export class Talk implements Part {
     n.voice?.stop()
     if (n.loud) this.sound!.hush(false)
     this.face(n.line.who)?.speak(null)
-    if (n.line.who === 'A') this.game.sun.u.uSing.value = 0
     if (relax) this.relax[n.line.who] = 1.1
     this.quiet = 0
     this.ui?.hush()
@@ -157,7 +157,6 @@ export class Talk implements Part {
       n.time += dt
       const t = this.clock
       this.ui?.words(t, n.line)
-      if (n.line.who === 'A') this.game.sun.u.uSing.value = mouth(n.line, t)
       if (t > n.line.time + n.tail || (n.voice?.over && t > n.line.time)) this.end()
     }
     for (const k of Object.keys(this.relax) as Who[]) {
@@ -170,14 +169,4 @@ export class Talk implements Part {
       }
     }
   }
-}
-
-/** How open a mouth is at a moment, for faces that are only drawn on. */
-const mouth = (l: Line, t: number) => {
-  let v = 0
-  for (const [at, open] of l.lips) {
-    if (at > t) break
-    v = open
-  }
-  return v
 }

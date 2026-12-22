@@ -8,9 +8,12 @@ import { Rain } from '../play/rain'
 import { Tide } from '../play/tide'
 import { Fleet } from '../render/fleet'
 import { Office, type Card } from '../render/office'
+import { Aurora } from '../render/aurora'
+import { Button } from '../render/button'
 import type { Old } from '../ui/old'
 import { Vector3 } from 'three'
 import { cast, PLANETS } from '../world/cast'
+import { loadWorld } from '../world/load'
 import type { Director } from './director'
 import { PROPER, wear } from './frost'
 import type { Row } from './line'
@@ -138,6 +141,19 @@ export class Company {
     })
     if (last) list[0] = last
     return this.office.hang(list)
+  }
+
+  private dozing: Promise<void> | null = null
+  /** Give the sun a face. Nobody has ever seen it, so there is no hurry. */
+  aurora() {
+    return (this.dozing ??= (async () => {
+      const g = this.game
+      const her = new Aurora(await loadWorld('aurora', g.tier), g.tier)
+      const button = new Button(g.sew().light)
+      g.stage.scene.add(her.view.root, ...button.parts)
+      for (const p of button.parts) p.visible = false
+      g.sun.rouse(her, button)
+    })())
   }
 
   private coming: Promise<void> | null = null

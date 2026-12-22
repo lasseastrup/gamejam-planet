@@ -98,7 +98,36 @@ function bladeGeometry() {
   if (blade) return blade
   // Three curved blades of three triangles each.
   const v: number[] = []
-  for (let k = 0; k < 3; k++) v.push(-0.5, 0, k, 0.5, 0, k, 0.42, 0.55, k, -0.5, 0, k, 0.42, 0.55, k, -0.42, 0.55, k, -0.42, 0.55, k, 0.42, 0.55, k, 0, 1, k)
+  for (let k = 0; k < 3; k++)
+    v.push(
+      -0.5,
+      0,
+      k,
+      0.5,
+      0,
+      k,
+      0.42,
+      0.55,
+      k,
+      -0.5,
+      0,
+      k,
+      0.42,
+      0.55,
+      k,
+      -0.42,
+      0.55,
+      k,
+      -0.42,
+      0.55,
+      k,
+      0.42,
+      0.55,
+      k,
+      0,
+      1,
+      k,
+    )
   blade = new T.BufferGeometry()
   blade.setAttribute('position', new T.Float32BufferAttribute(v, 3))
   return blade

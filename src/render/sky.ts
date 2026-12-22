@@ -66,14 +66,26 @@ const FACES: [number[], number[], number[]][] = [
 
 /** Paint the sky. Returns a cube texture in linear light. */
 export function paintSky(renderer: T.WebGLRenderer, size: number): T.CubeTexture {
-  const target = new T.WebGLCubeRenderTarget(size, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter })
+  const target = new T.WebGLCubeRenderTarget(size, {
+    type: T.HalfFloatType,
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
+    magFilter: T.LinearFilter,
+  })
   const material = new T.ShaderMaterial({
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    vertexShader:
+      'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: PAINT,
     uniforms: { uFace: { value: new T.Matrix3() }, uPole: { value: seamPole } },
     depthTest: false,
   })
-  const tri = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), material)
+  const tri = new T.Mesh(
+    new T.BufferGeometry().setAttribute(
+      'position',
+      new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3),
+    ),
+    material,
+  )
   tri.frustumCulled = false
   const scene = new T.Scene().add(tri)
   const cam = new T.Camera()
@@ -100,7 +112,8 @@ export function starField(radius: number, count: number) {
   for (let i = 0; i < count; i++) {
     v.set(...rng.unitVector())
     // Crowd towards the seam.
-    if (rng.next() < 0.45) v.addScaledVector(seamPole, -v.dot(seamPole) * (0.75 + rng.next() * 0.3)).normalize()
+    if (rng.next() < 0.45)
+      v.addScaledVector(seamPole, -v.dot(seamPole) * (0.75 + rng.next() * 0.3)).normalize()
     v.multiplyScalar(radius).toArray(pos, i * 3)
     mag[i * 2] = Math.pow(rng.next(), 7)
     mag[i * 2 + 1] = rng.next() * 100

@@ -1,14 +1,21 @@
 /** Pictures with more than one person in them. */
 import * as T from 'three'
 import { clamp, lerp } from '../core/util'
-import type { Place } from '../play/place'
+import type { Game } from '../game'
+import type { Living } from '../render/living'
 import type { Pose } from '../play/track'
 
+/** Anybody who can have their picture taken. */
+export interface Sitter {
+  readonly game: Game
+  readonly living: Living
+  readonly position: T.Vector3
+}
 const Y = new T.Vector3(0, 1, 0)
 const f = new T.Vector3(),
   x = new T.Vector3()
 /** Which way somebody is looking, in the world. */
-export const facing = (p: Place, o = new T.Vector3()) =>
+export const facing = (p: Sitter, o = new T.Vector3()) =>
   o.set(0, 0, 1).transformDirection(p.living.ground.matrixWorld)
 export interface Close {
   /** In radii of whoever it is. */
@@ -23,7 +30,7 @@ export interface Close {
 }
 /** Face to face, wherever they are hanging and however big they are. */
 export const close =
-  (p: Place, o: Close = {}) =>
+  (p: Sitter, o: Close = {}) =>
   (): Pose => {
     const s = p.living.size
     facing(p, f)
@@ -58,7 +65,7 @@ export interface Around {
   sharp?: number
 }
 /** Round somebody, drifting from one position to another and then staying there. */
-export const around = (p: Place, a: Around, b: Around = a, seconds = 1) => {
+export const around = (p: Sitter, a: Around, b: Around = a, seconds = 1) => {
   let since = -1
   return (): Pose => {
     if (since < 0) since = p.game.time

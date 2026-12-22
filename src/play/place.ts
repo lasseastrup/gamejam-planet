@@ -4,6 +4,7 @@ import { STEP, STEPS } from '../core/clock'
 import { clamp, ease, mod, TAU, wrap } from '../core/util'
 import type { FacePart } from '../core/events'
 import { noteAt } from '../audio/theory'
+import type { PlanetId } from '../world/cast'
 import { baldSpot, fromLonLat, lonLat } from '../world/sculpt'
 import { Sparks } from '../render/fx'
 import { DECLINATION, type Living } from '../render/living'
@@ -60,7 +61,7 @@ export class Place {
     readonly game: Game,
     readonly living: Living,
   ) {
-    this.id = living.id
+    this.id = living.id as PlanetId
     this.thingScale = 1 / Math.sqrt(living.who.scale)
     living.ground.add(this.sparks)
   }

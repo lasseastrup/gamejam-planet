@@ -1,8 +1,8 @@
 import { generateWorld, type WorldData } from './generate.ts'
-import type { PlanetId } from './cast.ts'
+import type { HeadId } from './cast.ts'
 
 export interface Order {
-  id: PlanetId
+  id: HeadId
   frequency: number
   props: number
   grass: number

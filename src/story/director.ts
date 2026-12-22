@@ -328,6 +328,15 @@ export class Director implements Part {
     if (song.leap) this.cued = song.leap.to
     yield () => this.sofar >= -early
   }
+  /** Nothing is playing, so there is no need to wait for a good moment: that bar, in that many seconds. */
+  strike(bar: number, after = 0.95) {
+    const song = this.game.song
+    const at = song.position + after
+    let to = Math.floor(at / LOOP) * LOOP + bar * BAR
+    while (to <= at) to += LOOP
+    song.leap = { at, to }
+    this.cued = to
+  }
   private cued = 0
   /** Seconds since the bar that was last asked for; less than nothing if it is still to come. */
   get sofar() {

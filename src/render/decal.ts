@@ -2,7 +2,13 @@
 import * as T from 'three'
 import type { Place } from '../play/place'
 
-export function decal(p: Place, dir: T.Vector3, radius: number, draw: (c: CanvasRenderingContext2D, n: number) => void, lift = 0.006) {
+export function decal(
+  p: Place,
+  dir: T.Vector3,
+  radius: number,
+  draw: (c: CanvasRenderingContext2D, n: number) => void,
+  lift = 0.006,
+) {
   const n = 256,
     canvas = document.createElement('canvas')
   canvas.width = canvas.height = n
@@ -17,7 +23,10 @@ export function decal(p: Place, dir: T.Vector3, radius: number, draw: (c: Canvas
     up = new T.Vector3().crossVectors(dir, right)
   const v = new T.Vector3()
   for (let i = 0; i < at.count; i++) {
-    v.copy(dir).addScaledVector(right, at.getX(i) * radius).addScaledVector(up, at.getY(i) * radius).normalize()
+    v.copy(dir)
+      .addScaledVector(right, at.getX(i) * radius)
+      .addScaledVector(up, at.getY(i) * radius)
+      .normalize()
     v.multiplyScalar(p.living.topAt(v) + lift)
     at.setXYZ(i, v.x, v.y, v.z)
   }
@@ -26,7 +35,8 @@ export function decal(p: Place, dir: T.Vector3, radius: number, draw: (c: Canvas
   const m = new T.ShaderMaterial({
     name: 'Decal',
     uniforms: { uMap: { value: map }, uSunDir: u.uSunDir, uPlanetCenter: u.uPlanetCenter },
-    vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vP; void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    vertexShader:
+      'varying vec2 vUv; varying vec3 vN; varying vec3 vP; void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: /* glsl */ `
       uniform sampler2D uMap; uniform vec3 uSunDir, uPlanetCenter; varying vec2 vUv; varying vec3 vN; varying vec3 vP;
       void main() {

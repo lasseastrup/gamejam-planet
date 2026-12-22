@@ -63,6 +63,17 @@ button {
   pointer-events: none;
 }
 
+/* Nobody wants buttons at the pictures. */
+#corner {
+  transition: opacity 0.35s;
+}
+#ui.film #corner {
+  opacity: 0;
+}
+#ui.film #corner button {
+  pointer-events: none;
+}
+
 /* Woven, and sewn on. */
 .label {
   --thread: #d9543a;
