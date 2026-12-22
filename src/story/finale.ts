@@ -157,9 +157,18 @@ export function* song(s: Stage, after?: (crane: Crane) => Beat): Beat {
     e = d.sound?.engine,
     p = P('mo')
   const bar = (n: number) => d.bar(n)
-  // Somebody who is up already does not get dimmer for effect.
-  const light = (k: number) => void (after || (g.aurora.to = k))
+  // For an encore she is up already, so it is only the house lights.
+  const light = (k: number) => void (g.aurora.to = after ? lerp(k, 1, 0.3) : k)
   yield d.film(function* (crane) {
+    if (after) {
+      // Hair down: there are people behind her.
+      her.hair.set(0.12)
+      her.u.uPuff.value = 0.4
+      her.facing(v.set(0, 1, -30), true)
+      her.face.express('happy')
+      her.face.looking = true
+      her.face.lookAt.set(0, 0, -30)
+    }
     d.choir.resting.clear()
     d.choir.together = true
     d.choir.front = 'all'
@@ -355,6 +364,8 @@ export function* song(s: Stage, after?: (crane: Crane) => Beat): Beat {
       // And this is what it looks like from where they are.
       yield bar(14.98)
       her.face.express('bliss')
+      her.hair.to = 0.7
+      her.u.uPuff.value = 1
       crane.cut(pose([15, 9.5, -56], [0.5, 0.5, -8], 40))
       crane.go(pose([12, 8.5, -53], [0.5, 0.5, -8], 40), BAR * 1.2)
     }
@@ -362,7 +373,8 @@ export function* song(s: Stage, after?: (crane: Crane) => Beat): Beat {
     d.music('silence')
     for (const j of last) j.stop()
     yield bar(15.98)
-    light(0.4)
+    if (after) g.aurora.to = 1
+    else light(0.4)
     for (const id of six) P(id).living.face.burden({})
     if (after) yield after(crane)
   })

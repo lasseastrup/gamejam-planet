@@ -298,7 +298,8 @@ button {
 #card {
   position: absolute;
   right: clamp(12px, 2.4vw, 40px);
-  bottom: clamp(20px, 6vh, 70px);
+  /* Above whatever anybody is saying. */
+  bottom: clamp(96px, 19vh, 190px);
   display: flex;
   align-items: center;
   gap: 0.6em;
@@ -539,6 +540,9 @@ button {
 }
 .tag.on {
   opacity: 1;
+}
+.film .tag {
+  transition: none;
 }
 .tag.hot {
   background: var(--weave), #fff6c9;

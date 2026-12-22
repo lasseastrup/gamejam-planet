@@ -28,6 +28,12 @@ const NEAR = 2,
 export const zoomFor = (dist: number) => (Math.log(dist / NEAR) / Math.log(REACH)) * EDGE
 const distFor = (zoom: number) => NEAR * REACH ** (Math.min(zoom, EDGE) / EDGE)
 
+/** Pictures are composed for screens at least this wide, compared to their height. */
+export const NARROW = 1.15
+/** On anything narrower, see more above and below rather than cutting people's ears off. */
+const roomy = (fov: number, aspect: number, least = NARROW) =>
+  aspect >= least ? fov : (Math.atan(Math.tan((fov * Math.PI) / 360) * (least / aspect)) * 360) / Math.PI
+
 const X = new T.Vector3(1, 0, 0),
   Y = new T.Vector3(0, 1, 0),
   Z = new T.Vector3(0, 0, 1)
@@ -290,6 +296,9 @@ export class Rig {
 
     const h = this.here
     const size = L.size
+    const cam = this.game.stage.camera
+    // On a narrow screen: further off, and a wider lens.
+    const back = clamp(1.45 / cam.aspect, 1, 1.3)
     h.tilt.copy(L.lean).slerp(qa.identity(), this.far)
     // The map is always the same way up, whichever side of somebody you left from.
     h.heading = a + this.yaw.x
@@ -300,7 +309,7 @@ export class Rig {
       .applyQuaternion(L.view.root.quaternion)
       .add(L.position)
     h.centre.copy(va).lerp(this.wide.centre, this.far)
-    h.dist = Math.exp(lerp(Math.log(this.dist * size), Math.log(this.wide.dist), this.far))
+    h.dist = Math.exp(lerp(Math.log(this.dist * size), Math.log(this.wide.dist * back), this.far))
 
     let kick = 0
     const trip = this.trip
@@ -327,7 +336,6 @@ export class Rig {
     this.trauma = Math.max(0, this.trauma - dt * 1.3)
     const s = this.trauma ** 2,
       t = this.time * 22
-    const cam = this.game.stage.camera
     qa.copy(h.tilt).multiply(qb.setFromAxisAngle(Y, h.heading)).multiply(qb.setFromAxisAngle(X, -h.pitch))
     cam.quaternion
       .copy(qa)
@@ -336,7 +344,7 @@ export class Rig {
       .multiply(qb.setFromAxisAngle(X, wander(t, 2) * s * 0.035))
       .multiply(qb.setFromAxisAngle(Y, wander(t, 3) * s * 0.035))
     cam.position.copy(Z).multiplyScalar(h.dist).applyQuaternion(qa).add(h.centre)
-    cam.fov = fov + kick
+    cam.fov = roomy(fov + kick, cam.aspect, lerp(NARROW, 1.45 / back, this.far))
     const k = Math.tan((cam.fov * Math.PI) / 360) * h.dist
     cam.position.add(va.set(-this.shiftX.x * k * cam.aspect, -this.shiftY.x * k, 0).applyQuaternion(qa))
     const sky = this.above
@@ -344,7 +352,7 @@ export class Rig {
     if (sky && this.up > 0) {
       cam.position.lerp(sky.at, this.up)
       cam.quaternion.slerp(sky.q, this.up)
-      cam.fov = lerp(cam.fov, sky.fov, this.up)
+      cam.fov = lerp(cam.fov, roomy(sky.fov, cam.aspect), this.up)
     }
     cam.near = clamp(h.dist * 0.008, 0.012, 0.6)
     cam.far = 1600
@@ -372,7 +380,7 @@ export class Rig {
     cam.quaternion
       .multiply(qb.setFromAxisAngle(X, wander(t, 2) * s * 0.035))
       .multiply(qb.setFromAxisAngle(Y, wander(t, 3) * s * 0.035))
-    cam.fov = m.fov
+    cam.fov = roomy(m.fov, cam.aspect)
     cam.far = 9000
     cam.near = clamp(m.at.distanceTo(m.to) * 0.008, 0.015, 1.2)
     if (m.clip) [cam.near, cam.far] = m.clip

@@ -7,19 +7,20 @@ import type { Style } from '../audio/score'
 import { burst } from '../play/effects'
 import type { Trinket } from '../play/hand'
 import type { Place } from '../play/place'
+import { NARROW } from '../play/rig'
 import { Saucer } from '../play/saucer'
 import type { Pose } from '../play/track'
 import { drawing } from '../render/gifts'
 import { GlowStars } from '../render/glowstars'
 import { Marble } from '../render/marble'
 import type { Badge } from '../ui/badges'
-import { Guide } from '../ui/guide'
+import { Guide, short } from '../ui/guide'
 import { lonLat } from '../world/sculpt'
 import type { Company } from './company'
 import type { Director } from './director'
 import { GAP, six, song, swirl, together, type Stage } from './finale'
 import { FRONT, SEATS } from './line'
-import { lines, names } from './lines'
+import { lines } from './lines'
 import { Beyond } from './outside'
 import { pairOf, pairs, type Pair } from './pairs'
 import { everything, float, GOLD, presents, stickPlaster } from './presents'
@@ -79,6 +80,8 @@ export const turned = (at: T.Vector3, eye: T.Vector3, toward?: T.Vector3 | null,
 /** Turn somebody round, by letting the day do it. */
 export const turn = (p: Place, yaw: number, k = 1) => {
   const L = p.living
+  // Whoever has only just been put somewhere has the sun on the other side.
+  if (k === 1) L.turn()
   L.phase += (wrap(L.angle - yaw) / TAU) * k
   p.hold = mod(L.phase, 1)
 }
@@ -107,7 +110,7 @@ export class Evening {
   private wanted: string[] = []
   private taps = 0
   private boy: Saucer | null = null
-  private drift = 1.9
+  private drift = -0.4
 
   constructor(readonly s: Stage) {
     const { d, c, her, button: b } = s,
@@ -138,6 +141,9 @@ export class Evening {
     const button: Trinket = {
       id: 'button',
       title: 'The button',
+      get note() {
+        return self.night ? undefined : 'It still fits'
+      },
       position: b.group.position,
       living: {
         get size() {
@@ -265,20 +271,20 @@ export class Evening {
         this.next = q
       }
     }
-    const least = this.s.her.radius + 0.9 + b.living.size,
+    const least = this.sun.living.size + 0.5 + b.living.size,
       r = Math.hypot(goal.x, goal.z)
     if (r < least) goal.multiplyScalar(least / Math.max(r, 0.01)).setY(goal.y)
     if (r > EDGE) goal.multiplyScalar(EDGE / r).setY(goal.y)
     b.position.lerp(goal, ease(7, dt))
-    if (Math.hypot(b.position.x, b.position.z) - this.s.her.radius - b.living.size < Math.min(gap, 3.4))
-      this.next = this.sun
+    if (Math.hypot(b.position.x, b.position.z) - least < Math.min(gap, 2.6)) this.next = this.sun
     this.lull = 0
     if (!this.next || (this.hearts -= dt) > 0) return
     this.hearts = 0.42
     this.love(b, 1)
     this.love(this.next, 1)
   }
-  readonly sun: Body = { id: 'sun', position: new T.Vector3(), living: { size: 7.82 } }
+  /** Hair and all. */
+  readonly sun: Body = { id: 'sun', position: new T.Vector3(), living: { size: 11 } }
 
   /** Down again, wherever there is room. */
   private put(b: Body) {
@@ -298,7 +304,7 @@ export class Evening {
         shoved = true
       }
       const r = Math.hypot(at.x, at.z),
-        least = this.s.her.radius + 1.1 + b.living.size
+        least = this.sun.living.size + 0.8 + b.living.size
       if (r < least) {
         at.multiplyScalar((least + 0.02) / Math.max(r, 0.01))
         shoved = true
@@ -329,7 +335,7 @@ export class Evening {
         near = q
       }
     }
-    if (Math.hypot(at.x, at.z) - this.s.her.radius - b.living.size < Math.min(gap, 3.6)) near = this.sun
+    if (Math.hypot(at.x, at.z) - this.sun.living.size - b.living.size < Math.min(gap, 3.2)) near = this.sun
     if (near) this.d.runner.run(this.greet(b, near))
   }
 
@@ -390,7 +396,7 @@ export class Evening {
     const by = (id: string): Badge => id as Badge
     d.ui?.met(
       pair.id,
-      pair.who.map((id) => this.title(id)).join(' & '),
+      pair.who.map((id) => short[id]).join(' & '),
       `“${last.words.join(' ')}” ${met.length} of ${pairs.length}.`,
       pair.who.map(by),
     )
@@ -427,7 +433,7 @@ export class Evening {
         const o = saved(q)
         return Math.hypot(o.x - at.x, o.z - at.z) > q.living.size + r + 0.9
       })
-      if (free && Math.hypot(at.x, at.z) > this.s.her.radius + r + 1.4) return at
+      if (free && Math.hypot(at.x, at.z) > this.sun.living.size + r + 0.8) return at
     }
     return home.clone().setY(p.living.size + r + 1.4)
   }
@@ -452,9 +458,6 @@ export class Evening {
     p?.living.hop.kick(2.4)
     p?.living.face.express('delight')
   }
-  title(id: string) {
-    return id === 'sun' ? 'Aurora' : id === 'marble' ? 'Friend' : id === 'mo' ? names.M : this.s.P(id as Singer).living.who.title // prettier-ignore
-  }
   body(id: string): Body {
     return id === 'sun' ? this.sun : this.bodies.find((b) => b.id === id)!
   }
@@ -465,6 +468,7 @@ export class Evening {
       g = d.game
     const [a, b] = pair.who.map((id) => this.body(id)),
       both = [a, b]
+    this.tea = b === this.sun
     const kept = a.position.clone()
     if (again) a.position.copy(this.beside(b, a))
     const hidden = new Map<T.Object3D, boolean>()
@@ -504,11 +508,18 @@ export class Evening {
           far = across.length()
         across.divideScalar(far)
         const mid = a.position.clone().addScaledVector(across, (far + sb - sa) / 2)
-        const light = v.copy(mid).setY(0).normalize().negate()
+        const light = v
+          .copy(b === self.sun ? a.position : mid)
+          .setY(0)
+          .normalize()
+          .negate()
         const n = new T.Vector3(-across.z, 0, across.x)
         if (n.dot(light) < 0) n.negate()
-        n.multiplyScalar(0.86).addScaledVector(light, 0.5).normalize()
-        const D = ((far + sa + sb) / 2 / (Math.tan((fov * Math.PI) / 360) * g.stage.camera.aspect)) * 1.14 + Math.max(sa, sb) * 0.8 // prettier-ignore
+        // Never from behind her: there is a good deal of her.
+        n.multiplyScalar(0.86)
+          .addScaledVector(light, b === self.sun ? -0.06 : 0.5)
+          .normalize()
+        const D = ((far + sa + sb) / 2 / (Math.tan((fov * Math.PI) / 360) * Math.max(g.stage.camera.aspect, NARROW))) * 1.14 + Math.max(sa, sb) * 0.8 // prettier-ignore
         return {
           at: mid
             .clone()
@@ -597,12 +608,13 @@ export class Evening {
     this.lull = 0
   }
   private over = false
+  private tea = false
   private letGo() {
     if (this.over) this.bedtime()
     this.over = false
     // It goes on from wherever it is.
     const p = this.s.button.group.position
-    this.drift = Math.atan2(p.z, p.x)
+    this.drift = Math.atan2((p.z + 20) / 30, p.x / 54)
   }
   private bedtime() {
     const { d, s } = this,
@@ -664,8 +676,8 @@ export class Evening {
     her.u.uPuff.value = 1
     her.hop.kick(2)
     g.aurora.to = 1
-    g.stage.flash = 0.35
-    this.d.sound?.score.flourish('big')
+    d.runner.run(over(0.7, (k) => (g.stage.flash = 0.35 * (1 - k) ** 2)))
+    d.sound?.score.flourish('big')
     e?.whoosh({ from: 300, to: 2600, time: 0.9, gain: 0.4, attack: 0.05, room: 0.6 })
     for (const p of this.people) {
       p.living.face.asleep = false
@@ -712,7 +724,8 @@ export class Evening {
       if (!held && !g.rig.film) {
         this.drift += dt * 0.017
         const a = this.drift
-        v.set(Math.cos(a) * 67, 7 * Math.sin(a * 2 + 1), Math.sin(a) * 67)
+        // Under the table, so to speak, and never out of the picture.
+        v.set(Math.cos(a) * 54, 3 * Math.sin(a * 2 + 1) - 15, Math.sin(a) * 30 - 20)
         b.group.position.lerp(v, ease(1.1, dt))
         quat.setFromEuler(euler.set(0.3 * Math.sin(time * 0.21), time * 0.16, 0.24))
         b.group.quaternion.slerp(quat, ease(1.5, dt))
@@ -726,8 +739,9 @@ export class Evening {
           p.living.nod.identity()
           p.living.big = 1
         }
-        g.sun.blaze = 1
-        g.stage.shafts = 0.5
+        // Up close, over a cup of tea, she is not so bright.
+        g.sun.blaze = this.tea ? 0.1 : 1
+        g.stage.shafts = this.tea ? 0.25 : 0.5
       }
       this.filming = true
       return void (this.wide = false)
@@ -817,6 +831,7 @@ export class Evening {
 
   private *concert(): Beat {
     const { d, s } = this,
+      g = d.game,
       e = d.sound?.engine
     const n = d.flag('encore')
     if (n < 2) yield d.say(n ? 'c3' : 'c1')
@@ -838,19 +853,23 @@ export class Evening {
     }
     const marble = this.marble.position.clone()
     d.talk.scene++
+    g.hand.enabled = false
     if (this.marble.mesh.visible)
       d.runner.run(over(1.2, (k) => this.marble.position.lerpVectors(marble, v.set(-33, 5, -52), smooth(0, 1, k)))) // prettier-ignore
     yield fly(seat)
     yield 0.25
     d.talk.scene--
     yield song(s, () => soon(d, n ? 'c4' : 'c2', 0.1))
+    s.her.hair.to = 1
     this.after()
     d.mark('encore', n + 1)
     d.talk.scene++
     d.runner.run(
       over(1.2, (k) => this.marble.position.lerpVectors(v.set(-33, 5, -52), marble, smooth(0, 1, k))),
     )
+    g.hand.enabled = false
     yield fly((p) => from.get(p)!)
+    g.hand.enabled = true
     d.talk.scene--
   }
 
@@ -965,7 +984,8 @@ export class Evening {
     const wide = g.rig.far > 0.5,
       p = g.place,
       L = p.living
-    const far = wide ? g.rig.reach * 0.8 : g.rig.reach - L.size * 0.6
+    // Well in front of everybody: it is not often that anybody gets a parcel.
+    const far = wide ? g.rig.reach * 0.42 : g.rig.reach - L.size * 1.1
     const corner = (x: number, y: number) =>
       new T.Vector3(x, y, 0.5)
         .unproject(cam)
@@ -982,10 +1002,10 @@ export class Evening {
         p.dry(lon + (Math.random() - 0.5) * 0.7, clamp(lat - 0.1 + (Math.random() - 0.5) * 0.4, -1, 1)),
       )
     }
-    const spot = (o: T.Vector3) =>
-      wide
-        ? o.copy(g.saucer.position).addScaledVector(u.set(0, 1, 0).applyQuaternion(cam.quaternion), 6)
-        : L.ground.localToWorld(o.copy(dir).multiplyScalar(1.55))
+    const spot = (o: T.Vector3) => {
+      if (!wide) return L.ground.localToWorld(o.copy(dir).multiplyScalar(1.2).addScaledVector(p.gaze, 0.45))
+      return o.copy(corner(0.42, -0.24))
+    }
     let k = 0,
       leaving = 0
     const goal = new T.Vector3(),
@@ -1000,7 +1020,7 @@ export class Evening {
       else k = Math.min(1, k + dt / 1.15)
       goal.lerpVectors(from, spot(v), smooth(0, 1, k))
       if (leaving) goal.lerp(out(), smooth(0, 1, leaving))
-      boy.radius = wide ? 0.02 * g.rig.reach : 0.066 * L.size
+      boy.radius = (wide ? 0.055 : 0.04) * far
       boy.daylight(L.view.uniforms)
       up.set(0, 1, 0).applyQuaternion(cam.quaternion)
       facing.copy(cam.position).sub(boy.position).normalize().addScaledVector(up, -facing.dot(up)).normalize()
@@ -1017,6 +1037,8 @@ export class Evening {
     if (wide) {
       p.fillIn(t)
       g.hand.take(t, false)
+      for (let i = 0; i < 18; i++)
+        this.s.air.emit({ at: v.copy(boy.position).lerp(g.saucer.position, i / 18), kind: 'star', colour: i % 2 ? '#ffe08a' : '#ffffff', size: 0.5, life: 0.5 + i * 0.03, delay: i * 0.012 }) // prettier-ignore
     }
     burst(p, t.pos, { kind: ['star', 'puff'], n: 12, colour: ['#fff', '#ffe08a'], size: 0.03, speed: 0.4, up: 0.2, life: 0.7 }) // prettier-ignore
     yield 0.3
@@ -1115,7 +1137,7 @@ export class Evening {
       }
       // Somebody up there has had an idea.
       const n = presents.findIndex(([k]) => !d.flag(k))
-      if (n >= 0 && this.lull > 2 && since > 25 && c.out && rig.up < 0.1 && this.due(n, since)) {
+      if (n >= 0 && this.lull > 4 && since > 25 && c.out && rig.up < 0.1 && this.due(n, since)) {
         const [k, b] = presents[n]
         yield b(this)
         d.mark(k)

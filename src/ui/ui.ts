@@ -288,7 +288,7 @@ export class UI implements Part {
   private trinket(on: boolean) {
     const g = this.game,
       h0 = g.hand.hover
-    const what = on && !g.hand.tow && h0.kind === 'trinket' ? h0.what : null
+    const what = on && g.hand.enabled && !g.hand.tow && h0.kind === 'trinket' ? h0.what : null
     this.other.classList.toggle('on', !!what)
     if (!what) return
     if (!this.other.isConnected) this.root.append(this.other)

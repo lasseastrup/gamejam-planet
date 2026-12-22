@@ -35,7 +35,8 @@ const total = Object.keys(items).length + mods.length
 const isMod = (id: string): id is Mod => id in products
 const pairIn = (id: string) => pairs.find((p) => p.id === id)
 const portraitOf = (id: string) => (id === 'electric' ? 'thunder' : id)
-const short: Record<Body, string> = {
+/** What people call each other. */
+export const short: Record<Body, string> = {
   bram: names.B,
   lagoon: names.L,
   honey: names.H,
