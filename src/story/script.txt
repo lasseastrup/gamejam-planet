@@ -255,3 +255,81 @@ x7|M|happy|I've put the kettle on. I haven't got a kettle. It's a nice thing to 
 x8|M|calm|Do they always look at you like that?|[quietly fascinated] Do they always look at you like that?
 x9|M|shy|That's your field guide. I've been colouring it in.|[shy, proud] That's your field guide. I've been colouring it in.
 x10|M|delight|Ooh. Send me one of those.|[wistful, trying to sound casual] Ooh. Send me one of those.
+# --- Who is next to whom
+y1a|L|curious|Have we met?|[dreamy, polite] Have we met?
+y1b|B|tender|This morning, dear. And yesterday.|[fond, patient] This morning, dear. And yesterday.
+y2a|H|smug|Sugar, there's a sheep on your chin.|[southern diva, confiding] Sugar, there's a sheep on your chin.
+y2b|B|happy|Yes. That's Keith.|[proud, matter of fact] Yes. That's Keith.
+y3a|B|happy|Lovely and quiet, isn't it?|[contented sigh] Lovely and quiet, isn't it?
+y3b|F|calm|It was.|[deep, dry] It was.
+y4a|R|delight|Do you hear that? Applause!|[theatrical, thrilled] Do you hear that? Applause!
+y4b|B|shy|That's the trees, dear. It's windy.|[gently, apologetic] That's the trees, dear. It's windy.
+y5a|M|shy|Shall I ring you?|[eager, shy] Shall I ring you?
+y5b|B|curious|You're right here, Mo.|[puzzled, kind] You're right here, Mo.
+y5c|M|tender|I know. ...Shall I, though?|[small, hopeful] I know. [pause] Shall I, though?
+y6a|H|happy|Could I borrow a cup of water, sugar?|[southern diva, neighbourly] Could I borrow a cup of water, sugar?
+y6b|L|happy|Have two. I keep finding more.|[dreamy, generous] Have two. I keep finding more.
+y7a|L|surprise|Ooh! My fish are skating.|[delighted, surprised] Ooh! My fish are skating.
+y7b|F|shy|...Sorry.|[deep, sheepish] Sorry.
+y7c|L|delight|No, no. They love it.|[reassuring, happy] No, no. They love it.
+y8a|R|smug|You're glowing, darling.|[theatrical, admiring] You're glowing, darling.
+y8b|L|happy|That's the jellyfish.|[dreamy, helpful] That's the jellyfish.
+y9a|L|surprise|Mo! Everything's going up and down!|[alarmed, thrilled] Mo! Everything's going up and down!
+y9b|M|happy|That's me. I'm a moon. It's sort of the job.|[modest, proud] That's me. I'm a moon. It's sort of the job.
+y10a|H|smug|Come here and get warm, you big snowball.|[southern diva, affectionate] Come here and get warm, you big snowball.
+y10b|F|calm|I'm fine. ...Bit closer.|[deep, gruff] I'm fine. [long pause] [quietly] Bit closer.
+y11a|R|cross|There is only room here for one star.|[theatrical, haughty] There is only room here for one star.
+y11b|H|smug|She's over there, sugar.|[southern diva, dry, sweet] She's over there, sugar.
+y12a|H|smug|Ten thousand years, and you never called.|[southern diva, mock hurt] Ten thousand years, and you never called.
+y12b|M|cross|I called every day!|[indignant] I called every day!
+y12c|H|happy|Well. Call louder.|[southern diva, unbothered] Well. Call louder.
+y13a|R|curious|Say something, Frost. Anything!|[theatrical, pleading] Say something, Frost. Anything!
+y13b|F|calm|Hat.|[deep, after careful thought] Hat.
+y13c|R|calm|...Riveting.|[theatrical, deadpan] Riveting.
+y14a|F|calm|Small.|[deep, kind] Small.
+y14b|M|calm|Big.|[bright, matter of fact] Big.
+y14c|F|tender|Good.|[deep, satisfied] Good.
+y15a|R|smug|I shall need a bigger dressing room.|[theatrical, grand] I shall need a bigger dressing room.
+y15b|M|calm|You're a planet.|[patient, flat] You're a planet.
+y15c|R|calm|A bigger planet, then.|[theatrical, reasonable] A bigger planet, then.
+y16a|B|bliss|Ooh, that is nice. I can feel it in my daisies.|[basking, blissful] Ooh, that is nice. I can feel it in my daisies.
+y17a|L|curious|I've gone all steamy.|[dreamy, giggling] I've gone all steamy.
+y18a|H|smug|Now that is what I call a tan.|[southern diva, luxuriating] Now that is what I call a tan.
+y19a|F|bliss|Nice. ...Drip.|[deep, content] Nice. [long pause] [flat] Drip.
+y20a|R|bliss|My light! At last!|[theatrical, ecstatic] My light! At last!
+y20b|A|tender|It's everybody's, dear.|[warm, amused] It's everybody's, dear.
+y21a|M|shy|I'm sorry about the button.|[tiny, ashamed] I'm sorry about the button.
+y21b|A|tender|What button?|[warm, very kind] What button?
+y22a|F|tender|Good listener.|[deep, sincerely moved] Good listener.
+# --- Presents
+p1|G|curious|Does that hurt?|[a giant, very gentle, concerned] Does that hurt?
+p2|G|tender|There. All better.|[a giant, soothing] There. All better.
+p3|B|delight|Oh, how kind. It's got stars on.|[touched, delighted] Oh, how kind. It's got stars on!
+p4|G|happy|I found you a friend.|[a giant, whispering, pleased] I found you a friend.
+p5|B|curious|How do you do?|[very polite, a little formal] How do you do?
+p6|H|smug|Not much of a talker, is she?|[southern diva, aside] Not much of a talker, is she?
+p7|F|tender|I like them.|[deep, sincere] I like them.
+p8|G|happy|This one floats.|[a giant, proud, whispering] This one floats.
+p9|L|surprise|It's looking at me!|[thrilled, breathless] It's looking at me!
+p10|R|delight|It squeaks! It squeaks in TUNE!|[theatrical, overjoyed] It squeaks! It squeaks in TUNE!
+p11|G|tender|For when it gets dark.|[a giant, tender, whispering] For when it gets dark.
+p12|A|smug|I'll pretend I didn't hear that.|[warm, amused, mock offended] I'll pretend I didn't hear that.
+p13|G|shy|I drew you.|[a giant, bashful] I drew you.
+p14|M|tender|That's everybody. ...That's everybody, and me.|[soft, reading] That's everybody. [long pause] [voice breaking, happy] That's everybody, and me.
+p15|B|delight|Look! I've got my plaster on!|[thrilled] Look! I've got my plaster on!
+# --- The band
+c1|M|happy|Places, everybody! From the top!|[bright, clapping hands] Places, everybody! From the top!
+c2|A|delight|Again! Again!|[warm, childlike joy] Again! Again!
+c3|R|smug|Again? ...Oh, go on, then.|[theatrical, pretending to be reluctant] Again? [pause] Oh, go on, then.
+c4|B|bliss|I shall never get tired of that.|[contented, moved] I shall never get tired of that.
+# --- Nothing in particular
+i1|A|curious|Did I miss anything?|[warm, innocent] Did I miss anything?
+i2|M|calm|Nothing to report.|[deadpan, very fond] Nothing to report.
+i3|L|curious|What were we doing? ...Oh, yes. Nothing.|[dreamy] What were we doing? [pause] [happily] Oh, yes. Nothing.
+i4|B|curious|I had a dream there was a drill. ...Silly, really.|[musing] I had a dream there was a drill. [pause] [chuckles] Silly, really.
+i5|M|shy|...Very silly.|[guilty, quickly] Very silly.
+i6|F|bliss|Warm.|[deep, deeply content] Warm.
+i7|H|smug|Is it bright in here, or is it just me? ...It's me.|[southern diva] Is it bright in here, or is it just me? [pause] [satisfied] It's me.
+i8|R|smug|I always said there was somebody up there. I said it in my sleep.|[theatrical, triumphant] I always said there was somebody up there. I said it in my sleep.
+i9|M|happy|Four million of them, and they all want tea.|[flustered, happy] Four million of them, and they all want tea.
+i10|A|tender|Stay as long as you like. I'm not going anywhere.|[warm, tender, vast] Stay as long as you like. I'm not going anywhere.
