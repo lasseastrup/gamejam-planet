@@ -1,0 +1,432 @@
+/**
+ * The new game, as people will get it: the built page, real clicks, real keys, and one very patient robot.
+ * Run `npm run build` first. Parts can be asked for by name: `node tests/browser.mjs story hole`.
+ */
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { preview } from 'vite'
+
+const server = await preview({ preview: { host: '127.0.0.1', port: Number(process.env.PORT ?? 4174) } })
+const url = server.resolvedUrls.local[0]
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM,
+  args: ['--enable-unsafe-swiftshader'],
+})
+const KEY = 'pocket-industries-2'
+const everybody = ['bram', 'lagoon', 'honey', 'frost', 'rose', 'mo']
+
+/** The first evening after the story, with most people already introduced. */
+const evening = (extra = {}) => {
+  const done =
+    'lid dawn wake neighbours hair beat song map been-lagoon air tongue whales light lsong been-honey sip lush jelly hsong been-frost frozen warm thanks bighat friends fsong been-rose peek gifts frog top rose honey lagoon inline hole found office carried home fromthetop awake label giant outside sting guided evening encore skyward orders plaster friend duck stars picture'
+  const seat = (a) => [Math.sin(a) * 32, 0, -Math.cos(a) * 32]
+  return {
+    v: 2,
+    colour: '#ffb52e',
+    chapter: 'free',
+    found: ['sheep', 'cow', 'tree', 'flower', 'rock', 'cottage', 'fish', 'shell', 'camel', 'cloud'],
+    mods: [],
+    flags: { ...Object.fromEntries(done.split(' ').map((k) => [k, 1])), base: 15, seenFound: 10 },
+    things: {},
+    taken: {},
+    moon: [-0.1, 0, -1],
+    moved: {
+      bram: seat(0),
+      lagoon: seat(-0.92),
+      honey: seat(0.92),
+      frost: seat(-0.46),
+      rose: seat(0.46),
+      mo: [7.1, -0.3, -30.3],
+    },
+    options: { tier: 'auto', music: 0.8, things: 0.8, voices: 1, subtitles: true, big: false, calm: false },
+    played: 0,
+    ...extra,
+  }
+}
+
+const errors = []
+async function open({ save, query = '&still&silent', width = 960, height = 540, worlds = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, acceptDownloads: true })
+  const page = await context.newPage()
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message))
+  page.on('console', (m) => {
+    // This browser draws everything with the processor, and says so.
+    if (m.type() === 'error' && !/KHR_parallel_shader_compile/.test(m.text())) errors.push(m.text())
+  })
+  if (save)
+    await page.addInitScript(
+      ([k, s]) => localStorage.getItem(k) ?? localStorage.setItem(k, JSON.stringify(s)),
+      [KEY, save],
+    )
+  await page.goto(url + '?dev&tier=A&sky=256' + query)
+  await ready(page)
+  if (worlds)
+    await page.evaluate(async (ids) => {
+      for (const id of ids) window.c.furnish(await window.g.bring(id))
+    }, everybody)
+  return page
+}
+async function ready(page) {
+  await page.waitForFunction('window.ready', null, { timeout: 90000 })
+  await page.evaluate(() => {
+    window.g.steady = true
+    window.heard = []
+    window.g.on('line', ({ id }) => window.heard.push(id))
+  })
+}
+/** Move the game along by this many thirtieths of a second. */
+const steps = (page, n) =>
+  page.evaluate((n) => {
+    for (let i = 0; i < n; i++) window.g.step(1 / 30)
+  }, n)
+/** Move it along until something is true. */
+async function until(page, what, seconds = 60) {
+  for (let t = 0; t < seconds; t += 0.5) {
+    if (
+      await page.evaluate((what) => {
+        const f = new Function('g', 'c', 'd', 'return ' + what)
+        for (let i = 0; i < 15; i++) {
+          if (f(window.g, window.c, window.d)) return true
+          window.g.step(1 / 30)
+        }
+        return false
+      }, what)
+    )
+      return
+    // Let the page do whatever pages do.
+    await page.waitForTimeout(4)
+  }
+  assert.fail(
+    `never happened: ${what}\nlast heard: ${await page.evaluate(() => window.heard.slice(-6).join())}`,
+  )
+}
+/** Where something is on the screen. */
+const where = (page, what) =>
+  page.evaluate((what) => {
+    const v = new Function('g', 'c', 'd', 'return ' + what)(window.g, window.c, window.d).clone()
+    v.project(window.g.stage.camera)
+    return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]
+  }, what)
+const saved = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY)
+const calm = 'c.evening && g.stage.fade < 0.01 && g.rig.far > 0.95 && !g.rig.travelling && !g.rig.film'
+
+/** The first two minutes, done the way somebody would do them. */
+async function opening() {
+  const page = await open()
+  assert.equal(await page.locator('#go').innerText(), 'Clock in')
+  await page.click('#go')
+  await until(page, "d.asking?.text === 'badge'")
+  await page.locator('#old .swatches button').nth(3).click()
+  await until(page, "d.asking?.text === 'fly'")
+  const colour = await page.evaluate(() => window.g.save.colour)
+  for (let i = 0; i < 40; i++) {
+    await page.mouse.move(480 + 200 * Math.cos(i / 3), 270 + 120 * Math.sin(i / 3))
+    await steps(page, 4)
+  }
+  await until(page, "d.asking?.text === 'crate' && !g.rig.travelling")
+  await steps(page, 60)
+  // Press, hold, and it is a drill.
+  const crate = "g.place.things.find((t) => t.id === 'crate')"
+  await page.mouse.move(...(await where(page, `g.place.living.ground.localToWorld(${crate}.pos.clone())`)))
+  await steps(page, 6)
+  await page.mouse.down()
+  await steps(page, 8)
+  await until(page, "g.hand.held?.id === 'drill'", 3)
+  await until(page, "d.asking?.text === 'nose'")
+  const at = await where(
+    page,
+    `(() => {
+      const y = g.place.living.who.face.nose.y
+      return g.place.living.ground.localToWorld(
+        g.place.position.clone().set(0, Math.sin(y), Math.cos(y)).multiplyScalar(1.06),
+      )
+    })()`,
+  )
+  await page.mouse.move(at[0], at[1], { steps: 6 })
+  await steps(page, 40)
+  await page.mouse.up()
+  await until(page, "window.heard.includes('ow1')", 40)
+  // And that is the end of version one.
+  await until(page, "g.save.chapter === 'bram'", 60)
+  assert.equal((await saved(page)).colour, colour)
+  await page.reload()
+  await ready(page)
+  assert.equal(await page.locator('#go').innerText(), 'Carry on')
+  await page.click('#go')
+  await until(page, "d.asking?.text === 'whatever that is off his eyelid'")
+  await page.context().close()
+  console.log('Clocking in, drilling, apologising and carrying on passed')
+}
+
+/** Everything that can be opened, with a mouse, a keyboard and a gamepad. */
+async function panels() {
+  const page = await open({ save: evening(), worlds: true })
+  await page.click('#go')
+  await until(page, calm)
+  await steps(page, 30)
+
+  // The field guide.
+  await page.keyboard.press('g')
+  await page.locator('.book').waitFor()
+  assert.ok((await page.locator('.book .tab').count()) >= 5)
+  for (const tab of await page.locator('.book .tab').all()) await tab.click()
+  await page.keyboard.press('Escape')
+  await page.locator('.book').waitFor({ state: 'detached' })
+
+  // A card for something new opens the book at the right page.
+  await page.evaluate(() => {
+    window.g.save.found.push('gnome')
+    window.controls.ui.discovered('gnome')
+  })
+  await steps(page, 40)
+  await page.getByText('Garden Gnome').first().click()
+  await page.locator('.book').waitFor()
+  assert.match(await page.locator('.book').innerText(), /Fishing for compliments/)
+  await page.locator('.book .shut').click()
+  await page.locator('.book').waitFor({ state: 'detached' })
+
+  // Settings are kept.
+  await page.keyboard.press('Escape')
+  const care = page.locator('#desk')
+  await care.getByText('Care instructions').waitFor()
+  await care.getByText('Bigger words').click()
+  await care.getByText('Calm').click()
+  await care.getByText('Carry on').click()
+  await steps(page, 2)
+  let s = await saved(page)
+  if (!s.options.big) {
+    await page.evaluate(() => window.g.keep())
+    s = await saved(page)
+  }
+  assert.equal(s.options.big, true)
+  assert.equal(s.options.calm, true)
+
+  // A picture of everybody, to keep and to send.
+  await page.keyboard.press('p')
+  await page.locator('.finder .shutter').waitFor()
+  await steps(page, 10)
+  await page.keyboard.press('Space')
+  await page.evaluate(() => {
+    window.g.draw(1 / 60)
+    window.g.develop?.(window.g.stage.renderer.domElement)
+    window.g.develop = null
+  })
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('.result').getByText('Keep it').click(),
+  ])
+  assert.match(file.suggestedFilename(), /^postcard-.+\.jpg$/)
+  await page.locator('.result').getByText('Post it to Mo').click()
+  await page.waitForTimeout(800)
+  await page.keyboard.press('Escape')
+  await steps(page, 60)
+  assert.equal(await page.evaluate(() => window.g.save.album.length > 0), true)
+
+  // There and back with the map.
+  await page.evaluate(() => window.g.visit(window.g.places.get('bram')))
+  await until(page, '!g.rig.travelling && g.rig.far < 0.05', 20)
+  await page.keyboard.press('m')
+  await until(page, calm, 20)
+
+  // The same again, from the sofa.
+  await page.evaluate(() => {
+    window.pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) } // prettier-ignore
+    navigator.getGamepads = () => [window.pad]
+  })
+  const press = async (i) => {
+    await page.evaluate((i) => (window.pad.buttons[i] = { pressed: true, value: 1 }), i)
+    await steps(page, 2)
+    await page.evaluate((i) => (window.pad.buttons[i] = { pressed: false, value: 0 }), i)
+    await steps(page, 2)
+  }
+  await press(9)
+  await care.getByText('Care instructions').waitFor()
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Carry on')
+  await press(12)
+  assert.notEqual(await page.evaluate(() => document.activeElement.textContent), 'Carry on')
+  await press(13)
+  await press(0)
+  await page.locator('#desk').getByText('Care instructions').waitFor({ state: 'detached' })
+  await press(3)
+  await page.locator('.book').waitFor()
+  await press(1)
+  await page.locator('.book').waitFor({ state: 'detached' })
+
+  // Start again: asked twice, the settings stay, and so does the game it all came from.
+  await page.evaluate(() => localStorage.setItem('pocket-industries.save.v1', 'mine'))
+  await page.keyboard.press('Escape')
+  await care.getByText('Start again').click()
+  await Promise.all([page.waitForNavigation(), care.getByText('Really?').click()])
+  await ready(page)
+  assert.equal(await page.locator('#go').innerText(), 'Clock in')
+  s = await saved(page)
+  assert.equal(s.chapter, '')
+  assert.equal(s.options.calm, true)
+  assert.equal(await page.evaluate(() => localStorage.getItem('pocket-industries.save.v1')), 'mine')
+  await page.context().close()
+  console.log('Guide, cards, settings, postcards, map, gamepad and starting again passed')
+}
+
+/** With the sound on, and nobody turning the handle. */
+async function sound() {
+  const page = await open({ save: evening(), query: '', width: 480, height: 270 })
+  await page.click('#go')
+  await page.waitForFunction(() => window.sound.ready && window.g.time > 2, null, { timeout: 60000 })
+  const now = () =>
+    page.evaluate(() => [window.sound.engine.ctx.state, window.g.time, window.g.song.position])
+  const a = await now()
+  assert.equal(a[0], 'running')
+  await page.waitForTimeout(1500)
+  const b = await now()
+  assert.ok(b[1] > a[1] && b[2] > a[2])
+  // The game waits while somebody is reading the label, if anybody was in the middle of something.
+  await page.evaluate(() => {
+    window.controls.desk.busy = () => true
+    window.controls.act('options')
+  })
+  await page.waitForFunction(() => window.sound.engine.ctx.state === 'suspended')
+  const c = await now()
+  await page.waitForTimeout(600)
+  assert.equal((await now())[1], c[1])
+  await page.keyboard.press('Escape')
+  await page.waitForFunction((t) => window.sound.engine.ctx.state === 'running' && window.g.time > t, c[1])
+  // Holding the space bar hurries a scene along.
+  await page.evaluate(() => {
+    window.d.talk.scene++
+  })
+  await page.evaluate(() => document.activeElement.blur())
+  await page.keyboard.down('Space')
+  await page.waitForFunction(() => window.g.rush > 1, null, { timeout: 20000 })
+  await page.keyboard.up('Space')
+  await page.waitForFunction(() => window.g.rush === 1, null, { timeout: 20000 })
+  await page.context().close()
+  console.log('Sound, pausing and hurrying passed')
+}
+
+/** Through the lining, into the game all this grew out of, and home again. */
+async function hole() {
+  const page = await open({ save: evening(), worlds: true, query: '&still&silent' })
+  await page.click('#go')
+  await until(page, calm)
+  await Promise.all([
+    page.waitForURL(/classic/, { timeout: 90000 }),
+    (async () => {
+      await page.evaluate(() => window.c.evening.hole.tap())
+      for (let i = 0; i < 80; i++)
+        if (
+          !(await page
+            .evaluate(() => {
+              for (let i = 0; i < 10; i++) window.g.step(1 / 30)
+              return true
+            })
+            .catch(() => false))
+        )
+          break
+    })(),
+  ])
+  // It is the same planet, in the same place, and it is the real thing.
+  await page.locator('#boot').waitFor({ state: 'hidden', timeout: 60000 })
+  const [mine, theirs] = await page.evaluate(() => {
+    const css = document.documentElement.style
+    const img = document.querySelector('#arrival img')
+    return [
+      img && [parseFloat(img.style.width) * 0.73544, parseFloat(img.style.top)],
+      [parseFloat(css.getPropertyValue('--diameter')), parseFloat(css.getPropertyValue('--center'))],
+    ]
+  })
+  if (mine) for (const i of [0, 1]) assert.ok(Math.abs(mine[i] - theirs[i]) < 1, `${mine} and ${theirs}`)
+  await page.locator('#arrival').waitFor({ state: 'detached' })
+  await page.locator('[data-do="tool-hub"]:visible').first().click()
+  // Somebody has been watching.
+  await page.locator('#wayback').click()
+  await page.waitForURL((u) => !/classic/.test(u.pathname))
+  await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).flags.through === 1, KEY)
+  assert.ok(await page.evaluate(() => !!localStorage.getItem('pocket-industries.save.v1')))
+  await page.context().close()
+  console.log('Through the hole and back passed')
+}
+
+/** The whole story, by somebody who gives up and comes back at the start of every chapter. */
+async function story() {
+  const page = await open({ width: 480, height: 270 })
+  await page.click('#go')
+  const robot = () =>
+    page.evaluate(() => {
+      window.bot = { of: null, at: 0 }
+      window.turn = (n) => {
+        const { g, d, bot } = window
+        const chapter = g.save.chapter
+        for (let i = 0; i < n; i++) {
+          g.step(1 / 20)
+          const a = d.asking
+          if (a !== bot.of) {
+            bot.of = a
+            bot.at = g.time + 1.2
+          }
+          if (a && g.time > bot.at) {
+            bot.at = g.time + 0.8
+            a.solve?.()
+          }
+          if (g.save.chapter !== chapter) break
+        }
+        return [g.save.chapter, g.time, window.heard.at(-1), a_(d)]
+      }
+      const a_ = (d) => d.asking?.text
+    })
+  await robot()
+  const chapters = ['']
+  const said = new Set()
+  let total = 0,
+    stuck = 0,
+    last = ''
+  for (;;) {
+    const [chapter, time, line, asked] = await page.evaluate(() => window.turn(80))
+    const sign = line + asked
+    stuck = sign === last ? stuck + 1 : 0
+    last = sign
+    assert.ok(stuck < 60, `nothing has happened in "${chapter}" since ${line}; asked for ${asked}`)
+    if (chapter !== chapters.at(-1)) {
+      chapters.push(chapter)
+      total += time
+      for (const id of await page.evaluate(() => window.heard)) said.add(id)
+      if (chapter === 'free') break
+      await page.evaluate(() => window.g.keep())
+      await page.reload()
+      await ready(page)
+      await page.click('#go')
+      await robot()
+      // The clock is running fast, and making worlds is not.
+      await page.waitForFunction((n) => window.g.places.size === n, everybody.length, { timeout: 60000 })
+    }
+    await page.waitForTimeout(1)
+  }
+  assert.deepEqual(
+    chapters.filter((c) => c),
+    ['bram', 'lagoon', 'honey', 'frost', 'rose', 'line', 'mo', 'finale', 'free'],
+  )
+  assert.ok(said.size > 150, said.size + ' lines')
+  await until(page, 'c.evening', 60)
+  await page.context().close()
+  console.log(`The whole story passed: ${Math.round(total / 60)} minutes, ${said.size} lines`)
+}
+
+const parts = { opening, panels, sound, hole, story }
+const wanted = process.argv.slice(2)
+let failed = 0
+/** Two at a time: the long one, and everything else. */
+const queue = async (names) => {
+  for (const n of names) {
+    if (wanted.length && !wanted.includes(n)) continue
+    try {
+      await parts[n]()
+    } catch (e) {
+      failed++
+      console.error(`${n} failed:`, e)
+    }
+  }
+}
+await Promise.all([queue(['story']), queue(['opening', 'panels', 'sound', 'hole'])])
+await browser.close()
+await new Promise((r) => server.httpServer.close(r))
+if (errors.length) console.error('Errors on the page:\n' + [...new Set(errors)].slice(0, 6).join('\n'))
+process.exit(failed || errors.length ? 1 : 0)

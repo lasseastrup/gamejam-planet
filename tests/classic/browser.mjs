@@ -20,7 +20,7 @@ async function open(width, height, touch = false, saved) {
       const key = 'pocket-industries.save.v1'
       if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(game))
     }, saved)
-  await page.goto(url)
+  await page.goto(url + 'classic.html')
   await page.locator('#boot').waitFor({ state: 'hidden' })
   return page
 }
