@@ -75,6 +75,8 @@ export function paintSky(renderer: T.WebGLRenderer, size: number): T.CubeTexture
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
     magFilter: T.LinearFilter,
+    // Nothing is in front of anything. Without saying so, this costs half as much again.
+    depthBuffer: false,
   })
   const material = new T.ShaderMaterial({
     vertexShader:

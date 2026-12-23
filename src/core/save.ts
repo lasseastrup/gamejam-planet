@@ -33,6 +33,8 @@ export interface Save {
   options: Options
   /** The best picture this computer has turned out to manage. */
   rated?: TierName
+  /** How often the browser has thrown somebody out for bringing this much. */
+  fell?: Partial<Record<TierName, number>>
   played: number
   /** Where it has rained on Honey. */
   rain?: string
@@ -105,13 +107,15 @@ function makeRoom() {
   if (least) localStorage.removeItem(least)
   return !!least
 }
+/** What has to do with where all this is running, and not with who is playing. */
+const here = (s: Save) => ({ options: s.options, rated: s.rated, fell: s.fell })
 /** Start again, but keep the volume where it was. */
 export function newGame(old: Save): Save {
-  return { ...blank(), options: old.options, rated: old.rated }
+  return { ...blank(), ...here(old) }
 }
 /** How it was, just before something. How it is now is looked after in the meantime. */
 export function before(now: Save, was: Partial<Save>, until?: string): Save {
   return { ...newGame(now), ...was, kept: now.kept ?? now, until }
 }
 /** And home again. Nothing has moved, apart from the volume. */
-export const home = (s: Save): Save => (s.kept ? { ...s.kept, options: s.options, rated: s.rated } : s)
+export const home = (s: Save): Save => (s.kept ? { ...s.kept, ...here(s) } : s)

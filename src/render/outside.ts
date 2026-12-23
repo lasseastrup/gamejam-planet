@@ -529,8 +529,8 @@ export class Outside {
 
   /** Where everybody lives: round and round, like cream in coffee. */
   private *places(tier: Tier): Generator<void, Spot[]> {
-    const near = { A: 280, AA: 420, AAA: 700, AAAA: 1050, AAAAA: 1500 }[tier.name],
-      all = near + { A: 200, AA: 500, AAA: 1300, AAAA: 2600, AAAAA: 4500 }[tier.name]
+    const near = { A: 280, AA: 420, AAA: 700, AAAA: 1050, AAAAA: 1500 }[tier.crowd],
+      all = near + { A: 200, AA: 500, AAA: 1300, AAAA: 2600, AAAAA: 4500 }[tier.crowd]
     const list: Spot[] = []
     // Who else lives round here? Nobody wants to look round in the whole world for that.
     const block = 18200,

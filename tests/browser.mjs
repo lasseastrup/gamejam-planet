@@ -489,6 +489,67 @@ async function dark(keeps = true) {
   console.log('Losing the graphics card, and carrying on without a fuss, passed')
 }
 
+/** A phone throws somebody out for bringing too much, and says nothing. It must not happen again the next time. */
+async function thrown() {
+  const save = evening({ played: 3700 })
+  save.options.tier = 'AAAAA'
+  // Half the size of a real one, because of who has to draw it here.
+  const context = await browser.newContext({
+    viewport: { width: 201, height: 437 },
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true,
+  })
+  await context.addInitScript(
+    ([k, s]) => localStorage.getItem(k) ?? localStorage.setItem(k, JSON.stringify(s)),
+    [KEY, save],
+  )
+  const come = async () => {
+    const page = await context.newPage()
+    page.on('pageerror', (e) => errors.push(e.stack ?? e.message))
+    await page.goto(url + '?dev&still&silent&sky=256')
+    await ready(page)
+    return page
+  }
+  const now = (page) =>
+    page.evaluate(() => {
+      const { wish, tier } = window.g
+      return [wish, tier.name, document.querySelector('.excuse')?.textContent ?? '']
+    })
+  // Somebody insists, and gets it, without the parts that no phone can carry.
+  const first = await come()
+  assert.deepEqual(await now(first), ['AAAAA', 'AAAAA', ''])
+  assert.ok(await first.evaluate(() => window.g.tier.sky <= 1024 && window.g.stage.width <= 402))
+  // Another one next to it is not a reason to think that anything is wrong.
+  const second = await come()
+  assert.deepEqual(await now(second), ['AAAAA', 'AAAAA', ''])
+  await second.close()
+  const mine = (k) => JSON.parse(localStorage.getItem(k))?.tab === sessionStorage.getItem(k)
+  await first.waitForFunction(mine, KEY + '-here')
+  const gone = first.waitForEvent('crash')
+  const wire = await context.newCDPSession(first)
+  wire.send('Page.crash').catch(() => {})
+  await gone
+  const third = await come()
+  const [wish, tier, excuse] = await now(third)
+  assert.deepEqual([wish, tier], ['auto', 'A'])
+  assert.match(excuse, /a bit much for this phone last time, so here is a lighter one.*where you left it/)
+  assert.deepEqual((await saved(third)).found, save.found)
+  await third.locator('.door').getByText('Settings').tap()
+  await third.locator('[data-t="AAAAA"]').tap()
+  assert.match(await third.locator('.blurb').innerText(), /crazy phones\. It was a bit much last time\./)
+  await third.locator('[data-t="auto"]').tap()
+  await third.locator('#desk').getByText('Carry on').tap()
+  // Leaving through the door is fine, and nobody needs to hear about it for ever.
+  await third.reload()
+  await ready(third)
+  assert.deepEqual(await now(third), ['auto', 'A', ''])
+  await third.locator('#go').tap()
+  await until(third, 'c.evening && g.stage.fade < 0.01', 60)
+  await context.close()
+  console.log('Being thrown out by a phone, and coming back with less, passed')
+}
+
 /** Somebody who does as they are asked, and not a moment sooner. */
 const robot = (page) =>
   page.evaluate(() => {
@@ -635,7 +696,7 @@ async function story() {
   console.log(`The whole story passed: ${Math.round(total / 60)} minutes, ${said.size} lines`)
 }
 
-const parts = { opening, door, panels, album, sound, hole, dark, story }
+const parts = { opening, door, panels, album, sound, hole, dark, thrown, story }
 const wanted = process.argv.slice(2)
 let failed = 0
 /** Two at a time: the long one, and everything else. */
@@ -650,7 +711,10 @@ const queue = async (names) => {
     }
   }
 }
-await Promise.all([queue(['story']), queue(['opening', 'door', 'panels', 'album', 'sound', 'hole', 'dark'])])
+await Promise.all([
+  queue(['story']),
+  queue(['opening', 'door', 'panels', 'album', 'sound', 'hole', 'dark', 'thrown']),
+])
 await browser.close()
 await new Promise((r) => server.httpServer.close(r))
 if (errors.length) console.error('Errors on the page:\n' + [...new Set(errors)].slice(0, 6).join('\n'))

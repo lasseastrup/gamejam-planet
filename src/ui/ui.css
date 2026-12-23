@@ -553,6 +553,14 @@ button {
   }
 }
 
+/* Why it does not look the way it did. */
+#boot > .excuse {
+  max-width: min(84vw, 30em);
+  margin-top: 0.8em;
+  font-size: 0.58em;
+  line-height: 1.35;
+  text-wrap: balance;
+}
 /* The front door, for anybody who has been here before. */
 #boot > .plain {
   margin-top: 0.3em;
@@ -606,6 +614,13 @@ button {
 #boot .door .sum {
   font-size: 0.82em;
   opacity: 0.75;
+}
+#boot .door .excuse {
+  max-width: 30em;
+  margin-top: 0.6em;
+  font-size: 0.82em;
+  text-align: center;
+  text-wrap: balance;
 }
 #boot .door .row {
   display: flex;

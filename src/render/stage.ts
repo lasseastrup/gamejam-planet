@@ -541,6 +541,7 @@ export class Stage {
       Math.min(
         this.tier.pixelRatio,
         (globalThis.devicePixelRatio || 1) * (this.tier.name === 'AAAAA' ? 1.25 : 1),
+        Math.sqrt((this.tier.most * 1e6) / (w * h)),
       ) * this.resolution
     const W = Math.max(2, Math.round(w * ratio)),
       H = Math.max(2, Math.round(h * ratio))

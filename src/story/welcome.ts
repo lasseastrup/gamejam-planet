@@ -1,10 +1,12 @@
 /** The front door, for anybody who has been here before. */
 import * as T from 'three'
+import { device } from '../core/device'
 import { hash, wrap } from '../core/util'
 import type { Save } from '../core/save'
 import type { Part } from '../game'
 import { burst } from '../play/effects'
 import type { Place } from '../play/place'
+import type { TierName } from '../render/tiers'
 import { h } from '../ui/dom'
 import { DAY, type Director } from './director'
 import { Evening } from './free'
@@ -185,9 +187,22 @@ export class Welcome implements Part {
 }
 
 /** What it says on the door. */
+/** Why it does not look the way it did, for somebody whose browser threw them out. */
+export const excuse = (fell: TierName) =>
+  fell === 'A'
+    ? `That was a bit much for this ${device()}, and there is no lighter picture than this one. It may help to close a few other things.`
+    : `The picture was a bit much for this ${device()} last time, so here is a lighter one.`
+
 export function door(
   s: Save,
-  o: { go: () => void; again: () => void; show: () => void; home: () => void; settings: () => void },
+  o: {
+    go: () => void
+    again: () => void
+    show: () => void
+    home: () => void
+    settings: () => void
+    fell: TierName | null
+  },
 ) {
   const where = whereabouts(s)
   const start = s.kept
@@ -216,5 +231,8 @@ export function door(
     h('p', null, where.last),
     ...(where.sum ? [h('p', { class: 'sum' }, where.sum)] : []),
     row,
+    ...(o.fell
+      ? [h('p', { class: 'excuse' }, excuse(o.fell), ' Everything else is where you left it.')]
+      : []),
   )
 }

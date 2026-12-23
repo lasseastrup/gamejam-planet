@@ -442,7 +442,7 @@ export class Pocket {
   /** This takes a while, so it can be done in pieces. Nothing in here is any use before the last one. */
   *build(sky: T.CubeTexture, tier: Tier): Generator<void> {
     const L = this.light
-    const rich = { A: 0.45, AA: 0.7, AAA: 1, AAAA: 1.4, AAAAA: 2 }[tier.name]
+    const rich = { A: 0.45, AA: 0.7, AAA: 1, AAAA: 1.4, AAAAA: 2 }[tier.crowd]
     this.cloth = new T.Mesh(
       yield* clothGeometry(Math.round(260 * Math.sqrt(rich)), Math.round(150 * Math.sqrt(rich))),
       new T.ShaderMaterial({

@@ -66,6 +66,12 @@ night: both ask the same few lines (`MORNING_GLSL` in `render/big.ts`).
 not say. `core/governor.ts` then trades resolution for speed while you play, and moves down a tier if that is not enough. If the
 card gives up altogether, the game moves down a tier and starts again where it was (`main.ts`).
 
+Phones and tablets get the same five, without the parts that nobody can see on a screen that size (`tierOf` in `render/tiers.ts`).
+Memory is what matters there. A phone closes a page that uses too much of it, without telling the page, and then opens it again: if
+that starts with the same picture, nobody ever gets back in. So whoever is playing leaves a note, and takes it away again when they
+leave (`core/goodbye.ts`). If the note is still there the next time, they were thrown out, and the game starts with a lighter
+picture and says so at the door (`render/choose.ts`).
+
 Add `?tier=AAAAA` to the address to insist. Other switches: `?new` starts again, `?silent` leaves the sound out, and `?dev` puts the
 game (`g`), the director (`d`) and the company (`c`) on `window`.
 
@@ -134,11 +140,11 @@ again.
 
 ## Tests
 
-|                                   |                                                                                                            |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `npm test`                        | The song, the catalogue, the script, saving and the frame rate, without a browser. Version one's tests too |
-| `node tests/browser.mjs [part …]` | A real browser against `dist/`: `opening`, `door`, `panels`, `album`, `sound`, `hole`, `dark`, `story`     |
-| `node tests/classic/browser.mjs`  | Version one, by mouse and by touch                                                                         |
+|                                   |                                                                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `npm test`                        | The song, the catalogue, the script, saving, phones and the frame rate, without a browser. Version one's tests too |
+| `node tests/browser.mjs [part …]` | A real browser against `dist/`: `opening`, `door`, `panels`, `album`, `sound`, `hole`, `dark`, `thrown`, `story`   |
+| `node tests/classic/browser.mjs`  | Version one, by mouse and by touch                                                                                 |
 
 `story` plays the whole game from the first line to the credits, with a robot answering every request.
 

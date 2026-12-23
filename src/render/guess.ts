@@ -1,5 +1,6 @@
 /** What sort of computer is this? First by name, and if it will not say, by asking it to do some sums. */
-import type { TierName } from './tiers'
+import { held } from '../core/device.ts'
+import { rank, type TierName } from './tiers.ts'
 
 const known: [RegExp, TierName][] = [
   [/swiftshader|llvmpipe|basic render|software/i, 'A'],
@@ -81,8 +82,11 @@ export function guessTier(gl: WebGL2RenderingContext): TierName {
   } catch {
     // Some browsers keep it to themselves.
   }
-  const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900
-  const named = byName(name)
-  if (phone && named !== 'A') return /Apple GPU|Adreno \(TM\) [78]\d\d/i.test(name) ? 'AA' : 'A'
-  return named ?? byPace(pace(gl))
+  const small = held(),
+    named = byName(name)
+  if (small && named !== 'A' && Math.min(screen.width, screen.height) < 900)
+    return /Apple GPU|Adreno \(TM\) [78]\d\d/i.test(name) ? 'AA' : 'A'
+  const guess = named ?? byPace(pace(gl))
+  // Being quick is one thing. Being able to hold all of it is another.
+  return small && rank(guess) > rank('AAA') ? 'AAA' : guess
 }

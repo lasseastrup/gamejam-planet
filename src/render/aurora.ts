@@ -133,7 +133,7 @@ const tuft = (shared: Record<string, T.IUniform>, u: Own) =>
 
 /** All that hair. It lies down when she does. */
 function maneOf(tier: Tier, shared: Record<string, T.IUniform>, u: Own) {
-  const wish = { A: 320, AA: 560, AAA: 900, AAAA: 1400, AAAAA: 2000 }[tier.name]
+  const wish = { A: 320, AA: 560, AAA: 900, AAAA: 1400, AAAAA: 2000 }[tier.crowd]
   const rich = Math.sqrt(900 / wish)
   const at: number[] = [],
     lie: number[] = [],

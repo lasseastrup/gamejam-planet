@@ -56,7 +56,7 @@ export class Title {
     private readonly sound: Sound | null,
     colour: string,
   ) {
-    const shells = SHELLS[game.tier.name]
+    const shells = SHELLS[game.tier.crowd]
     const cut = [
       ...line(LINES[0], { colour, size: 0.62, up: 0.4, shells }),
       ...line(LINES[1], { colour: '#2f3a78', size: 0.405, up: 0.035, shells }),

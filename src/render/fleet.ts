@@ -164,7 +164,7 @@ export class Fleet {
   }
   /** Rows and rows, on a floor that starts at `at` and runs along `along`. */
   constructor(light: BigLight, tier: Tier, at: T.Vector3, along: T.Vector3) {
-    const n = (this.count = { A: 900, AA: 2400, AAA: 6000, AAAA: 12000, AAAAA: 24000 }[tier.name])
+    const n = (this.count = { A: 900, AA: 2400, AAA: 6000, AAAA: 12000, AAAAA: 24000 }[tier.crowd])
     const g = geometry()
     const park = new Float32Array(n * 3),
       seed = new Float32Array(n * 4),

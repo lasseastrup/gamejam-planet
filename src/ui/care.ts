@@ -1,5 +1,6 @@
 /** Settings, on a label, where anybody would look for care instructions. */
-import { tierNames, tiers, type TierName } from '../render/tiers'
+import { device } from '../core/device'
+import { tierNames, tierOf, type TierName } from '../render/tiers'
 import type { Desk, Sheet } from './desk'
 import { fill, filled, h } from './dom'
 import type { UI } from './ui'
@@ -97,7 +98,12 @@ export class Care implements Sheet {
     const pick = (t: TierName | 'auto') => {
       o.tier = t
       for (const b of seg.children) b.setAttribute('aria-checked', String((b as HTMLElement).dataset.t === t))
-      blurb.textContent = t === 'auto' ? `Whatever suits this computer. (It says ${now}.)` : tiers[t].blurb
+      blurb.textContent = (t === 'auto' ? 'Whatever suits this computer.' : tierOf(t).blurb).replace(
+        'computer',
+        device(),
+      )
+      if (t === 'auto' && g.wish === 'auto') blurb.append(` (It says ${now}.)`)
+      if (t === g.fell) blurb.append(' It was a bit much last time.')
       again.hidden = t === g.wish || t === now
       blurb.append(' ', again)
     }

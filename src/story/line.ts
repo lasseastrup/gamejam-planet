@@ -713,7 +713,7 @@ function* flight(d: Director, c: Company): Beat {
   g.grand = 1
   s.away = true
   s.alone = true
-  const torch = new Torch(L, { A: 500, AA: 900, AAA: 1500, AAAA: 2400, AAAAA: 4000 }[g.tier.name])
+  const torch = new Torch(L, { A: 500, AA: 900, AAA: 1500, AAAA: 2400, AAAAA: 4000 }[g.tier.crowd])
   g.stage.scene.add(torch.group)
   const drill = lost(d)
   let t = 0,

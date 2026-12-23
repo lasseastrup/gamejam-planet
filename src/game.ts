@@ -3,7 +3,7 @@ import * as T from 'three'
 import { FIRST_LIGHT, LOOP, Transport } from './core/clock'
 import { Bus, type Happenings } from './core/events'
 import { Governor } from './core/governor'
-import { readSave, writeSave, type Save } from './core/save'
+import { writeSave, type Save } from './core/save'
 import { atOnce } from './core/slowly'
 import { clamp, ease, lerp, smooth } from './core/util'
 import { Album } from './play/album'
@@ -15,13 +15,13 @@ import { Rig } from './play/rig'
 import { Saucer } from './play/saucer'
 import type { Thing } from './play/thing'
 import type { Big } from './render/big'
-import { guessTier } from './render/guess'
+import { lighter, type Choice } from './render/choose'
 import { Living } from './render/living'
 import { Pocket } from './render/pocket'
 import { paintSky, starField } from './render/sky'
 import { Stage } from './render/stage'
 import { Sun } from './render/sun'
-import { tierNames, tiers, type Tier, type TierName } from './render/tiers'
+import { tierNames, tierOf, type Tier, type TierName } from './render/tiers'
 import { cast, type PlanetId } from './world/cast'
 import type { WorldData } from './world/generate'
 import { loadWorld } from './world/load'
@@ -73,19 +73,21 @@ export class Game {
   steady = false
   /** What was asked for when all this started. */
   readonly wish: TierName | 'auto'
+  /** What somebody was thrown out for last time, if they were. */
+  readonly fell: TierName | null
   private readonly governor = new Governor()
 
-  constructor(canvas: HTMLCanvasElement, o: { tier?: TierName; sky?: number } = {}) {
-    this.save = readSave()
-    this.wish = o.tier ?? this.save.options.tier
-    this.tier = tiers[this.wish === 'auto' ? this.best() : this.wish]
+  constructor(canvas: HTMLCanvasElement, chosen: Choice, sky?: number) {
+    this.save = chosen.save
+    this.wish = chosen.wish
+    this.fell = chosen.fell
+    this.tier = chosen.tier
     this.stage = new Stage(canvas, this.tier)
     this.input = new Input(canvas)
     this.saucer = new Saucer(this.tier.defines)
     this.saucer.paint(this.save.colour)
-    const big = tierNames.indexOf(this.tier.name)
-    this.stage.scene.background = paintSky(this.stage.renderer, o.sky ?? [512, 768, 1024, 2048, 4096][big])
-    this.stars = starField(600, [3000, 5000, 7000, 9000, 12000][big])
+    this.stage.scene.background = paintSky(this.stage.renderer, sky ?? this.tier.sky)
+    this.stars = starField(600, this.tier.stars)
     this.stage.scene.add(this.stars, this.sun, this.saucer.group, this.saucer.beam, this.saucer.dust)
     this.stage.sun.set(0, 0, 0)
     this.album = new Album(this)
@@ -106,24 +108,10 @@ export class Game {
     if (this.paused) this.draw(1 / 60)
   }
 
-  /** As much as this computer can manage, going by what happened last time. */
-  private best(): TierName {
-    const probe = document
-      .createElement('canvas')
-      .getContext('webgl2', { powerPreference: 'high-performance' })
-    if (!probe) return 'A'
-    const guess = guessTier(probe)
-    probe.getExtension('WEBGL_lose_context')?.loseContext()
-    const { rated } = this.save
-    return rated && tierNames.indexOf(rated) < tierNames.indexOf(guess) ? rated : guess
-  }
-
   /** The graphics card has given up. Ask for a bit less next time, even if somebody insisted. False if this is the least. */
   humbler() {
-    const less = tierNames[tierNames.indexOf(this.tier.name) - 1]
-    if (!less) return false
-    this.save.rated = less
-    if (this.save.options.tier !== 'auto') this.save.options.tier = less
+    if (this.tier.name === 'A') return false
+    lighter(this.save, this.tier.name)
     this.keep()
     return true
   }
@@ -331,13 +319,13 @@ export class Game {
       // Less of everything, then, and start with that next time.
       G.drowning = 0
       this.save.rated = tierNames[now - 1]
-      this.tier = tiers[this.save.rated]
+      this.tier = tierOf(this.save.rated)
       this.stage.setTier(this.tier)
     } else if (G.easy > 400 && this.save.rated === this.tier.name) {
-      // It might have been having a bad day.
+      // It might have been having a bad day. Not twice, though.
       const up = tierNames[now + 1]
-      if (up) this.save.rated = up
-      else delete this.save.rated
+      if (!up) delete this.save.rated
+      else if ((this.save.fell?.[up] ?? 0) < 2) this.save.rated = up
       G.easy = -Infinity
     }
   }

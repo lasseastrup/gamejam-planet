@@ -7,14 +7,16 @@ import './ui/ui.css'
 import './ui/panels.css'
 import './ui/old.css'
 import { Sound } from './audio/sound'
-import { before, home, newGame } from './core/save'
+import { held } from './core/device'
+import { hello, lastVisit } from './core/goodbye'
+import { before, home, newGame, readSave } from './core/save'
 import { pace } from './core/slowly'
 import { Game } from './game'
-import type { TierName } from './render/tiers'
+import { choose } from './render/choose'
 import { Company } from './story/company'
 import { Director } from './story/director'
 import { story } from './story/story'
-import { door, Welcome } from './story/welcome'
+import { door, excuse, Welcome } from './story/welcome'
 import { Controls } from './ui/controls'
 import { h } from './ui/dom'
 import { Old } from './ui/old'
@@ -25,10 +27,11 @@ const boot = document.getElementById('boot')!
 const canvas = document.getElementById('view') as HTMLCanvasElement
 
 async function start() {
-  const g = new Game(canvas, {
-    tier: (q.get('tier') as TierName) ?? undefined,
-    sky: q.has('sky') ? Number(q.get('sky')) : undefined,
-  })
+  const chosen = choose(readSave(), await lastVisit(), q.get('tier'))
+  hello(chosen.tier.name)
+  // Somebody insisted, and this may be more than a phone can hold. If it is, that note has to be dry by then.
+  if (held() && chosen.wish !== 'auto') await new Promise((r) => setTimeout(r, 600))
+  const g = new Game(canvas, chosen, q.has('sky') ? Number(q.get('sky')) : undefined)
   if (q.has('new')) g.save = newGame(g.save)
   // A graphics card can fall over, or be wanted elsewhere. Everything has been kept, so pick it up and carry on.
   canvas.addEventListener('webglcontextlost', (e) => {
@@ -141,6 +144,7 @@ async function start() {
         'Better with the sound on',
         matchMedia('(pointer: fine)').matches && document.fullscreenEnabled ? ' · F fills the screen' : '',
       ),
+      g.fell ? h('p', { class: 'excuse' }, excuse(g.fell)) : '',
       g.save.kept ? h('button', { class: 'plain small', onclick: goHome }, 'Back to this evening') : '',
     )
   else {
@@ -154,18 +158,19 @@ async function start() {
         show: () => g.become(before(g.save, {})),
         home: goHome,
         settings: () => controls.act('options'),
+        fell: g.fell,
       }),
     )
     run()
   }
   document.getElementById('go')!.focus({ preventScroll: true })
   // Somebody on the sofa. A gamepad does not count as touching the page, so the sound may have to wait.
-  let held = true
+  let pressed = true
   const sofa = () => {
     if (gone) return
     const down = !controls.desk.now && navigator.getGamepads?.().some((p) => p?.buttons[0]?.pressed)
-    if (down && !held) return void go()
-    held = !!down
+    if (down && !pressed) return void go()
+    pressed = !!down
     requestAnimationFrame(sofa)
   }
   sofa()
