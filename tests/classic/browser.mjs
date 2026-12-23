@@ -215,6 +215,7 @@ async function piloting() {
   await reload()
   assert.notDeepEqual(await position(), afterKeys)
   await page.mouse.click(640, 373)
+  await moving.waitFor()
   await settle()
   await reload()
   assert.ok((await position())[2] > 0.999)
