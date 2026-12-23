@@ -86,7 +86,7 @@ export class UI implements Part {
       this.corner.append(b)
     }
     this.options()
-    window.addEventListener('resize', () => void (this.taken = null))
+    window.addEventListener('resize', () => ((this.taken = null), this.stack()))
     for (const k of ['pointermove', 'pointerdown'] as const)
       window.addEventListener(k, () => void (this.still = 0), { passive: true })
     game.parts.push(this)
@@ -156,6 +156,7 @@ export class UI implements Part {
       if (!this.wished) return
       this.wished = ''
       this.wishBox.classList.remove('on', 'nudge')
+      this.stack()
       return
     }
     if (this.wished === text) return
@@ -169,6 +170,7 @@ export class UI implements Part {
     this.wishBox.style.setProperty('--thread', o.colour ?? '#d9543a')
     this.wishBox.classList.remove('done')
     again(this.wishBox, 'on')
+    this.stack()
     this.game.emit('wish', { text })
   }
   progress(n: number) {
@@ -190,7 +192,7 @@ export class UI implements Part {
     this.progress(this.pips.length)
     this.wishBox.classList.add('done')
     this.wished = ''
-    setTimeout(() => !this.wished && this.wishBox.classList.remove('on'), 900)
+    setTimeout(() => !this.wished && (this.wishBox.classList.remove('on'), this.stack()), 900)
   }
   nudge() {
     again(this.wishBox, 'nudge')
@@ -199,6 +201,15 @@ export class UI implements Part {
   hint(text: string | null) {
     this.hintBox.textContent = text ?? ''
     this.hintBox.classList.toggle('on', !!text)
+    this.stack()
+  }
+  /** One under the other, however many lines they need. */
+  private stack() {
+    const high = (box: HTMLElement) => (box.classList.contains('on') ? box.offsetHeight : 0)
+    const wish = high(this.wishBox),
+      hint = high(this.hintBox)
+    this.root.style.setProperty('--tall', `${wish}px`)
+    this.root.style.setProperty('--told', `${hint ? wish + hint + 26 : 0}px`)
   }
 
   // ---------------------------------------------------------------- something new
