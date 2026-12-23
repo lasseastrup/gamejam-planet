@@ -100,9 +100,8 @@ async function start() {
     if (q.has('dev')) Object.assign(window, { g, d, c, sound, ui, controls, welcome, ready: true })
   }
   // Out of the hole again, and straight on, if that is allowed.
-  if (q.has('back')) {
-    q.delete('back')
-    history.replaceState(null, '', location.pathname + (q.size ? '?' + q : ''))
+  if (location.hash === '#back') {
+    history.replaceState(null, '', location.pathname + location.search)
     if (d.flag('evening')) {
       c.back = true
       const heard = listen().then(() => true)

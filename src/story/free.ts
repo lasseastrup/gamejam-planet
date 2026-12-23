@@ -1102,12 +1102,7 @@ export class Evening {
       })
       talk.stop()
       d.talk.hush()
-      try {
-        sessionStorage.setItem('through', '1')
-      } catch {
-        // Then it will not look quite as neat.
-      }
-      location.assign('./classic.html')
+      location.assign('./classic.html#through')
       let waited = 0
       yield (dt) => (waited += dt) > 20
     })

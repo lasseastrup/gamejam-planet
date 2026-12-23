@@ -4,13 +4,8 @@ import { PLANET, seat } from './seat'
 
 /** Whatever could be seen through the hole stays put until the real thing has grown. */
 function arrive() {
-  let through = false
-  try {
-    through = sessionStorage.getItem('through') === '1'
-    sessionStorage.removeItem('through')
-  } catch {
-    // No memory, no trick.
-  }
+  const through = location.hash === '#through'
+  if (through) history.replaceState(null, '', location.pathname + location.search)
   const boot = document.getElementById('boot')
   if (!through || !boot || boot.hidden) return
   const cover = document.createElement('div')
@@ -41,7 +36,7 @@ function arrive() {
 function wayBack() {
   const a = document.createElement('a')
   a.id = 'wayback'
-  a.href = './?back'
+  a.href = './index.html#back'
   a.setAttribute('aria-label', 'Back through the hole')
   const spokes = Array.from({ length: 13 }, (_, i) => {
     const t = (i / 13) * Math.PI * 2 + 0.2,
