@@ -99,7 +99,10 @@ export class Engine {
     const floor = eq('highpass', 36, 0),
       mud = eq('lowshelf', 190, -3.5),
       air = eq('highshelf', 2900, 5)
-    this.out.connect(floor).connect(glue).connect(trim).connect(wall).connect(c.destination)
+    // What the wall lets through before it has noticed.
+    const spare = c.createGain()
+    spare.gain.value = 0.93
+    this.out.connect(floor).connect(glue).connect(trim).connect(wall).connect(spare).connect(c.destination)
     if (c instanceof AudioContext) {
       const a = c.createAnalyser()
       a.fftSize = 512
@@ -226,7 +229,8 @@ export class Engine {
       src.loopEnd = clip.t + pack.lag + clip.l[1]
       life = p.len + release * 4
     } else if (p.choke && p.len !== undefined) life = Math.min(life, p.len + release * 4)
-    if ((clip.l || p.choke) && p.len !== undefined) g.gain.setTargetAtTime(0, at + Math.max(attack, p.len), release)
+    if ((clip.l || p.choke) && p.len !== undefined)
+      g.gain.setTargetAtTime(0, at + Math.max(attack, p.len), release)
     src.start(at, start)
     src.stop(at + life)
     this.live++
@@ -285,13 +289,31 @@ export class Engine {
   }
 
   /** A plain tone with a shape: sweeps, blips, boings. */
-  tone(o: { from: number; to?: number; time: number; type?: OscillatorType; gain?: number; at?: number; attack?: number; bus?: Bus; room?: number; pan?: number; dark?: number; wobble?: [number, number]; curve?: 'exp' | 'lin' }) {
+  tone(o: {
+    from: number
+    to?: number
+    time: number
+    type?: OscillatorType
+    gain?: number
+    at?: number
+    attack?: number
+    bus?: Bus
+    room?: number
+    pan?: number
+    dark?: number
+    wobble?: [number, number]
+    curve?: 'exp' | 'lin'
+  }) {
     const c = this.ctx
     const at = Math.max(c.currentTime, o.at ?? 0)
     const osc = c.createOscillator()
     osc.type = o.type ?? 'sine'
     osc.frequency.setValueAtTime(o.from, at)
-    if (o.to) osc.frequency[o.curve === 'lin' ? 'linearRampToValueAtTime' : 'exponentialRampToValueAtTime'](o.to, at + o.time)
+    if (o.to)
+      osc.frequency[o.curve === 'lin' ? 'linearRampToValueAtTime' : 'exponentialRampToValueAtTime'](
+        o.to,
+        at + o.time,
+      )
     if (o.wobble) {
       const l = c.createOscillator(),
         d = c.createGain()
@@ -321,7 +343,19 @@ export class Engine {
     return this.noiseBuffer
   }
   /** Air: a filtered whoosh. */
-  whoosh(o: { from: number; to: number; time: number; q?: number; gain?: number; at?: number; attack?: number; type?: BiquadFilterType; bus?: Bus; room?: number; pan?: number }) {
+  whoosh(o: {
+    from: number
+    to: number
+    time: number
+    q?: number
+    gain?: number
+    at?: number
+    attack?: number
+    type?: BiquadFilterType
+    bus?: Bus
+    room?: number
+    pan?: number
+  }) {
     const c = this.ctx
     const at = Math.max(c.currentTime, o.at ?? 0)
     const s = c.createBufferSource()

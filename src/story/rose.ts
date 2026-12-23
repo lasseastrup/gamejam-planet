@@ -805,6 +805,7 @@ function* high(d: Director, p: Place): Beat {
         yield d.cue(6, 0.2)
         yield 0.2 + BAR * 2
         g.rig.frame({ dist: 2.7, fov: 36, aim: [0, 0.02, 0], pace: 0.42 })
+        d.swell(1.45, BAR * 2)
         // "And if the night was long, and you were..."
         let had = 0
         let t = 0
@@ -831,6 +832,7 @@ function* high(d: Director, p: Place): Beat {
   )
   // "ALL alone."
   d.energy(0.95)
+  d.swell(2, 6.5)
   d.sound?.score.flourish('big')
   g.stage.blink = 0.16
   g.aurora.to = g.aurora.is + 0.16

@@ -297,6 +297,7 @@ export function* honey(d: Director, c: Company): Beat {
         f.express('delight', { open: 0.3, wide: 0.1 })
         yield d.bar(3.8)
         joins(d, 'honey', 1)
+        d.swell(1.6, 6)
         d.energy(0.95)
         for (let i = 0; i < 24; i++)
           burst(p, v.set(Math.sin(i), 0.75, 0.7).normalize().multiplyScalar(1.15), {

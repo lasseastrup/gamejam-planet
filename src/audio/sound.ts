@@ -132,11 +132,21 @@ export class Sound implements Part {
     void e.load('brass', 'sung')
   }
 
+  /** This is the bit they have all been waiting for: the band plays up, for so many seconds. */
+  swell(by: number, seconds: number) {
+    this.swelling = by
+    this.swollen = seconds
+    this.score.lift = Math.sqrt(by)
+    if (this.talking <= 0) this.engine.lean('music', by, 0.25)
+  }
+  private swelling = 1
+  private swollen = 0
+
   /** A quieter band while anybody is speaking. */
   hush(on: boolean) {
     this.talking += on ? 1 : -1
     const t = this.talking > 0
-    this.engine.lean('music', t ? 0.5 : 1, t ? 0.12 : 0.5)
+    this.engine.lean('music', t ? 0.5 : this.swelling, t ? 0.12 : 0.5)
     this.engine.lean('things', t ? 0.42 : 1, t ? 0.1 : 0.5)
     this.engine.lean('effects', t ? 0.55 : 1, t ? 0.1 : 0.4)
   }
@@ -621,6 +631,10 @@ export class Sound implements Part {
     const g = this.game,
       s = g.saucer,
       t = this.engine.now
+    if (this.swollen > 0 && (this.swollen -= dt) <= 0) {
+      this.swelling = this.score.lift = 1
+      if (this.talking <= 0) this.engine.lean('music', 1, 1.2)
+    }
     this.score.update(dt)
     const cut = lerp(20000, 420, Math.sqrt(clamp(Math.max(this.muffle, this.door * 0.55))))
     this.muffler.frequency.setTargetAtTime(cut, t, 0.12)

@@ -634,6 +634,7 @@ export function* outside(s: Stage): Beat {
     d.strike(0, 0.7)
     yield () => d.sofar >= 0
     const END = 14 * BAR
+    d.swell(1.7, END + 1)
     crane.cut(() => {
       const t = clamp(d.sofar / END)
       return way(lerp(t, t * t * (3 - 2 * t), 0.55))
@@ -1035,6 +1036,7 @@ function* again(s: Stage, b: Beyond, crane: Crane): Beat {
   yield () => wave > 0.62
   d.music('finale', 1)
   d.strike(14, 1.6)
+  d.swell(2.1, 9)
   e?.play('swell', { gain: 0.34, bus: 'effects', room: 0.7 })
   yield d.bar(-0.15)
   const title = new Title(g, d.sound, g.save.colour ?? '#ffb52e')

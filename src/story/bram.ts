@@ -465,6 +465,7 @@ export function* bram(d: Director): Beat {
         yield d.say('s2')
         d.energy(0.34)
         joins(d, 'bram', 1)
+        d.swell(1.5, 8)
         yield d.cue(0, 0.5)
         // Two bars of him, and two of nobody.
         yield d.crane(function* (crane) {

@@ -949,6 +949,7 @@ function* pull(s: Stage, dark: Eclipse, crane: Crane): Beat {
   yield () => d.sofar >= -0.12
   d.choir.together = true
   d.music('finale', 1)
+  d.swell(2.1, BAR * 8.6)
   yield () => d.sofar >= -0.01
   hands.stop()
   inp.wants = wants

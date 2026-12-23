@@ -355,6 +355,7 @@ export function* frost(d: Director, c: Company): Beat {
           L.squash.to = 0
           L.squash.kick(-2.4)
           joins(d, 'frost', 1.05)
+          d.swell(1.5, 6)
           // It is a very good note. It goes right through everybody.
           g.rig.shake(0.75)
           crane.cut(around(p, { yaw: 0, pitch: -0.02, dist: 2.15, aim: [0, -0.3, 0], fov: 44 }, { yaw: 0, pitch: 0, dist: 2.75 }, 5)) // prettier-ignore

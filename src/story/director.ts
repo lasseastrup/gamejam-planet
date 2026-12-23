@@ -354,6 +354,10 @@ export class Director implements Part {
   energy(e: number) {
     if (this.sound) this.sound.score.want = e
   }
+  /** The band plays up, for so many seconds. */
+  swell(by: number, seconds: number) {
+    this.sound?.swell(by, seconds)
+  }
   /** Skip the tune to a bar at the end of this phrase, and wait until `early` seconds before it. */
   *cue(bar: number, early = 0, every = 4): Beat {
     const song = this.game.song

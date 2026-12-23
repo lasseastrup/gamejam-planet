@@ -291,6 +291,7 @@ export function* lagoon(d: Director, c: Company): Beat {
         f.express('surprise')
         yield d.bar(1.75)
         joins(d, 'lagoon', 1)
+        d.swell(1.5, 6)
         g.rig.frame({ dist: 2.65, fov: 34, pace: 0.3 })
         yield BAR * 2 + 0.4
         yield d.say('l15', { mood: 'delight' })

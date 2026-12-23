@@ -808,6 +808,7 @@ export function* everything(e: Evening): Beat {
       const eng = d.sound?.engine
       d.music('finale', 0.95)
       d.strike(7, 1.55)
+      d.swell(1.8, 24)
       eng?.play('timproll', { gain: 0.34, len: 1.6, attack: 0.9, bus: 'effects', room: 0.6 })
       crane.go(pose([0.8, 9.1, -8.4], [0, 8.8, -13], 38), 1.5)
       for (const p of e.people) {

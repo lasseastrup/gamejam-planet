@@ -1,7 +1,7 @@
 /** All five of them in a row, and what is missing; and then a long way out, after a tune. */
 import * as T from 'three'
 import type { Singer } from '../audio/theory'
-import { BEAT } from '../core/clock'
+import { BAR, BEAT } from '../core/clock'
 import { clamp, ease, lerp, smooth, wander } from '../core/util'
 import { burst, party } from '../play/effects'
 import { geometryOf } from '../play/models'
@@ -344,6 +344,7 @@ export function* hole(d: Director, row: Row): Beat {
     const bar = (n: number) => d.bar(n)
     g.aurora.to = 0.34
     yield bar(-0.3)
+    d.swell(1.6, BAR * 11)
     const go = (id: Singer, to: Parameters<typeof close>[1], s: number) => {
       d.choir.front = id
       crane.go(close(P(id), to), s)
