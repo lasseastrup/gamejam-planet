@@ -149,7 +149,10 @@ void main() {
   vec3 c = vec3(0.0); float w = 0.0;
   for (int i = 0; i < 14; i++) {
     float k = 1.0 - float(i) / 18.0;
-    c += textureLod(uMap, vUv + step_ * (float(i) + j), 0.0).rgb * k; w += k;
+    vec2 p = vUv + step_ * (float(i) + j);
+    // There is nothing to be seen past the edges. Reading there anyway gets the edge itself, over and over.
+    vec2 in_ = smoothstep(vec2(0.0), vec2(0.03), p) * smoothstep(vec2(0.0), vec2(0.03), 1.0 - p);
+    c += textureLod(uMap, p, 0.0).rgb * k * in_.x * in_.y; w += k;
   }
   gl_FragColor = vec4(c / w, 1.0);
 }`
