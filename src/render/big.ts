@@ -32,24 +32,47 @@ export const createBigLight = () => ({
 })
 export type BigLight = ReturnType<typeof createBigLight>
 
-/** Over two, under two, one along each time: a twill. `p` is measured in threads. Returns slope across and up, and height. */
+/**
+ * Cloth. `w` is how many threads fit in a pixel, so that the gaps between them never get finer than the picture is.
+ */
 export const WEAVE_GLSL = /* glsl */ `
 float hash21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-vec3 weave(vec2 p) {
+// Over two, under two, one along each time: a twill. p is measured in threads. Returns the slope across and up, and the height.
+vec3 weave(vec2 p, float w) {
   vec2 c = floor(p), f = fract(p) - 0.5;
   float k = mod(c.x + c.y, 4.0);
   bool warp = k < 1.5;
-  // Along the thread on top, this square is either the first or the second half of its float.
-  float half_ = mod(k, 2.0) < 0.5 ? -0.5 : 0.5;
+  // Across whichever thread is on top here, and along it: -1 to 1 over the two squares that it is on top for.
   vec2 a = warp ? f : f.yx;
-  float along = (a.y + (warp ? -half_ : half_)) * 0.5;
-  float body = sqrt(max(0.0, 1.0 - 3.1 * a.x * a.x));
-  float bend = 0.5 + 0.5 * cos(along * 6.28318);
-  float ply = sin((a.y * 1.3 + a.x * 1.9 + k) * 9.0) * 0.14;
-  vec2 s = vec2(a.x * 2.7 * (0.45 + 0.55 * bend) + ply, sin(along * 6.28318) * 0.8);
-  if (!warp) s = s.yx;
-  return vec3(s, body * (0.45 + 0.55 * bend) * (warp ? 1.0 : 0.8));
-}`
+  float along = a.y + (mod(k, 2.0) < 0.5 ? -0.5 : 0.5), e = abs(along);
+  // A wide gap is not as dark as a narrow one, so it is just as bright from any distance.
+  float wide = max(0.13, 1.2 * w);
+  float gap = (1.0 - smoothstep(-0.3 * w, wide, min(0.5 - abs(a.x), 1.0 - e))) * 0.13 / wide;
+  float ply = sin((a.y * 1.3 + a.x * 1.9 + k) * 9.0) * 0.12 * clamp(1.6 - 4.0 * w, 0.0, 1.0);
+  vec2 s = vec2(a.x * 2.5 + ply, sign(along) * e * e * 1.2) * (1.0 - 0.6 * gap);
+  return vec3(warp ? s : s.yx, sqrt(max(0.0, 1.0 - 3.2 * a.x * a.x)) * (1.0 - 0.5 * e * e * e) * (1.0 - 0.8 * gap));
+}
+// The same round something that is not flat: from the front, the side and above, and a narrow seam where they meet.
+// n is which way it faces there. Returns which way the thread leans, and the height.
+vec4 cloth(vec3 p, vec3 n, float w) {
+  vec3 an = pow(abs(n), vec3(16.0));
+  an /= max(an.x + an.y + an.z, 1e-9);
+  vec4 r = vec4(0.0);
+  if (an.x > 0.01) { vec3 k = weave(p.zy, w); r += vec4(0.0, k.y, k.x, k.z) * an.x; }
+  if (an.y > 0.01) { vec3 k = weave(p.xz, w); r += vec4(k.x, 0.0, k.y, k.z) * an.y; }
+  if (an.z > 0.01) { vec3 k = weave(p.xy, w); r += vec4(k.x, k.y, 0.0, k.z) * an.z; }
+  return r;
+}
+// From the roll it was cut from (q) to where it is being worn (P).
+vec3 worn(vec3 s, vec3 q, vec3 P) {
+  vec3 qx = dFdx(q), qy = dFdy(q), Px = dFdx(P), Py = dFdy(P);
+  float a = dot(qx, qx), b = dot(qx, qy), c = dot(qy, qy);
+  vec2 k = vec2(dot(s, qx), dot(s, qy));
+  vec3 r = (Px * (c * k.x - b * k.y) + Py * (a * k.y - b * k.x)) / max(a * c - b * b, 1e-30);
+  float l = length(r);
+  return l > 0.0 ? r / l * min(length(s), 2.0) : vec3(0.0);
+}
+float coarse(vec3 q) { return max(length(dFdx(q)), length(dFdy(q))); }`
 
 /** Light, shared by the lining and everything in it. */
 export const LIT_GLSL = /* glsl */ `
@@ -118,6 +141,9 @@ const VERT = /* glsl */ `
 attribute vec4 aFx; attribute vec4 aFace;
 uniform float uTime; uniform vec4 uObj;
 varying vec3 vW, vN, vC, vL; varying vec4 vF;
+#if KIND == 1
+varying vec4 vOwn;
+#endif
 #ifdef CROWD
 attribute float aWake;
 #endif
@@ -152,6 +178,11 @@ void main() {
   vC *= instanceColor;
 #endif
   vN = normalize(mat3(m) * normal);
+#if KIND == 1
+  vOwn = vec4(normal, 0.0);
+  // Sleeves remember where they were cut from, so that the threads stay put when an arm bends.
+  if (aFace.w < 0.5 && aFace.y > 0.5) { vL = aFace.xyz; vOwn = vec4(aFace.x, 0.0, aFace.z, 1.0); }
+#endif
   gl_Position = projectionMatrix * viewMatrix * w;
 }`
 
@@ -168,6 +199,9 @@ ${MORNING_GLSL}
 #endif
 uniform float uTime, uGrain, uHush; uniform mat4 modelMatrix; uniform vec4 uArtAt; uniform sampler2D uArt; uniform vec4 uTint;
 varying vec3 vW, vN, vC, vL; varying vec4 vF;
+#if KIND == 1
+varying vec4 vOwn;
+#endif
 vec3 bent(vec3 N, float h, float k) {
   vec3 px = dFdx(vW), py = dFdy(vW);
   vec3 r1 = cross(py, N), r2 = cross(N, px);
@@ -191,12 +225,13 @@ void main() {
   float fine = 1.0 - smoothstep(0.28, 0.85, px);
 #if KIND == 1
   // Cloth, seen from close enough to count the threads.
-  vec3 an = abs(normalize(cross(dFdx(vL), dFdy(vL))));
-  vec2 q = an.z > max(an.x, an.y) ? vL.xy : an.x > an.y ? vL.zy : vL.xz;
+  px = coarse(vL) / uGrain;
+  fine = 1.0 - smoothstep(0.24, 0.62, px);
   if (fine > 0.0 && soft > 0.3) {
-    vec3 k = weave(q / uGrain);
-    N = bent(N, k.z * uGrain * length(modelMatrix[0].xyz), 0.8 * fine);
-    base *= mix(1.0, 0.62 + 0.55 * k.z, fine);
+    vec4 k = cloth(vL / uGrain, normalize(vOwn.xyz), px);
+    vec3 lean = vOwn.w > 0.5 ? worn(k.xyz, vL, vW) : mat3(modelMatrix) * k.xyz / length(modelMatrix[0].xyz);
+    N = normalize(N + (lean - N * dot(lean, N)) * 0.7 * fine);
+    base *= mix(1.0, 0.57 + 0.58 * k.w, fine);
   }
   base *= 0.965 + 0.07 * snoise(vL * 0.35 / uGrain * 0.12);
 #elif KIND == 2

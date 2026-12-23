@@ -247,6 +247,16 @@ async function panels() {
   await page.keyboard.press('Escape')
   const care = page.locator('#desk')
   await care.getByText('Care instructions').waitFor()
+  // A slider keeps its arrows, and gives every other key back.
+  const knob = care.locator('input[type=range]').first()
+  const loud = await knob.inputValue()
+  await knob.focus()
+  await page.keyboard.press('ArrowLeft')
+  assert.notEqual(await knob.inputValue(), loud)
+  await page.keyboard.press('Escape')
+  await care.getByText('Care instructions').waitFor({ state: 'detached' })
+  await page.keyboard.press('Escape')
+  await care.getByText('Care instructions').waitFor()
   await care.getByText('Bigger words').click()
   // The browser takes a moment to fill the screen, and the switch has to wait for it.
   const fill = care.getByRole('switch', { name: 'Fill the screen' })

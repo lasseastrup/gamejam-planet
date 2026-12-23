@@ -140,7 +140,9 @@ export class Input {
     )
     addEventListener('keydown', (e) => {
       const t = e.target as HTMLElement
-      if (t?.matches?.('input,select,textarea') || e.metaKey || e.ctrlKey) return
+      if (e.metaKey || e.ctrlKey) return
+      // A slider wants its arrows, and nothing else.
+      if (t?.matches?.('input') && /^(Arrow|Home|End|Page)/.test(e.code)) return
       const onButton = t?.matches?.('button,a,[role=button]')
       if (onButton && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Tab')) return
       if (e.code === 'Space') this.space = true

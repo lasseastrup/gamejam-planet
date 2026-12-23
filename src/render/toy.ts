@@ -41,6 +41,9 @@ varying vec4 vFx;
 #ifdef LAMPS
 varying float vLamp;
 #endif
+#ifdef WOVEN
+varying vec4 vOwn;
+#endif
 
 void main() {
   vec3 pos = position;
@@ -75,8 +78,9 @@ void main() {
   vLamp = aFace.w > 5.5 ? aFace.w - 6.0 : -1.0;
 #endif
 #ifdef WOVEN
+  vOwn = vec4(normal, 0.0);
   // Sleeves remember where they were cut from.
-  if (aFace.w < 0.5 && aFace.y > 0.5) vLocal = aFace.xyz;
+  if (aFace.w < 0.5 && aFace.y > 0.5) { vLocal = aFace.xyz; vOwn = vec4(aFace.x, 0.0, aFace.z, 1.0); }
 #endif
   vNormal = normalize(mat3(m) * nor);
   vColor2 = color;
@@ -108,15 +112,9 @@ varying float vLamp;
 #endif
 #ifdef WOVEN
 uniform float uGrain;  // the size of one thread
-uniform float uScale;  // and of whoever is wearing it
+uniform mat4 modelMatrix;
+varying vec4 vOwn;     // which way it faces, before anybody put it on
 ${WEAVE_GLSL}
-vec3 bent(vec3 P, vec3 N, float h, float k) {
-  vec3 px = dFdx(P), py = dFdy(P);
-  vec3 r1 = cross(py, N), r2 = cross(N, px);
-  float det = dot(px, r1);
-  vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-  return normalize(abs(det) * N - k * g);
-}
 #endif
 varying vec3 vWorldPos;
 varying vec3 vNormal;
@@ -153,15 +151,15 @@ void main() {
   float gloss = vFx.y;
 #ifdef WOVEN
   if (soft > 0.3) {
-    float fine = 1.0 - smoothstep(0.28, 0.85, length(fwidth(vLocal)) / uGrain);
-    vec3 an = abs(normalize(cross(dFdx(vLocal), dFdy(vLocal))));
-    vec2 q = an.z > max(an.x, an.y) ? vLocal.xy : an.x > an.y ? vLocal.zy : vLocal.xz;
+    float px = coarse(vLocal) / uGrain;
+    float fine = 1.0 - smoothstep(0.24, 0.62, px);
     if (fine > 0.0) {
-      vec3 k = weave(q / uGrain);
+      vec4 k = cloth(vLocal / uGrain, normalize(vOwn.xyz), px);
+      vec3 lean = vOwn.w > 0.5 ? worn(k.xyz, vLocal, vWorldPos) : mat3(modelMatrix) * k.xyz / length(modelMatrix[0].xyz);
       // Wool shows its threads. Linen only just.
       float rough = smoothstep(0.7, 0.75, soft) * 0.55 + 0.45;
-      N = bent(vWorldPos, N, k.z * uGrain * uScale, 0.55 * fine * rough);
-      base *= mix(1.0, 0.72 + 0.42 * k.z, fine * rough);
+      N = normalize(N + (lean - N * dot(lean, N)) * 0.6 * fine * rough);
+      base *= mix(1.0, 0.66 + 0.45 * k.w, fine * rough);
     }
     base *= 0.95 + 0.1 * snoise(vLocal * 5.0);
   }
@@ -269,8 +267,6 @@ export type Toy = T.ShaderMaterial & {
     uGround: T.IUniform<T.Color>
     /** Only for things with lamps. */
     uChase: T.IUniform<T.Vector4>
-    /** Only for cloth. */
-    uScale: T.IUniform<number>
   }
 }
 
@@ -299,7 +295,7 @@ export function toyMaterial(
       ...(o.gilt ? { uGilt: { value: 0 } } : {}),
       ...(o.mirror ? { uGround: { value: new T.Color('#6fae45') } } : {}),
       ...(o.lamps ? { uChase: { value: new T.Vector4(0, 0, 0, 0) } } : {}),
-      ...(o.woven ? { uGrain: { value: o.woven }, uScale: { value: 1 } } : {}),
+      ...(o.woven ? { uGrain: { value: o.woven } } : {}),
     },
     vertexShader: VERT,
     fragmentShader: FRAG,

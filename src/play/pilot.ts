@@ -825,7 +825,6 @@ export class Pilot {
     this.arcs.visible = p.joy
     this.eyes.visible = !p.joy
     for (const [m, o] of this.mouths) o.visible = m === p.mouth
-    for (const m of [this.cloth, this.skin]) m.uniforms.uScale.value = size
     this.fresh = false
   }
 

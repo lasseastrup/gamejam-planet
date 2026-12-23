@@ -20,7 +20,7 @@ const DEPTH_GLSL = /* glsl */ `
 uniform sampler2D uDepth;
 uniform vec2 uClip; // near, far
 float eyeDepth(vec2 uv) {
-  float z = texture2D(uDepth, uv).r;
+  float z = textureLod(uDepth, uv, 0.0).r;
   return uClip.x * uClip.y / (uClip.y - z * (uClip.y - uClip.x));
 }`
 
@@ -121,7 +121,7 @@ void main() {
   vec3 c = vec3(0.0);
   for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
     float w = (x == 0 ? 2.0 : 1.0) * (y == 0 ? 2.0 : 1.0);
-    c += texture2D(uMap, vUv + vec2(float(x), float(y)) * uTexel).rgb * w;
+    c += textureLod(uMap, vUv + vec2(float(x), float(y)) * uTexel, 0.0).rgb * w;
   }
   gl_FragColor = vec4(c / 16.0 * uAmount, 1.0);
 }`
@@ -149,7 +149,7 @@ void main() {
   vec3 c = vec3(0.0); float w = 0.0;
   for (int i = 0; i < 14; i++) {
     float k = 1.0 - float(i) / 18.0;
-    c += texture2D(uMap, vUv + step_ * (float(i) + j)).rgb * k; w += k;
+    c += textureLod(uMap, vUv + step_ * (float(i) + j), 0.0).rgb * k; w += k;
   }
   gl_FragColor = vec4(c / w, 1.0);
 }`
@@ -192,7 +192,7 @@ void main() {
   for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) {
     vec2 uv = vUv + vec2(float(x), float(y)) * uTexel;
     float k = max(0.0, 1.0 - abs(eyeDepth(uv) - z) / (z * 0.02));
-    s += texture2D(uMap, uv).r * k; w += k;
+    s += textureLod(uMap, uv, 0.0).r * k; w += k;
   }
   gl_FragColor = vec4(vec3(w > 0.0 ? s / w : 1.0), 1.0);
 }`
@@ -224,7 +224,7 @@ void main() {
     if (r > uFocus.z) break;
     w = q < own ? fine : wide;
     vec2 uv = vUv + vec2(cos(a), sin(a)) * uTexel * r;
-    vec4 c = vec4(min(texture2D(uMap, uv).rgb, vec3(16.0)), 0.0);
+    vec4 c = vec4(min(textureLod(uMap, uv, 0.0).rgb, vec3(16.0)), 0.0);
     float zs = eyeDepth(uv), s = coc(zs);
     if (zs > z) s = clamp(s, size, size * 2.0);
     else c.a = smoothstep(0.5, 2.0, s - size);

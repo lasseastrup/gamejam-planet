@@ -483,12 +483,12 @@ export class Pocket {
             vec3 night = textureCube(uSky, dir).rgb;
             vec3 N = normalize(vN);
             vec3 an = pow(abs(N), vec3(7.0)); an /= an.x + an.y + an.z;
-            float px = length(fwidth(vW)) / GRAIN;
-            float fine = 1.0 - smoothstep(0.55, 1.6, px);
+            float px = coarse(vW) / GRAIN;
+            float fine = 1.0 - smoothstep(0.3, 0.95, px);
             vec3 T_ = normalize(cross(vec3(0.0, 1.0, 0.0), N) + vec3(1e-4)), B_ = cross(N, T_);
             float h = 0.6;
             if (fine > 0.001) {
-              vec3 a = weave(vW.zy / GRAIN), b = weave(vW.xz / GRAIN), c = weave(vW.xy / GRAIN);
+              vec3 a = weave(vW.zy / GRAIN, px), b = weave(vW.xz / GRAIN, px), c = weave(vW.xy / GRAIN, px);
               h = a.z * an.x + b.z * an.y + c.z * an.z;
               vec3 slope = vec3(0.0, a.y, a.x) * an.x + vec3(b.x, 0.0, b.y) * an.y + vec3(c.x, c.y, 0.0) * an.z;
               N = normalize(N + (slope - N * dot(slope, N)) * 0.5 * fine);
@@ -499,7 +499,7 @@ export class Pocket {
             print = max(mix(vec3(dot(print, vec3(0.3333))), print, 1.45), 0.0);
             vec3 base = mix(dye, print * 0.75, clamp(dot(night, vec3(1.6)) * 1.9, 0.0, 0.88) * uPrint);
             float fleck = hash21(floor(vW.xy / GRAIN) + floor(vW.z / GRAIN) * 17.0);
-            base *= (0.92 + 0.16 * fleck * fine) * mix(1.0, 0.52 + 0.72 * h, fine);
+            base *= (0.92 + 0.16 * fleck * fine) * mix(1.0, 0.44 + 0.72 * h, fine);
             float shade = clamp(0.86 - vU.z * 0.75, 0.32, 1.15) * mix(1.0, 0.36, smoothstep(70.0, 235.0, d));
             // A row of stitches along the hem, and the piping.
             float t = vU.y;
