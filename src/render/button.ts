@@ -55,13 +55,9 @@ function geometry() {
     .scale(1, 1, 1)
   rim.deleteAttribute('uv')
   const flat = rim.toNonIndexed()
-  // Rotating a lathe turns it inside out, as far as the light is concerned.
-  const n = flat.getAttribute('normal'),
-    p = flat.getAttribute('position')
-  for (let i = 0; i < p.count; i++) {
-    const out = n.getX(i) * p.getX(i) + n.getY(i) * p.getY(i) + n.getZ(i) * (p.getZ(i) - 0.05)
-    if (out < 0 && Math.hypot(p.getX(i), p.getY(i)) > 0.8) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i))
-  }
+  // A lathe that works from the inside out leaves everything inside out, as far as the light is concerned.
+  const n = flat.getAttribute('normal')
+  for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i))
   const g = mergeGeometries([toCreasedNormals(disc, 0.6), flat])!
   return g
 }
@@ -290,8 +286,9 @@ export class Thread {
       hy = Math.sign(s) * HOLE.at
     on(hx + c * 0.06, hy + s * 0.06, 0.05, p0)
     on(hx + c * 0.2, hy + s * 0.2, 0.2, p1)
-    on(c * 0.86, s * 0.86, 0.3, p2)
-    on(c * 1.02, s * 1.02, 0.1, p3)
+    on(c * 0.8, s * 0.8, 0.3, p2)
+    on(c * 0.95, s * 0.95, 0.285, over)
+    on(c * 1.045, s * 1.045, 0.1, p3)
     at(c * 1.12, s * 1.12, 0.02, p4)
     at(c * 1.0, s * 1.0, -0.62, p5)
     if (this.gone > 0) {
@@ -309,12 +306,13 @@ export class Thread {
       p4.addScaledVector(p6.copy(p4).sub(her.position).normalize(), her.radius * 0.1 * this.slack)
     }
     this.end.copy(p4)
-    this.yarn.lay([p0, p1, p2, p3, p4, p5], time)
+    this.yarn.lay([p0, p1, p2, over, p3, p4, p5], time)
   }
 }
 const p0 = new T.Vector3(),
   p1 = new T.Vector3(),
   p2 = new T.Vector3(),
+  over = new T.Vector3(),
   p3 = new T.Vector3(),
   p4 = new T.Vector3(),
   p5 = new T.Vector3(),
