@@ -281,7 +281,7 @@ void main() {
     uv -= d / max(l, 1e-3) * ring * 0.045;
   }
   float r2 = dot(cc * vec2(uAspect, 1.0), cc * vec2(uAspect, 1.0));
-  vec2 fr = cc * r2 * 0.003;
+  vec2 fr = cc * r2 * mix(0.0022, 0.0013, uDay);
   vec3 col = scene(uv);
   // Colours part a little towards the edges: of the finished picture, blur and all.
   if (r2 > 0.03) {

@@ -178,7 +178,7 @@ export class Living {
     const near = this.sunny ? 1 : smooth(84, 36, this.position.length())
     u.uNight.value = lerp(0.2, 1, near)
     const by = this.company
-    u.uNightTint.value.set(lerp(0.105, 0.6, by), lerp(0.225, 0.39, by), lerp(0.62, 0.29, by))
+    u.uNightTint.value.set(lerp(0.105, 0.98, by), lerp(0.225, 0.72, by), lerp(0.62, 0.57, by))
     u.uSunColor.value
       .setRGB(1, lerp(0.7, 0.95, near), lerp(0.42, 0.86, near))
       .multiplyScalar(2 * this.baseSun * this.light * lerp(0.3, 1, near) * (1 - this.dim))

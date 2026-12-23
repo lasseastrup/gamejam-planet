@@ -232,7 +232,7 @@ export class Aurora extends Living {
   readonly hair = new Spring(0, 26, 0.36)
   /** Her size in the world. */
   radius = 4.6
-  /** Too bright to look at, for one reason or another. */
+  /** More than 1: too bright to look at, for one reason or another. Less: seen in broad daylight. */
   glare = 1
 
   constructor(data: WorldData, tier: Tier) {

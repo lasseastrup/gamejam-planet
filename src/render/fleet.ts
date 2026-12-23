@@ -26,9 +26,54 @@ const coats = [
 function geometry() {
   const k = new Kit(77)
   const ink = '#1d2747'
-  k.lathe(ink, [0, 0, 0], [[0, -0.3], [0.5, -0.24], [0.9, -0.1]], [0, 0, 0], { gloss: 0.5 }, 14) // prettier-ignore
+  // Most of us only ever see them from underneath.
+  k.lathe(
+    '#c9fff4',
+    [0, 0, 0],
+    [
+      [0, -0.305],
+      [0.24, -0.29],
+    ],
+    [0, 0, 0],
+    { glow: 0.3 },
+    14,
+  )
+  k.lathe(
+    ink,
+    [0, 0, 0],
+    [
+      [0.24, -0.29],
+      [0.36, -0.27],
+    ],
+    [0, 0, 0],
+    { gloss: 0.5 },
+    14,
+  )
+  k.lathe('#ffffff', [0, 0, 0], [[0.36, -0.27], [0.5, -0.24], [0.9, -0.1]], [0, 0, 0], { gloss: 0.5, sway: 1 }, 14) // prettier-ignore
   k.lathe('#ffffff', [0, 0, 0], [[0.9, -0.11], [1.02, 0], [0.9, 0.07]], [0, 0, 0], { gloss: 0.6, sway: 1 }, 14) // prettier-ignore
-  k.lathe('#fff3cf', [0, 0, 0], [[0.93, 0.06], [0.7, 0.18], [0.5, 0.2], [0, 0.2]], [0, 0, 0], { gloss: 0.5 }, 14) // prettier-ignore
+  k.lathe(
+    '#ffffff',
+    [0, 0, 0],
+    [
+      [0.93, 0.06],
+      [0.68, 0.18],
+    ],
+    [0, 0, 0],
+    { gloss: 0.5, sway: 1 },
+    14,
+  )
+  k.lathe(
+    '#fff3cf',
+    [0, 0, 0],
+    [
+      [0.68, 0.18],
+      [0.5, 0.2],
+      [0, 0.2],
+    ],
+    [0, 0, 0],
+    { gloss: 0.5 },
+    14,
+  )
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU
     k.box(
@@ -155,7 +200,7 @@ export class Fleet {
         ${WAY}
         attribute vec4 aFx; attribute vec3 iPark, iTint; attribute float iTurn;
         uniform float uBig, uYaw;
-        varying vec3 vW, vN, vC; varying vec4 vF; varying float vUp, vId, vTurn, vTall;
+        varying vec4 vB; varying vec3 vW, vN, vC; varying vec4 vF; varying float vUp, vId, vTurn, vTall;
         void main() {
           float k = smoothstep(iSeed.w * 0.62, iSeed.w * 0.62 + 0.38, uWake);
           vec3 pos = position * uBig * mix(0.043 / uBig, 1.0, k);
@@ -181,12 +226,14 @@ export class Fleet {
           // Fast asleep, breathing.
           at.y += 0.004 * sin(uTime * 1.3 + iSeed.x * 40.0) * (1.0 - k);
           vec4 w = modelMatrix * vec4(pos + at, 1.0);
+          // The hole the light comes out of.
+          vB = vec4(iTint, j * smoothstep(0.62, 0.16, length(position.xz)) * step(position.y, -0.12));
           vW = w.xyz; vN = nor; vF = aFx; vC = mix(color, iTint, aFx.z); vUp = k; vId = iSeed.x; vTurn = iTurn; vTall = position.y;
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: /* glsl */ `
         ${LIT_GLSL}
-        uniform float uTime, uLit; varying vec3 vW, vN, vC; varying vec4 vF; varying float vUp, vId, vTurn, vTall;
+        uniform float uTime, uLit, uHaul, uStrain; varying vec4 vB; varying vec3 vW, vN, vC; varying vec4 vF; varying float vUp, vId, vTurn, vTall;
         void main() {
           vec3 V = normalize(cameraPosition - vW);
           vec3 col = lit(vW, normalize(vN), V, vC * 0.8, vF.w, vF.y, 1.0);
@@ -197,6 +244,9 @@ export class Fleet {
           // Lit up by their own lamps, from below, like anybody telling a story.
           vec3 n = normalize(vN);
           col += vC * (1.0 - vF.x) * (vec3(0.045, 0.055, 0.085) * (0.6 + 0.4 * n.y) + on * vec3(0.62, 0.80, 0.78) * (0.2 + 0.5 * smoothstep(1.1, 0.2, vTall)) * (0.75 - 0.25 * n.y) * step(0.12, vTall) * (1.0 - 0.75 * vUp));
+          // All hands: the paint shows, and there is a good deal of light coming out of the bottom.
+          col += vC * vC * vF.z * 0.42 * uHaul * vUp;
+          col += mix(vB.rgb * vB.rgb, vec3(0.6, 1.0, 0.95), 0.25) * vB.w * (0.5 + 1.6 * uStrain);
           gl_FragColor = vec4(col, 1.0);
         }`,
     })
@@ -235,8 +285,8 @@ export class Fleet {
             // It sags until somebody pulls.
             p.y -= sin(t * 3.14159) * 0.9 * (1.0 - min(uStrain * 1.4, 1.0));
             vec3 side = normalize(cross(b - a, cameraPosition - p));
-            p += side * position.x * mix(0.16, 0.34, t);
-            vC = mix(iTint, vec3(0.62, 1.0, 0.95), 0.45); vUv_ = vec2(position.x * 2.0, t); vS = iSeed.x;
+            p += side * position.x * mix(0.075, 0.055, t);
+            vC = mix(iTint * iTint * 1.25, vec3(0.30, 0.95, 0.90), 0.16); vUv_ = vec2(position.x * 2.0, t); vS = iSeed.x;
             // Not until you are in position; and not through anybody's head.
             vOn = smoothstep(0.93, 1.0, j) * smoothstep(1.5, 6.0, distance(p, cameraPosition));
             gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -246,8 +296,9 @@ export class Fleet {
           void main() {
             float across = 1.0 - vUv_.x * vUv_.x;
             float ring = 0.5 + 0.5 * sin(vUv_.y * 46.0 + uTime * 17.0 + vS * 80.0);
-            float a = across * across * (0.45 + 0.75 * ring * ring) * vOn * (0.10 + 0.55 * uStrain) * uThin * smoothstep(0.0, 0.05, vUv_.y);
-            gl_FragColor = vec4(vC * a * 0.42, 1.0);
+            // One thread each. There are a great many of them at the far end, so nobody has to shine very hard.
+            float a = across * (0.13 + 1.30 * ring * ring * ring * ring) * vOn * (0.16 + 0.62 * uStrain) * uThin * smoothstep(0.0, 0.05, vUv_.y);
+            gl_FragColor = vec4(vC * a * mix(1.0, 0.24, smoothstep(0.1, 0.95, vUv_.y)), 1.0);
           }`,
       }),
     )

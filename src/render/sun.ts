@@ -129,8 +129,8 @@ export class Sun extends T.Group {
     if (!her || this.core.visible) return
     her.radius = SUN_RADIUS * this.scale.x
     her.awake = this.u.uAwake.value
-    // From further away than you could sensibly look at her, she is mostly light.
-    const far = smooth(4.2, 7.5, eye.distanceTo(this.position) / her.radius)
+    // From further away than you could sensibly look at her, she is mostly light. Not in daylight, though.
+    const far = her.glare < 1 ? 0 : smooth(4.2, 7.5, eye.distanceTo(this.position) / her.radius)
     her.u.uGlare.value = Math.max(her.glare, lerp(1, 1 + (0.55 + 1.1 * her.awake) * this.blaze, far))
     her.update(time, dt)
     this.button?.update(dt, time, her)

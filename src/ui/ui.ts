@@ -27,7 +27,7 @@ const first: Record<PlanetId, string> = {
   honey: 'Honey',
   frost: 'Frost',
   rose: 'Rose',
-  mo: 'Maureen',
+  mo: 'Mo',
 }
 
 export class UI implements Part {
@@ -86,6 +86,7 @@ export class UI implements Part {
       this.corner.append(b)
     }
     this.options()
+    window.addEventListener('resize', () => void (this.taken = null))
     for (const k of ['pointermove', 'pointerdown'] as const)
       window.addEventListener(k, () => void (this.still = 0), { passive: true })
     game.parts.push(this)
@@ -119,6 +120,7 @@ export class UI implements Part {
     this.said.replaceChildren(...this.spans.flatMap((s) => [s, document.createTextNode(' ')]))
     this.shown = 0
     this.fading = 0
+    this.taken = null
     this.speech.classList.add('on')
     this.speech.classList.toggle('off', !this.game.save.options.subtitles)
   }
@@ -129,6 +131,22 @@ export class UI implements Part {
   hush() {
     this.fading = 0.35
   }
+  /** Whether something this wide at `x`, `y` would be standing on what somebody is saying. */
+  private talkedOver(x: number, y: number, w: number) {
+    if (!this.speech.classList.contains('on') || !this.game.save.options.subtitles) return false
+    if (!this.taken) {
+      const all = document.createRange()
+      all.selectNodeContents(this.said)
+      const text = all.getBoundingClientRect(),
+        chip = this.chip.getBoundingClientRect()
+      const left = Math.min(text.left, chip.width ? chip.left : Infinity),
+        top = Math.min(text.top, chip.height ? chip.top : Infinity)
+      this.taken = new DOMRect(left, top, Math.max(text.right, chip.right) - left, text.bottom - top)
+    }
+    const t = this.taken
+    return x + w > t.left - 6 && x - w < t.right + 6 && y + 30 > t.top && y < t.bottom + 6
+  }
+  private taken: DOMRect | null = null
 
   // ---------------------------------------------------------------- what somebody would like
 
@@ -288,7 +306,7 @@ export class UI implements Part {
         if (Math.abs(q.x - x) < q.w + w && Math.abs(q.y - y) < 34) y = q.y + 34
       placed.push({ x, y, w })
       t.style.transform = `translate(-50%, 0) translate(${x}px, ${y}px)`
-      t.classList.toggle('on', s.z > 0)
+      t.classList.toggle('on', s.z > 0 && !this.talkedOver(x, y, w))
       const h0 = g.hand.hover
       t.classList.toggle('hot', h0.kind === 'world' && h0.place === p)
     }

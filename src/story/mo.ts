@@ -780,12 +780,12 @@ function* reunion(d: Director, c: Company, p: Place, row: Row): Beat {
     d.energy(0.3)
     yield 2.4
     p.hold = 0.02
-    row.on = 1
     for (const q of all) q.living.face.lookAt.copy(p.position)
     f.lookAt.copy(P('bram').position)
     crane.cut(around(p, { yaw: 0.24, pitch: 0.02, dist: 3.7, aim: [0, -0.25, 0], fov: 38 }, { yaw: 0.14, pitch: 0.02, dist: 3.4 }, 5)) // prettier-ignore
     yield 0.5
     yield d.say('w6')
     yield 0.3
+    row.on = 1
   })
 }
