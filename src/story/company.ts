@@ -196,13 +196,21 @@ export class Company {
 
   /** What is on the other side of the lining. */
   out: Outside | null = null
+  private set: Promise<Outside> | null = null
+  /** Most of it stands about, and can be put up long before anybody comes on. */
+  private scenery() {
+    return (this.set ??= (async () => {
+      const o = new Outside(this.game.tier)
+      await slowly(o.build(this.game.places.get('bram')!.living.data))
+      return o
+    })())
+  }
   private beyond: Promise<void> | null = null
   outside() {
     return (this.beyond ??= (async () => {
       const g = this.game
-      const o = new Outside(g.tier, g.save.colour ?? g.saucer.colour)
-      await breathe()
-      await o.build(g.places.get('bram')!.living.data, breathe)
+      const o = await this.scenery()
+      await slowly(o.dress(g.save.colour ?? g.saucer.colour))
       g.stage.scene.add(o.group, o.home.view.root)
       await g.stage.warm(o.group)
       await g.stage.warm(o.home.view.root)
@@ -259,6 +267,7 @@ export class Company {
         for (const o of [paints, mesh, beams, ...ready]) yield void stage.warm(o)
       })(this),
     )
+    await this.scenery()
   }
 
   private coming: Promise<void> | null = null

@@ -1,7 +1,10 @@
 /** Making something big without anybody noticing: a few milliseconds of it at a time. */
 
-/** How long to leave the picture alone in between, in milliseconds. Hardly at all while nothing moves. */
-export const pace = { rest: 2 }
+/**
+ * How long to leave the picture alone in between, in milliseconds: hardly at all while nothing moves, and not at all
+ * while somebody is looking at an empty screen.
+ */
+export const pace = { rest: 2, hurry: false }
 
 export async function slowly<R>(job: Iterator<unknown, R>): Promise<R> {
   for (;;) {
@@ -10,7 +13,7 @@ export async function slowly<R>(job: Iterator<unknown, R>): Promise<R> {
       const r = job.next()
       if (r.done) return r.value
     } while (performance.now() < until)
-    await new Promise((r) => setTimeout(r, pace.rest))
+    await new Promise((r) => setTimeout(r, pace.hurry ? 0 : pace.rest))
   }
 }
 

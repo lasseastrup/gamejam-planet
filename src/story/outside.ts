@@ -2,6 +2,7 @@
 import * as T from 'three'
 import { song, type Singer } from '../audio/theory'
 import { BAR, BEAT } from '../core/clock'
+import { pace } from '../core/slowly'
 import { clamp, ease, hash, lerp, smooth } from '../core/util'
 import type { Part } from '../game'
 import { party } from '../play/effects'
@@ -9,6 +10,8 @@ import type { Crane, Pose } from '../play/track'
 import type { LipTrack } from '../render/face'
 import { Rays, type Outside } from '../render/outside'
 import { Credits, type Card } from '../ui/credits'
+import type { Company } from './company'
+import type { Director } from './director'
 import { Title } from './title'
 import { all, looks, six, type Stage } from './finale'
 import { names } from './lines'
@@ -146,6 +149,16 @@ export class Beyond {
 
 // ---------------------------------------------------------------- somebody is looking in
 
+/** Wait in front of nothing until the set is up. */
+function* curtain(d: Director, c: Company): Beat {
+  void c.outside()
+  pace.hurry = true
+  if (d.ui) d.ui.hushed = true
+  yield () => !!c.out
+  if (d.ui) d.ui.hushed = false
+  pace.hurry = false
+}
+
 export function* giant(s: Stage): Beat {
   const { d, c, P, her, air } = s
   const g = d.game,
@@ -156,9 +169,7 @@ export function* giant(s: Stage): Beat {
   if (!c.out) {
     st.fadeColor.set('#05040f')
     st.fade = 1
-    if (d.ui) d.ui.hushed = true
-    yield () => !!c.out
-    if (d.ui) d.ui.hushed = false
+    yield* curtain(d, c)
   }
   const b = new Beyond(s),
     { o } = b,
@@ -572,12 +583,9 @@ export function* outside(s: Stage): Beat {
   const g = d.game,
     st = g.stage,
     e = d.sound?.engine
-  void c.outside()
   st.fadeColor.set('#fff4dc')
   st.fade = 1
-  if (d.ui) d.ui.hushed = true
-  yield () => !!c.out
-  if (d.ui) d.ui.hushed = false
+  yield* curtain(d, c)
   const b = new Beyond(s),
     { o } = b,
     gi = o.giant
@@ -770,12 +778,9 @@ export function* outside(s: Stage): Beat {
 export function* sting(s: Stage): Beat {
   const { d, c } = s,
     st = d.game.stage
-  void c.outside()
   st.fadeColor.set('#070516')
   st.fade = 1
-  if (d.ui) d.ui.hushed = true
-  yield () => !!c.out
-  if (d.ui) d.ui.hushed = false
+  yield* curtain(d, c)
   const b = new Beyond(s)
   b.out(true)
   yield d.film((crane) => again(s, b, crane), { saucer: false })

@@ -26,25 +26,24 @@ export class Giant {
   /** Bends at the bottom of the coat. */
   readonly coat = new T.Group()
   readonly head = new T.Group()
-  readonly hands: [T.Group, T.Group]
-  readonly light: BigLight
-  private sleeves: [Sleeve, Sleeve]
-  private readonly face: Big
-  private readonly eyes: T.Mesh
-  private readonly arcs: T.Mesh
-  private readonly talking: T.Mesh
-  private readonly smile: T.Mesh
+  readonly hands: [T.Group, T.Group] = [new T.Group(), new T.Group()]
+  private sleeves!: [Sleeve, Sleeve]
+  private face!: Big
+  private eyes!: T.Mesh
+  private arcs!: T.Mesh
+  private talking!: T.Mesh
+  private smile!: T.Mesh
   private readonly wire = new T.Group()
   private readonly spring = new Spring(0, 90, 0.18)
   private was = 0
-  private readonly torso: T.Mesh
-  private readonly trim: T.Mesh
-  private readonly stub: T.Mesh
-  private readonly sewn: T.Mesh
+  private torso!: T.Mesh
+  private trim!: T.Mesh
+  private stub!: T.Mesh
+  private sewn!: T.Mesh
   /** Only what is above this can be seen, while everybody is still in the pocket. */
   readonly floor = { value: -1e9 }
   /** Where the hands are, in the world. Left first: its own left. */
-  readonly reach: [T.Vector3, T.Vector3]
+  readonly reach: [T.Vector3, T.Vector3] = [new T.Vector3(), new T.Vector3()]
   /** And how fast they get there. */
   haste = 3
   /** Which way the palms are up, 0..1. */
@@ -66,9 +65,12 @@ export class Giant {
   private blinking = 0
   private blinkIn = 2
 
-  constructor(light: BigLight, colour: string) {
-    this.light = light
-    const floor = this.floor
+  constructor(readonly light: BigLight) {
+    this.group.visible = false
+  }
+  /** Cut out and sewn together, one piece at a time. */
+  *build(colour: string): Generator<void> {
+    const { light, floor } = this
     const wool = () => bigMaterial(light, { kind: 'cloth', grain: 0.0032, pale: 0.9, floor })
     const toy = bigMaterial(light, { pale: 0.62, floor })
     const g = this.group
@@ -82,6 +84,7 @@ export class Giant {
       k.lathe('#fff3d6', [s * 0.135, 0, 0.045], [[0, 0], [0.093, 0], [0.098, 0.012], [0.093, 0.026], [0, 0.026]], [0, 0, 0], { gloss: 0.3 }, 44) // prettier-ignore
     }
     g.add(new T.Mesh(k.geometry(), toy))
+    yield
 
     this.coat.position.y = LEGS
     const c = new Kit(62)
@@ -98,6 +101,7 @@ export class Giant {
         c.box(colour, [0, 0.075, 0.006], [0.18, 0.04, 0.034], 0.014, [0, 0, 0], cloth)
       })
     this.coat.add((this.torso = new T.Mesh(c.geometry(), wool())))
+    yield
 
     // Everything that is sewn to it.
     const b = new Kit(63)
@@ -115,7 +119,9 @@ export class Giant {
       })
     }
     fix(b, 0)
+    yield
     fix(b, 2)
+    yield
     for (const s of [-1, 1])
       b.at([s * 0.215, 0.13, 0.262], [-0.06, s * 0.68, 0], 1, () => {
         const stitch = (x: number, y: number) =>
@@ -125,18 +131,22 @@ export class Giant {
           for (const t of [-1, 1])
             b.ball('#f6b651', [t * 0.075, -0.06 + i * 0.0142, 0.0165], 0.0024, [0.9, 2.6, 0.7], { soft: 0.6 }, 0.6) // prettier-ignore
       })
+    yield
     this.coat.add((this.trim = new T.Mesh(b.geometry(), toy)))
+    yield
     // There should be one here.
     const y1 = up[1]
     const l = new Kit(64)
     for (const [i, s] of [1, -1, 1].entries())
       l.rope(cotton, [[0.055 + i * 0.006, y1[0], y1[1]], [0.06 + i * 0.012, y1[0] - 0.012, y1[1] + 0.028], [0.06 + s * 0.02, y1[0] - 0.045 - i * 0.01, y1[1] + 0.02], [0.06 + s * 0.012, y1[0] - 0.07 - i * 0.008, y1[1] + 0.024]], 0.0032, 0.0026, { soft: 0.7 }, 20, 6) // prettier-ignore
     this.stub = new T.Mesh(l.geometry(), toy)
+    yield
     const n = new Kit(65)
     fix(n, 1)
     this.sewn = new T.Mesh(n.geometry(), toy)
     this.sewn.visible = false
     this.coat.add(this.stub, this.sewn)
+    yield
 
     // The head, which is where it gets familiar.
     this.face = bigMaterial(light, { kind: 'cloth', grain: 0.0019, pale: 0.72 })
@@ -153,6 +163,7 @@ export class Giant {
     this.head.position.copy(NECK)
     this.coat.add(this.head)
     this.head.add(new T.Mesh(h.geometry(), this.face))
+    yield
     // Buttons for eyes would have been too much.
     const eyes = new Kit(67),
       arcs = new Kit(70)
@@ -178,6 +189,7 @@ export class Giant {
     this.eyes = new T.Mesh(eyes.geometry(), this.face)
     this.arcs = new T.Mesh(arcs.geometry(), this.face)
     this.arcs.visible = false
+    yield
     const o = new Kit(71),
       mc: XYZ = [0, 0.12, 0.2475]
     for (const q of [o.ball('#5a1420', mc, 0.034, [1.15, 1, 0.42], { gloss: 0.2 }, 3), o.ball('#ff7d86', [0, 0.11, 0.2565], 0.019, [1.1, 0.7, 0.4], {}, 2.4)]) {
@@ -185,11 +197,13 @@ export class Giant {
       for (let i = 0; i < f.count; i++) f.setXYZW(i, ...mc, 2)
     } // prettier-ignore
     this.talking = new T.Mesh(o.geometry(), this.face)
+    yield
     const m0 = new Kit(72)
     m0.rope(ink, [[-0.05, 0.137, 0.2455], [-0.028, 0.119, 0.2525], [0, 0.112, 0.2535], [0.028, 0.119, 0.2525], [0.05, 0.137, 0.2455]], 0.0062, 0.0062, { gloss: 0.4 }, 26, 12) // prettier-ignore
     for (const x of [-1, 1]) m0.ball(ink, [x * 0.05, 0.137, 0.2455], 0.0062, [1, 1, 1], { gloss: 0.4 }, 1)
     this.smile = new T.Mesh(m0.geometry(), this.face)
     this.head.add(this.eyes, this.arcs, this.talking, this.smile)
+    yield
     // The antenna moves by itself.
     const a0 = new Kit(73)
     a0.rope(
@@ -209,18 +223,17 @@ export class Giant {
     this.wire.position.set(0, 0.435, -0.005)
     this.wire.add(new T.Mesh(a0.geometry(), bigMaterial(light, { pale: 0.8 })))
     this.head.add(this.wire)
+    yield
 
     const knit = () => bigMaterial(light, { kind: 'cloth', grain: 0.0032, pale: 0.9 })
     this.sleeves = [new Sleeve(knit(), colour, cloth), new Sleeve(knit(), colour, cloth)]
-    this.hands = [new T.Group(), new T.Group()]
-    this.reach = [new T.Vector3(), new T.Vector3()]
     for (const [i, s] of [1, -1].entries()) {
+      yield
       this.hands[i].add(new T.Mesh(mitten(s), this.face))
       this.coat.add(this.sleeves[i].mesh, this.hands[i])
     }
     g.add(this.coat)
     g.traverse((o) => (o.frustumCulled = false))
-    g.visible = false
   }
 
   /** As good as new. */

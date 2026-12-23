@@ -105,7 +105,7 @@ const LAMP: XYZ = [0.155, 1.57, 0.08]
 const TALL = 0.3
 
 /** Somebody, asleep, with somebody on top of them, holding something up. */
-function neighbour(i: number, near: boolean) {
+function* neighbour(i: number, near: boolean): Generator<void, T.BufferGeometry> {
   const k = new Kit(400 + i)
   const kind = i % 10
   const ground = ['#7fd04c', '#2f95ea', '#f3b45a', '#f4f8ff', '#ff8fb8', '#7a5fd0', '#ffe05a', '#53c9b0', '#ff8660', '#b6e06a'][kind]
@@ -114,6 +114,7 @@ function neighbour(i: number, near: boolean) {
   const fine = near ? 1 : 0.5
   const soft = { soft: 0.75, gloss: 0.03 }
   k.ball(ground, [0, 0, 0], 1, [1, 1, 1], soft, near ? 4 : 1.8)
+  yield
   const dir = (j: number, clear: number) => {
     // Not in their face, and not where somebody is standing.
     for (let t = 0; t < 40; t++) {
@@ -135,6 +136,7 @@ function neighbour(i: number, near: boolean) {
     }
     dir(j, 0.6).multiplyScalar(1.03 - a)
     k.ball(other, va.toArray() as XYZ, a, [1, 1, 1], { soft: 0.7, gloss: kind < 2 ? 0.35 : 0.03 }, near ? 3 : 1.4)
+    yield
   }
   const stand = (d: T.Vector3, scale: number, draw: () => void) => {
     qa.setFromUnitVectors(Y, d)
@@ -143,6 +145,7 @@ function neighbour(i: number, near: boolean) {
   }
   const n = near ? 44 : 16
   for (let j = 0; j < n; j++) {
+    if (j % 8 === 7) yield
     const s = 0.17 + 0.13 * hash(i + j * 1.7)
     stand(dir(j + 50, 0.78), s, () => {
       const c = (i + j) % 3
@@ -171,6 +174,7 @@ function neighbour(i: number, near: boolean) {
     for (const [r, t, c] of [[1.5, 0.05, '#ffe9b0'], [1.66, 0.075, '#ffae62'], [1.83, 0.035, '#fff0cf']] as const)
       k.add(new T.TorusGeometry(r, t, 8, near ? 120 : 48).scale(1, 1, 0.24), c, [0, 0, 0], [Math.PI / 2 - 0.32, 0.18, 0], { soft: 0.5 })
 
+  yield
   // A face. There is always a face.
   const tag = (g: T.BufferGeometry, c: XYZ, how: number) => {
     const f = g.getAttribute('aFace')
@@ -193,6 +197,7 @@ function neighbour(i: number, near: boolean) {
   }
   spot(0, -0.2, (c) => tag(k.ball('#7a2030', [0, 0, 0], 0.075, [1.2, 1, 0.4], { gloss: 0.2 }, near ? 1.6 : 0.8), c, 2))
 
+  yield
   // Somebody.
   k.at([0, 0.975, 0], [0, 0.25 * (hash(i) - 0.5), 0], TALL, () => {
     drawPilot(k, coat, { detail: near ? 1 : 0.5, arms: false })
@@ -201,12 +206,14 @@ function neighbour(i: number, near: boolean) {
     k.rope(coat, [[0.2, 0.42, 0.02], [0.44, 0.62, 0.1], [0.5, 1.2, 0.24]], 0.085, 0.07, soft, 8, 8)
     k.ball('#ffe9cf', [0.51, 1.27, 0.26], 0.078, [1.2, 0.8, 1.2], soft, 0.7)
   })
+  yield
   // And this is what everybody has got.
   k.ball('#ffb04a', [LAMP[0], LAMP[1] - 0.085, LAMP[2]], 0.05, [1, 1, 1], { glow: 1 }, 0.9)
   for (let j = 0; j < 6; j++) {
     const a = (j / 6) * TAU + i
     k.ball(['#7fd46a', '#59b4f0', '#f0a04a', '#ffffff', '#ff7fa8', '#d9d0c8'][j], [LAMP[0] + Math.cos(a) * 0.105, LAMP[1] - 0.085 + Math.sin(a) * 0.028, LAMP[2] + Math.sin(a) * 0.105], 0.017, [1, 1, 1], { glow: 0.35 }, 0.5)
   }
+  yield
   return k.geometry()
 } // prettier-ignore
 
@@ -280,7 +287,7 @@ export class Neighbours {
     this.lamps.frustumCulled = false
     this.group.add(this.lamps)
   }
-  async build(breathe: () => Promise<unknown>) {
+  *build(): Generator<void> {
     const { spots, from } = this,
       kinds = 10
     // The closest are looked at the hardest.
@@ -290,7 +297,7 @@ export class Neighbours {
       for (let kind = 0; kind < kinds; kind++) {
         const mine = order.filter((o, j) => j < close === near && o.i % kinds === kind)
         if (!mine.length) continue
-        const g = neighbour(kind, near)
+        const g = yield* neighbour(kind, near)
         const mesh = new T.InstancedMesh(g, this.materials[0], mine.length)
         const wake = new Float32Array(mine.length)
         for (const [j, o] of mine.entries()) {
@@ -300,7 +307,7 @@ export class Neighbours {
         g.setAttribute('aWake', new T.InstancedBufferAttribute(wake, 1))
         mesh.frustumCulled = false
         this.group.add(mesh)
-        await breathe()
+        yield
       }
   }
   private matrix(s: Spot) {
@@ -342,25 +349,22 @@ export class Outside {
   /** The ground, as opposed to the giant. */
   readonly ground = new T.Group()
 
-  constructor(
-    readonly tier: Tier,
-    readonly colour: string,
-  ) {
+  constructor(readonly tier: Tier) {
     const L = this.light
     this.morning = new Morning(this.sun, L.uBright)
     L.uSun.value.set(1.1, 420)
     L.uSunTint.value.setRGB(1, 0.72, 0.42)
     L.uKey.value.copy(this.sun)
     this.dusk = 0
-    this.giant = new Giant(L, colour)
+    this.giant = new Giant(L)
     this.group.add(this.morning.mesh, this.giant.group, this.ground)
     this.ground.visible = false
   }
 
-  /** A great deal of work, a little at a time. */
-  async build(data: WorldData, breathe: () => Promise<unknown>) {
+  /** A great deal of work, a little at a time. It needs nobody in it yet. */
+  *build(data: WorldData): Generator<void> {
     const L = this.light,
-      { tier, colour } = this
+      { tier } = this
 
     // Somebody we know. One size up.
     const h = (this.home = new Living(data, tier))
@@ -374,15 +378,16 @@ export class Outside {
     h.face.snap('asleep')
     h.face.asleep = true
     h.view.root.visible = false
-    await breathe()
+    yield
 
     const toy = bigMaterial(L, { pale: 0.7 })
     this.drill.add(new T.Mesh(geometryOf('drill'), toy))
     this.drill.scale.setScalar(860)
     const crate = new T.Mesh(geometryOf('crate'), toy)
     crate.scale.setScalar(620)
+    yield
     this.parked = new Saucer(tier.defines)
-    this.parked.paint(colour)
+    yield
     this.parked.pilot.group.visible = false
     this.parked.group.scale.setScalar(GIANT / 0.72)
     this.put(this.drill, NOSE, -30)
@@ -403,14 +408,23 @@ export class Outside {
         }),
       )
     blob(FEET, 0.075)
+    yield
     blob(BOX, 0.1)
+    yield
     blob(PARKED, 0.19)
-
-    await breathe()
-    this.others = new Neighbours(L, this.places(tier), new T.Vector3(0, 0, 9000))
+    yield
+    const spots = this.places(tier)
+    yield
+    this.others = new Neighbours(L, spots, new T.Vector3(0, 0, 9000))
     this.others.group.visible = false
     this.group.add(this.others.group)
-    await this.others.build(breathe)
+    yield* this.others.build()
+  }
+  /** And whoever it all belongs to, in the right colour. */
+  *dress(colour: string): Generator<void> {
+    this.parked.paint(colour)
+    yield
+    yield* this.giant.build(colour)
     this.ready = true
   }
   ready = false
