@@ -29,6 +29,24 @@ async function start() {
     sky: q.has('sky') ? Number(q.get('sky')) : undefined,
   })
   if (q.has('new')) g.save = newGame(g.save)
+  // A graphics card can fall over, or be wanted elsewhere. Everything has been kept, so pick it up and carry on.
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault()
+    g.halt(true)
+    const looking = !document.hidden
+    const fine = !looking || g.humbler()
+    boot.className = ''
+    boot.replaceChildren(
+      h(
+        'p',
+        null,
+        fine ? 'Somebody leaned on the light switch. One moment.' : 'This graphics card would rather not.',
+      ),
+    )
+    document.body.append(boot)
+    if (!looking) document.addEventListener('visibilitychange', () => location.reload(), { once: true })
+    else if (fine) setTimeout(() => location.reload(), 1600)
+  })
   const bar = h('i')
   boot.append(h('div', { class: 'bar' }, bar))
   const step = (k: number) => (bar.style.width = k * 100 + '%')

@@ -45,7 +45,14 @@ const evening = (extra = {}) => {
 }
 
 const errors = []
-async function open({ save, query = '&still&silent', width = 960, height = 540, worlds = false } = {}) {
+async function open({
+  save,
+  query = '&still&silent',
+  tier = 'A',
+  width = 960,
+  height = 540,
+  worlds = false,
+} = {}) {
   const context = await browser.newContext({ viewport: { width, height }, acceptDownloads: true })
   const page = await context.newPage()
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message))
@@ -58,7 +65,7 @@ async function open({ save, query = '&still&silent', width = 960, height = 540, 
       ([k, s]) => localStorage.getItem(k) ?? localStorage.setItem(k, JSON.stringify(s)),
       [KEY, save],
     )
-  await page.goto(url + '?dev&tier=A&sky=256' + query)
+  await page.goto(url + `?dev&tier=${tier}&sky=256` + query)
   await ready(page)
   if (worlds)
     await page.evaluate(async (ids) => {
@@ -397,6 +404,24 @@ async function hole() {
   console.log('Through the hole and back passed')
 }
 
+/** A graphics card gives up in the middle of everything. */
+async function dark() {
+  const page = await open({ save: evening({ found: ['sheep', 'cow'] }), tier: 'AA', width: 480, height: 270 })
+  await page.evaluate(() => {
+    window.before = true
+    window.g.stage.renderer.getContext().getExtension('WEBGL_lose_context').loseContext()
+  })
+  await page.locator('#boot', { hasText: 'light switch' }).waitFor()
+  await page.waitForFunction(() => !window.before && window.ready, null, { timeout: 90000 })
+  // Nothing is lost, and it will go a bit easier on it from now on.
+  const kept = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY)
+  assert.equal(kept.rated, 'A')
+  assert.equal(kept.chapter, 'free')
+  assert.deepEqual(kept.found, ['sheep', 'cow'])
+  await page.click('#go')
+  await page.context().close()
+}
+
 /** The whole story, by somebody who gives up and comes back at the start of every chapter. */
 async function story() {
   const page = await open({ width: 480, height: 270 })
@@ -461,7 +486,7 @@ async function story() {
   console.log(`The whole story passed: ${Math.round(total / 60)} minutes, ${said.size} lines`)
 }
 
-const parts = { opening, door, panels, sound, hole, story }
+const parts = { opening, door, panels, sound, hole, dark, story }
 const wanted = process.argv.slice(2)
 let failed = 0
 /** Two at a time: the long one, and everything else. */
@@ -476,7 +501,7 @@ const queue = async (names) => {
     }
   }
 }
-await Promise.all([queue(['story']), queue(['opening', 'door', 'panels', 'sound', 'hole'])])
+await Promise.all([queue(['story']), queue(['opening', 'door', 'panels', 'sound', 'hole', 'dark'])])
 await browser.close()
 await new Promise((r) => server.httpServer.close(r))
 if (errors.length) console.error('Errors on the page:\n' + [...new Set(errors)].slice(0, 6).join('\n'))

@@ -82,7 +82,7 @@ export class Game {
     this.saucer = new Saucer(this.tier.defines)
     this.saucer.paint(this.save.colour)
     const big = tierNames.indexOf(this.tier.name)
-    this.stage.scene.background = paintSky(this.stage.renderer, o.sky ?? [512, 768, 1024, 2048, 2048][big])
+    this.stage.scene.background = paintSky(this.stage.renderer, o.sky ?? [512, 768, 1024, 2048, 4096][big])
     this.stars = starField(600, [3000, 5000, 7000, 9000, 12000][big])
     this.stage.scene.add(this.stars, this.sun, this.saucer.group, this.saucer.beam, this.saucer.dust)
     this.stage.sun.set(0, 0, 0)
@@ -112,6 +112,16 @@ export class Game {
     probe.getExtension('WEBGL_lose_context')?.loseContext()
     const { rated } = this.save
     return rated && tierNames.indexOf(rated) < tierNames.indexOf(guess) ? rated : guess
+  }
+
+  /** The graphics card has given up. Ask for a bit less next time, even if somebody insisted. False if this is the least. */
+  humbler() {
+    const less = tierNames[tierNames.indexOf(this.tier.name) - 1]
+    if (!less) return false
+    this.save.rated = less
+    if (this.save.options.tier !== 'auto') this.save.options.tier = less
+    this.keep()
+    return true
   }
 
   /** Make a world and hang it up. */

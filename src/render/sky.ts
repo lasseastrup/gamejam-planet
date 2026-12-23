@@ -70,7 +70,7 @@ const FACES: [number[], number[], number[]][] = [
 
 /** Paint the sky. Returns a cube texture in linear light. */
 export function paintSky(renderer: T.WebGLRenderer, size: number): T.CubeTexture {
-  const target = new T.WebGLCubeRenderTarget(size, {
+  const target = new T.WebGLCubeRenderTarget(Math.min(size, renderer.capabilities.maxCubemapSize), {
     type: T.HalfFloatType,
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
