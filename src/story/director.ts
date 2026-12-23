@@ -98,6 +98,7 @@ export class Director implements Part {
   mark(k: string, n = 1) {
     this.game.save.flags[k] = n
     this.game.keep()
+    this.game.emit('mark', { id: k })
   }
   chapter(name: string) {
     this.game.save.chapter = name

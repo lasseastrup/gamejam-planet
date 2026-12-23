@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import test from 'node:test'
+import { days, eve, moments, visiting } from '../src/story/moments.ts'
 import { pairOf, pairs } from '../src/story/pairs.ts'
 import { all, over, race, Runner } from '../src/story/runner.ts'
 
@@ -165,4 +166,49 @@ test('whoever loses a race tidies up', () => {
   play(r, 0.5)
   assert.equal(last, 1)
   assert.equal(r.busy, 0)
+})
+
+test('the album goes back to every scene there is, in the order they happen', () => {
+  const marks = days.flatMap(([, m]) => m.split(' '))
+  assert.equal(new Set(marks).size, marks.length)
+  for (const [chapter, m] of days) {
+    const scenes = [...read(`src/story/${chapter}.ts`).matchAll(/d\.once\('([a-z-]+)'/g)].map((x) => x[1])
+    // Written down in the order they are played, one chapter at a time.
+    const mine = m.split(' ').filter((k) => scenes.includes(k))
+    assert.deepEqual(
+      mine,
+      [...new Set(scenes)].sort((a, b) => mine.indexOf(a) - mine.indexOf(b)),
+      chapter,
+    )
+    assert.ok(scenes.length >= 3, chapter)
+  }
+  const now = {
+    found: ['oak'],
+    mods: [],
+    colour: '#123456',
+    rain: 'wet',
+    flags: {},
+    chapter: 'free',
+  }
+  for (const m of moments) {
+    const s = eve(m, now)
+    assert.ok(statSync(new URL(`../public/art/then/${m.id}.webp`, import.meta.url)).size > 5000, m.id)
+    if (!m.from) {
+      assert.deepEqual(s, {})
+      continue
+    }
+    assert.ok(marks.includes(m.from), m.id)
+    if (m.until) assert.ok(marks.indexOf(m.until) >= marks.indexOf(m.from), m.id)
+    assert.ok(!s.flags[m.from], m.id)
+    assert.equal(Object.keys(s.flags).filter((k) => marks.includes(k)).length, marks.indexOf(m.from), m.id)
+    assert.ok(
+      days
+        .find(([c]) => c === s.chapter)[1]
+        .split(' ')
+        .includes(m.from),
+    )
+    // On the way there, the door says what it is about.
+    assert.equal(visiting({ ...s, until: m.until, kept: now }), m)
+  }
+  assert.equal(visiting({ ...now, until: 'whales' }), null)
 })

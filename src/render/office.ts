@@ -271,7 +271,7 @@ function switchboard(k: Kit) {
 
 export interface Card {
   caption: string
-  /** A small JPEG, or nothing at all. */
+  /** Written down as text, or nothing at all. */
   picture?: string
 }
 
@@ -286,7 +286,7 @@ export class Office {
 
   constructor(
     readonly living: Living,
-    tier: Tier,
+    private readonly tier: Tier,
   ) {
     const u = living.view.uniforms
     this.toy = toyMaterial(u, tier.defines, { doubleSide: true, name: 'Office' })
@@ -385,7 +385,7 @@ export class Office {
       const m = new T.Mesh(
         new T.PlaneGeometry(w, h, 8, 1),
         new T.MeshBasicMaterial({
-          map: postcard(picture, card.caption, i + 3),
+          map: postcard(picture, card.caption, i + 3, this.tier.pixelRatio > 1 ? 1.5 : 1),
           side: T.DoubleSide,
           transparent: true,
           alphaTest: 0.5,

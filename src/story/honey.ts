@@ -375,6 +375,7 @@ function* band(d: Director): Beat {
         now = who[i % who.length]
         noonish(p, sunny(p, now.dir, 0.55))
         crane.cut(star(p, now, shot))
+        if (i === 1) void g.album.take('band', 0.5)
         yield d.bar(cuts[i + 1])
       }
     })

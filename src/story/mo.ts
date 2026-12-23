@@ -748,23 +748,24 @@ function* reunion(d: Director, c: Company, p: Place, row: Row): Beat {
     f.express('bliss')
     P('bram').living.face.express('bliss')
     yield 0.9
-    // Somebody has the presence of mind to take a picture.
+    // Somebody has the presence of mind to take a picture. One step back, for the hat.
+    crane.go(pose([0, 0.6, -9.2], [0, 4.1, -32], 64), 1.1)
     for (const q of [...all, p]) {
-      q.living.face.express(q === P('frost') ? 'tender' : 'delight')
+      if (q === P('frost')) q.living.face.express('tender', { smile: 0.25, lid: 0.12 })
+      else q.living.face.express('delight', { open: 0.38, lid: 0.24 })
       q.living.face.lookAt.set(0, 0.6, -9)
     }
-    f.express('delight')
     yield 0.9
     d.sound?.beep('hi')
     yield 0.35
-    g.album.take('w5', 'EVERYBODY!!!')
+    const taken = g.album.take('w5')
     yield 0.07
     g.stage.blink = 0.95
     e?.play('snare', { gain: 0.25, rate: 2.2, bus: 'effects' })
     e?.play('ratchet', { gain: 0.16, rate: 2, bus: 'effects' })
     yield 0.9
     hearts.stop()
-    void c.peg()
+    void taken.then(() => c.peg())
 
     // ---- positions
     for (const id of [...five, 'mo'] as Singer[])

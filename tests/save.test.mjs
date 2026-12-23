@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { newGame, readSave, writeSave } from '../src/core/save.ts'
+import { before, home, newGame, readSave, writeSave } from '../src/core/save.ts'
 
 const KEY = 'pocket-industries-2'
 const shelf = (start = {}) => {
@@ -55,4 +55,39 @@ test('starting again keeps the volume, and leaves the old game alone', () => {
   assert.equal(n.rated, 'AAA')
   writeSave(n)
   assert.equal(localStorage.getItem('pocket-industries.save.v1'), 'somebody else’s')
+})
+
+test('showing somebody how it was does not touch how it is', () => {
+  shelf()
+  const now = {
+    ...readSave(),
+    chapter: 'free',
+    found: ['oak'],
+    flags: { evening: 1 },
+    things: { bram: [{ id: 'cow', at: [0, 0, 1] }] },
+  }
+  const { options, ...evening } = structuredClone(now)
+  const then = before(now, { chapter: 'bram', flags: { lid: 1 } }, 'wake')
+  assert.deepEqual([then.chapter, then.until, then.found, then.things], ['bram', 'wake', [], {}])
+  then.found.push('sheep')
+  then.options.music = 0.1
+  writeSave(then)
+  // From there to somewhere else again. There is still only one evening to look after.
+  const next = before(readSave(), { chapter: 'rose' }, 'top')
+  assert.equal(next.kept.chapter, 'free')
+  assert.equal(next.kept.kept, undefined)
+  writeSave(home(next))
+  const { options: after, ...back } = readSave()
+  assert.deepEqual(back, evening)
+  assert.deepEqual(after, { ...options, music: 0.1 })
+  assert.equal(home(back), back)
+})
+
+test('whoever sees it through to the end wakes up at home', () => {
+  shelf()
+  const now = { ...readSave(), chapter: 'free', found: ['oak'] }
+  writeSave({ ...before(now, {}), chapter: 'free', found: ['sheep'] })
+  const s = readSave()
+  assert.deepEqual(s.found, ['oak'])
+  assert.equal(s.kept, undefined)
 })

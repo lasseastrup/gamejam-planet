@@ -39,6 +39,8 @@ export class Company {
   /** Once there is nothing left to do. */
   evening: Evening | null = null
   onEvening: ((e: Evening) => void) | null = null
+  /** When it is over for somebody who was only looking. */
+  onOver: (() => void) | null = null
   /** Somebody has just been to the other pocket. */
   back = false
   private boats: Fleet | null = null
@@ -138,9 +140,14 @@ export class Company {
 
   /** Hang up everybody's pictures, in the order they happened, left to right. */
   peg() {
-    const all = this.game.album.list
-    const last = all.find((s) => s.id === 'w5')
-    const rest = all.filter((s) => s !== last).slice(-(last ? 10 : 11))
+    const rest = this.game.album.list
+    const at = rest.findIndex((s) => s.id === 'w5')
+    const last = at < 0 ? null : rest.splice(at, 1)[0]
+    // There is only so much string. These would mind it least.
+    for (const id of 'h5 n4 whales f8 note z2 w13 s5 d19 r16 l5 band friends l14 top a7'.split(' ')) {
+      const i = rest.findIndex((s) => s.id === id)
+      if (i >= 0 && rest.length > (last ? 10 : 11)) rest.splice(i, 1)
+    }
     const list: Card[] = []
     const first = -Math.floor((rest.length - (last ? 1 : 0)) / 2)
     // Slot nought is in the middle of her forehead.

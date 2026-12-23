@@ -180,3 +180,5 @@ aside when somebody is talking. Nobody starts talking until the light is on thei
 - **The loudest moments are musical.** The band swells for first solos, for the five in a row, for the pull and for the end, and
   gets out of the way whenever anybody speaks.
 - **Free play is quiet on purpose.** It is an evening, not a second game.
+- **Showing somebody is not starting again.** Everybody has a favourite bit, and wants to sit next to a person who is seeing it for
+  the first time. Mo kept the pictures, so the way back is through her album, and nothing at home moves in the meantime.

@@ -610,6 +610,7 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
   g.hand.allow = null
   g.hand.enabled = true
   d.talk.scene--
+  d.mark('met')
 }
 
 /** Painted on, in a hurry. */

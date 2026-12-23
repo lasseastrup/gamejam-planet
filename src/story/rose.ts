@@ -837,6 +837,7 @@ function* high(d: Director, p: Place): Beat {
   g.stage.blink = 0.16
   g.aurora.to = g.aurora.is + 0.16
   f.star.to = 1
+  void g.album.take('top', 1.6)
   // And there it is: the morning, right across her face, exactly on the note.
   const night = L.phase
   p.hold = mod(night, 1)

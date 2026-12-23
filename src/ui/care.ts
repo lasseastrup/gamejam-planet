@@ -18,8 +18,10 @@ const keys: [string, string][] = [
 export class Care implements Sheet {
   readonly root = h('div', { class: 'care', role: 'dialog', 'aria-label': 'Settings' })
   readonly still = true
-  /** Once it is all over, it can be watched again. */
-  replay: (() => void) | null = null
+  /** Once it is all over, it can be shown to somebody. */
+  show: (() => void) | null = null
+  /** And this is how they stop. */
+  home: (() => void) | null = null
   again: () => void = () => {}
   private sure = false
 
@@ -130,8 +132,8 @@ export class Care implements Sheet {
         h('dl', { class: 'keys' }, ...keys.map(([k, does]) => h('div', null, h('dt', null, k), h('dd', null, does)))),
         h('footer', null,
           h('button', { class: 'primary', 'data-first': '', onclick: () => this.desk.close() }, 'Carry on'),
-          this.replay ? h('button', { class: 'plain', onclick: () => this.replay!() }, 'Watch the end again') : null,
-          this.begin(),
+          this.show ? h('button', { class: 'plain', onclick: () => this.show!() }, 'Show somebody') : null,
+          this.home ? h('button', { class: 'plain', onclick: () => this.home!() }, 'Back to this evening') : this.begin(),
         ),
         h('div', { class: 'symbols', 'aria-hidden': 'true' }, symbols()),
         this.desk.shut(),

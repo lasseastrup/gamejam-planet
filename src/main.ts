@@ -7,7 +7,7 @@ import './ui/ui.css'
 import './ui/panels.css'
 import './ui/old.css'
 import { Sound } from './audio/sound'
-import { newGame } from './core/save'
+import { before, home, newGame } from './core/save'
 import { Game } from './game'
 import type { TierName } from './render/tiers'
 import { Company } from './story/company'
@@ -85,11 +85,7 @@ async function start() {
     if (!going) requestAnimationFrame(g.loop)
     going = true
   }
-  const again = () => {
-    g.save = newGame(g.save)
-    g.keep()
-    location.reload()
-  }
+  const goHome = () => g.become(home(g.save), true)
   let welcome: Welcome | null = null
   let gone = false
   const go = async () => {
@@ -117,11 +113,12 @@ async function start() {
   const open = () => {
     if (q.has('dev')) Object.assign(window, { g, d, c, sound, ui, controls, welcome, ready: true })
   }
-  // Out of the hole again, and straight on, if that is allowed.
-  if (location.hash === '#back') {
+  // Out of the hole again, or in and out of somebody's pictures, and straight on, if that is allowed.
+  const from = location.hash
+  if (from === '#back' || from === '#on') {
     history.replaceState(null, '', location.pathname + location.search)
-    if (d.flag('evening')) {
-      c.back = true
+    if (d.flag('evening') || g.save.kept) {
+      c.back = from === '#back'
       const heard = listen().then(() => true)
       if (await Promise.race([heard, new Promise<boolean>((r) => setTimeout(() => r(false), 600))])) {
         await go()
@@ -134,13 +131,20 @@ async function start() {
       h('img', { src: './art/brand.svg', alt: '' }),
       h('p', null, 'Orientation for new employees'),
       h('button', { class: 'primary', id: 'go', onclick: () => void go() }, 'Clock in'),
+      g.save.kept ? h('button', { class: 'plain small', onclick: goHome }, 'Back to this evening') : '',
     )
   else {
     welcome = new Welcome(d, listen)
     boot.classList.add('front')
     boot.replaceChildren(
       h('i'),
-      door(g.save, { go: () => void go(), again, settings: () => controls.act('options') }),
+      door(g.save, {
+        go: () => void go(),
+        again: () => g.become(newGame(g.save)),
+        show: () => g.become(before(g.save, {})),
+        home: goHome,
+        settings: () => controls.act('options'),
+      }),
     )
     run()
   }

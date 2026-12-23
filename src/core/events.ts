@@ -43,6 +43,8 @@ export interface Happenings {
   lineDone: { id: string }
   wish: { text: string | null }
   chapter: { name: string }
+  /** Something has happened, once and for all. */
+  mark: { id: string }
   halt: { on: boolean }
   /** Seen for the first time, just growing there. */
   met: { id: string }

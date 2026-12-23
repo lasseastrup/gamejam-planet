@@ -324,6 +324,7 @@ export function* frost(d: Director, c: Company): Beat {
           yield d.say('f15')
           yield 0.5
           crane.cut(cheek(p, 4, [-0.14, -0.13, 1.4, -0.54, 0.03, 40], [-0.05, -0.1, 1.48, -0.49, 0.03, 40]))
+          void g.album.take('friends', 1.6)
           yield 1.9
         })
         f.looking = false
@@ -355,6 +356,7 @@ export function* frost(d: Director, c: Company): Beat {
           yield BAR * 0.9
           f.express('sneeze', { open: 0.2, brow: 0.5 })
           L.squash.to = 0.05
+          void g.album.take('note', 1.5)
           yield BAR * 1.1
           L.squash.to = 0
           L.squash.kick(-2.4)

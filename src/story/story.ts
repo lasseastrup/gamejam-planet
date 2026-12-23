@@ -84,5 +84,7 @@ export function* story(d: Director, c: Company): Beat {
     yield finale(d, c)
     d.chapter('free')
   }
-  if (g.save.chapter === 'free') yield free(d, c)
+  if (g.save.chapter !== 'free') return
+  if (g.save.kept) c.onOver?.()
+  else yield free(d, c)
 }

@@ -1058,6 +1058,7 @@ function* dawn(s: Stage, dark: Eclipse, crane: Crane): Beat {
   f.express('wince')
   yield 0.36
   f.express('delight')
+  void g.album.take('awake', 0.42)
   f.looking = true
   f.lookAt.set(0, 0, -40)
   yield bar(1)

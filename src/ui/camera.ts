@@ -234,14 +234,14 @@ export class CameraSheet implements Sheet {
         onclick: () => {
           const first = !this.ui.game.save.flags.posted
           this.ui.game.save.flags.posted = 1
-          this.ui.game.album.post(picture, text)
+          const up = this.ui.game.album.post(picture, text)
           this.result.classList.add('sent')
           this.ui.sound?.tick('open')
           setTimeout(() => {
             this.result.classList.remove('sent')
             this.back()
           }, 620)
-          this.onPost(first)
+          void up.then(() => this.onPost(first))
         },
       },
       this.c.game.save.flags.office ? 'Post it to Mo' : 'Post it to Head Office',

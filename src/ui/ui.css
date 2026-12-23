@@ -554,6 +554,12 @@ button {
 }
 
 /* The front door, for anybody who has been here before. */
+#boot > .plain {
+  margin-top: 0.3em;
+  font-size: 0.68em;
+  color: #fff6de;
+  background: rgb(255 246 222 / 0.11);
+}
 #boot.front {
   display: block;
   background: none;

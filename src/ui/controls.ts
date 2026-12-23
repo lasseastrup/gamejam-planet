@@ -2,9 +2,12 @@
 import type { Company } from '../story/company'
 import type { Director } from '../story/director'
 import type { Game } from '../game'
-import { newGame } from '../core/save'
+import { before, home as back, newGame } from '../core/save'
 import type { Action } from '../play/input'
 import { items } from '../play/catalog'
+import { eve, moments, visiting, type Moment } from '../story/moments'
+import type { Beat } from '../story/runner'
+import { After } from './after'
 import { CameraSheet } from './camera'
 import { Care } from './care'
 import { Desk } from './desk'
@@ -37,21 +40,17 @@ export class Controls {
       if (c.office) void c.peg()
       if (first) d.talk.chat('x10')
     }
-    this.care.again = () => {
-      g.save = newGame(g.save)
-      g.keep()
-      location.reload()
-    }
+    this.care.again = () => g.become(newGame(g.save))
     c.onEvening = (e) => {
       this.guide.order = (id) => e.order(id)
       this.guide.recall = (id) => e.recall(id)
-      this.care.replay = () => {
-        for (const k of ['outside', 'sting']) delete g.save.flags[k]
-        g.save.chapter = 'finale'
-        g.keep()
-        location.reload()
+      this.guide.relive = (m) => this.to(m)
+      this.care.show = () => {
+        this.guide.look('then-day')
+        this.desk.open(this.guide)
       }
     }
+    if (g.save.kept) this.visit(d, c)
     ui.onCard = (id) => {
       if (ui.buttons.guide.hidden) return
       this.guide.look(id)
@@ -73,6 +72,33 @@ export class Controls {
     // Things that were simply growing there.
     g.on('grab', ({ thing }) => this.meet(thing.id))
     g.parts.add(this)
+  }
+  /** There it is again, and the evening is looked after. */
+  private to(m: Moment) {
+    this.g.become(before(this.g.save, eve(m, this.g.save), m.until), !!m.from)
+  }
+
+  /** Only looking. The evening is waiting, and nobody goes home without being asked. */
+  private visit(d: Director, c: Company) {
+    const g = this.g
+    const home = () => g.become(back(g.save), true)
+    this.care.home = c.onOver = home
+    g.on('mark', ({ id }) => {
+      const m = id === g.save.until && visiting(g.save)
+      if (!m) return
+      delete g.save.until
+      g.keep()
+      const next = moments[moments.indexOf(m) + 1]
+      const ask = () =>
+        this.desk.open(new After(m, g.album, this.desk, home, next ? () => this.to(next) : null))
+      d.runner.run(
+        (function* (): Beat {
+          // Let it sink in.
+          yield 0.8
+          ask()
+        })(),
+      )
+    })
   }
 
   private meet(id: string) {

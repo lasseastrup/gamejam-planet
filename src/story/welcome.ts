@@ -7,6 +7,7 @@ import { burst } from '../play/effects'
 import { h } from '../ui/dom'
 import { DAY, type Director } from './director'
 import { Evening } from './free'
+import { visiting } from './moments'
 import { Title } from './title'
 
 /** What had just happened. */
@@ -31,7 +32,7 @@ const spent = (s: number) => {
 export function whereabouts(s: Save) {
   const found = new Set(s.found).size + s.mods.length + (s.met?.length ?? 0)
   return {
-    last: last[s.chapter] ?? '',
+    last: visiting(s)?.form ?? last[s.chapter] ?? '',
     sum: [
       s.played > 30 ? `${spent(s.played)} on the job` : '',
       s.chapter === 'free' ? `${found} of ${Evening.total} found` : '',
@@ -175,9 +176,14 @@ export class Welcome implements Part {
 }
 
 /** What it says on the door. */
-export function door(s: Save, o: { go: () => void; again: () => void; settings: () => void }) {
+export function door(
+  s: Save,
+  o: { go: () => void; again: () => void; show: () => void; home: () => void; settings: () => void },
+) {
   const where = whereabouts(s)
-  const start = h('button', { class: 'plain', onclick: () => ask(true) }, 'Start again')
+  const start = s.kept
+    ? h('button', { class: 'plain', onclick: o.home }, 'Back to this evening')
+    : h('button', { class: 'plain', onclick: () => ask(true) }, 'Start again')
   const both = [h('button', { class: 'plain', onclick: o.settings }, 'Settings'), start]
   const row = h('div', { class: 'row' }, ...both)
   const ask = (on: boolean) => {
@@ -186,9 +192,13 @@ export function door(s: Save, o: { go: () => void; again: () => void; settings: 
       row.replaceChildren(
         h('span', null, 'Everybody back to sleep? Really?'),
         h('button', { class: 'plain sure', onclick: o.again }, 'Goodnight'),
+        // Everything they have made since would be a lot to lose, for the sake of showing somebody a sneeze.
+        ...(s.chapter === 'free'
+          ? [h('button', { class: 'plain', onclick: o.show }, 'Only to show somebody')]
+          : []),
         h('button', { class: 'plain', onclick: () => (ask(false), start.focus()) }, 'No!'),
       )
-    if (on) row.querySelectorAll('button')[1].focus()
+    if (on) row.querySelector<HTMLElement>('button:last-child')!.focus()
   }
   return h(
     'div',

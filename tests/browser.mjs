@@ -300,7 +300,7 @@ async function panels() {
   await page.waitForTimeout(800)
   await page.keyboard.press('Escape')
   await steps(page, 60)
-  assert.equal(await page.evaluate(() => window.g.save.album.length > 0), true)
+  await page.waitForFunction(() => window.g.album.list.length === 1)
 
   // There and back with the map.
   await page.evaluate(() => window.g.visit(window.g.places.get('bram')))
@@ -444,34 +444,116 @@ async function dark() {
   await page.context().close()
 }
 
+/** Somebody who does as they are asked, and not a moment sooner. */
+const robot = (page) =>
+  page.evaluate(() => {
+    window.bot = { of: null, at: 0 }
+    window.turn = (n) => {
+      const { g, d, bot } = window
+      const chapter = g.save.chapter
+      for (let i = 0; i < n; i++) {
+        g.step(1 / 20)
+        const a = d.asking
+        if (a !== bot.of) {
+          bot.of = a
+          bot.at = g.time + 1.2
+        }
+        if (a && g.time > bot.at) {
+          bot.at = g.time + 0.8
+          a.solve?.()
+        }
+        if (g.save.chapter !== chapter || g.paused) break
+      }
+      return [g.save.chapter, g.time, window.heard.at(-1), a_(d)]
+    }
+    const a_ = (d) => d.asking?.text
+  })
+
+/** Somebody is shown how it was, and when they get home nothing has moved. */
+async function album() {
+  const page = await open({
+    save: evening({ things: { bram: [{ id: 'cow', at: [0, 0.3, 1] }] } }),
+    worlds: true,
+  })
+  const desk = page.locator('#desk')
+  const same = async () => {
+    const { played, options, ...rest } = await saved(page)
+    return rest
+  }
+  /** Press something, and wait for the lights to come back on. */
+  const go = async (press) => {
+    await Promise.all([page.waitForNavigation(), press()])
+    await ready(page)
+  }
+  const inside = async () => {
+    // Some browsers let people straight in, and some want to hear it from them first.
+    if (await page.locator('#go').count()) await page.click('#go')
+    await page.waitForFunction((n) => window.g.places.size === n, everybody.length, { timeout: 60000 })
+  }
+  const snap = async (id) => {
+    const before = await page.evaluate((id) => window.g.album.of(id), id)
+    await page.evaluate((id) => void (window.g.album.take(id), window.g.draw(1 / 60)), id)
+    await page.waitForFunction(([id, was]) => window.g.album.of(id) !== was, [id, before])
+  }
+  const shelf = () => page.evaluate(() => localStorage.getItem('pocket-industries-2-album-w5'))
+  await page.click('#go')
+  await until(page, calm)
+  // Hers, if she took one, and somebody else's if she did not.
+  await snap('w5')
+  const w5 = await shelf()
+  await page.keyboard.press('Escape')
+  await desk.getByText('Show somebody').click()
+  assert.equal(await desk.locator('.snap').count(), 20)
+  assert.match(await desk.locator('[data-id=then-me] img').getAttribute('src'), /^data:image/)
+  assert.match(await desk.locator('[data-id=then-top] img').getAttribute('src'), /^\.\/art\/then\/top/)
+  const home = await same()
+  await desk.locator('[data-id=then-whales]').click()
+  await go(() => desk.getByText('Be there again').click())
+  await inside()
+  assert.equal((await saved(page)).chapter, 'lagoon')
+  assert.equal(await page.evaluate(() => window.g.places.get('bram').things.some((t) => t.id === 'cow' && t.dir.z > 0.9)), false) // prettier-ignore
+  await robot(page)
+  for (let i = 0; i < 40 && !(await desk.locator('.after').count()); i++)
+    await page.evaluate(() => window.turn(80))
+  assert.match(await desk.locator('.after').innerText(), /the bass section[^]*Nothing else to report/)
+  assert.ok(await page.evaluate(() => window.heard.includes('l12')))
+  // What has not happened yet is not in there yet, and what a guest gets up to does not stay.
+  const list = () => page.evaluate(() => window.g.album.list.map((s) => s.id))
+  assert.deepEqual(await list(), [])
+  await snap('w5')
+  await page.waitForFunction(() => window.g.album.of('whales'))
+  assert.deepEqual(await list(), ['whales', 'w5'])
+  assert.equal(await shelf(), w5)
+
+  // On to the next one, and enough of that.
+  await go(() => desk.getByText('The next one').click())
+  await inside()
+  const then = await saved(page)
+  assert.deepEqual([then.chapter, then.until, then.kept.chapter], ['lagoon', 'light', 'free'])
+  await steps(page, 20)
+  await page.keyboard.press('Escape')
+  await go(() => desk.getByText('Back to this evening').click())
+  assert.deepEqual(await same(), home)
+
+  // All the way back to the beginning, from the front door, and home again.
+  await page.evaluate(() => history.replaceState(null, '', location.pathname + location.search))
+  await page.reload()
+  await ready(page)
+  await page.getByText('Start again').click()
+  await go(() => page.getByText('Only to show somebody').click())
+  assert.equal(await page.locator('#go').innerText(), 'Clock in')
+  assert.equal((await saved(page)).chapter, '')
+  await go(() => page.getByText('Back to this evening').click())
+  assert.deepEqual(await same(), home)
+  await page.context().close()
+  console.log('Being shown how it was, and coming home to how it is, passed')
+}
+
 /** The whole story, by somebody who gives up and comes back at the start of every chapter. */
 async function story() {
   const page = await open({ width: 480, height: 270 })
   await page.click('#go')
-  const robot = () =>
-    page.evaluate(() => {
-      window.bot = { of: null, at: 0 }
-      window.turn = (n) => {
-        const { g, d, bot } = window
-        const chapter = g.save.chapter
-        for (let i = 0; i < n; i++) {
-          g.step(1 / 20)
-          const a = d.asking
-          if (a !== bot.of) {
-            bot.of = a
-            bot.at = g.time + 1.2
-          }
-          if (a && g.time > bot.at) {
-            bot.at = g.time + 0.8
-            a.solve?.()
-          }
-          if (g.save.chapter !== chapter) break
-        }
-        return [g.save.chapter, g.time, window.heard.at(-1), a_(d)]
-      }
-      const a_ = (d) => d.asking?.text
-    })
-  await robot()
+  await robot(page)
   const chapters = ['']
   const said = new Set()
   let total = 0,
@@ -492,7 +574,7 @@ async function story() {
       await page.reload()
       await ready(page)
       await page.click('#go')
-      await robot()
+      await robot(page)
       // The clock is running fast, and making worlds is not.
       await page.waitForFunction((n) => window.g.places.size === n, everybody.length, { timeout: 60000 })
     }
@@ -508,7 +590,7 @@ async function story() {
   console.log(`The whole story passed: ${Math.round(total / 60)} minutes, ${said.size} lines`)
 }
 
-const parts = { opening, door, panels, sound, hole, dark, story }
+const parts = { opening, door, panels, album, sound, hole, dark, story }
 const wanted = process.argv.slice(2)
 let failed = 0
 /** Two at a time: the long one, and everything else. */
@@ -523,7 +605,7 @@ const queue = async (names) => {
     }
   }
 }
-await Promise.all([queue(['story']), queue(['opening', 'door', 'panels', 'sound', 'hole', 'dark'])])
+await Promise.all([queue(['story']), queue(['opening', 'door', 'panels', 'album', 'sound', 'hole', 'dark'])])
 await browser.close()
 await new Promise((r) => server.httpServer.close(r))
 if (errors.length) console.error('Errors on the page:\n' + [...new Set(errors)].slice(0, 6).join('\n'))

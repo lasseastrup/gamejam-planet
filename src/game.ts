@@ -389,11 +389,21 @@ export class Game {
   }
 
   keep() {
+    if (this.moving) return
     for (const [id, p] of this.places) {
       this.save.things[id] = p.keep()
       this.save.taken[id] = p.takenList
     }
     writeSave(this.save)
+  }
+  private moving = false
+  /** Live somebody else's life, from the top. What is standing about here stays here. */
+  become(s: Save, straight = false) {
+    writeSave((this.save = s))
+    this.moving = true
+    // Nobody has to be asked in at the door twice.
+    if (straight) location.hash = 'on'
+    location.reload()
   }
 }
 const tmp = new T.Vector3(),

@@ -39,8 +39,8 @@ wrong. AAAAA wants a serious graphics card. It needs WebGL 2.
 
 A story in ten chapters, told by a handful of planets, one star and a telephone, with 326 recorded lines. A song that everybody
 knows a bit of. A sampled orchestra that plays whatever you put on the ground, whenever the morning reaches it. 88 things to find
-or make, and six ways to change each of them. Free play afterwards, with visitors. And a good deal that you will not see unless
-you go and look.
+or make, and six ways to change each of them. Free play afterwards, with visitors, and an album for showing somebody else the best
+bits while your own evening waits. And a good deal that you will not see unless you go and look.
 
 - [docs/DESIGN.md](docs/DESIGN.md): what it is about, and why it is the way it is. **It gives everything away.**
 - [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md): where everything is in the code, and how to change it.
@@ -63,8 +63,8 @@ in the build: no accounts, no servers, no network once it has loaded.
 
 For the browser tests, install Chromium once with `npx playwright install chromium`, then run `npm run test:browser`. To use a
 browser you already have, set `CHROMIUM` to its path. One of the tests plays the whole game from the first line to the credits,
-so it takes a while. `node tests/browser.mjs opening door` runs only those parts; the others are `panels`, `sound`, `hole` and
-`story`.
+so it takes a while. `node tests/browser.mjs opening door` runs only those parts; the others are `panels`, `album`, `sound`,
+`hole`, `dark` and `story`.
 
 Every push to `main` runs the tests and publishes `dist/` to GitHub Pages
 ([workflow](https://github.com/lasseastrup/gamejam-planet/actions/workflows/pages.yml)). Keep **Settings → Pages → Source** set to

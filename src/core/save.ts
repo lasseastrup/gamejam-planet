@@ -36,7 +36,7 @@ export interface Save {
   played: number
   /** Where it has rained on Honey. */
   rain?: string
-  /** Pictures of all this. */
+  /** Pictures. They have a shelf of their own now. */
   album?: Snap[]
   /** Neighbours who have been introduced. */
   met?: string[]
@@ -44,6 +44,10 @@ export interface Save {
   marble?: [number, number, number]
   /** Where somebody left Lagoon's moon. */
   moon?: [number, number, number]
+  /** How things really are, while somebody is being shown how they were. */
+  kept?: Save
+  /** What they came to see. When this has happened, it is time to ask. */
+  until?: string
 }
 const KEY = 'pocket-industries-2'
 const blank = (): Save => ({
@@ -65,7 +69,9 @@ export function readSave(): Save {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Save | null
     if (s?.v !== 2) return fresh
-    return { ...fresh, ...s, options: { ...fresh.options, ...s.options } }
+    const all = { ...fresh, ...s, options: { ...fresh.options, ...s.options } }
+    // They saw it through to the end, and then went to bed.
+    return all.chapter === 'free' ? home(all) : all
   } catch {
     return fresh
   }
@@ -82,3 +88,9 @@ export function writeSave(s: Save) {
 export function newGame(old: Save): Save {
   return { ...blank(), options: old.options, rated: old.rated }
 }
+/** How it was, just before something. How it is now is looked after in the meantime. */
+export function before(now: Save, was: Partial<Save>, until?: string): Save {
+  return { ...newGame(now), ...was, kept: now.kept ?? now, until }
+}
+/** And home again. Nothing has moved, apart from the volume. */
+export const home = (s: Save): Save => (s.kept ? { ...s.kept, options: s.options, rated: s.rated } : s)

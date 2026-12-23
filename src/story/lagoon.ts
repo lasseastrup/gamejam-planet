@@ -413,6 +413,7 @@ function* bass(d: Director, tide: Tide): Beat {
       for (const w of tide.whales) w.hum(2.6, 1)
       burst(p, v.copy(two.dir).multiplyScalar(sea + 0.1), { kind: ['note', 'notes'], n: 14, colour: ['#ffd84a', '#ffffff', '#8feaff'], size: 0.04, speed: 0.3, up: 0.7, weight: -0.1, life: 2.2 }) // prettier-ignore
       e?.play('ooh', { note: 62, gain: 0.2, len: 2.6, attack: 0.3, release: 1, room: 1, bus: 'effects' })
+      void g.album.take('whales', 0.8)
       yield 2.3
     })
   } finally {

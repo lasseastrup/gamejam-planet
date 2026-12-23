@@ -94,6 +94,16 @@ One row in the table in `src/play/catalog.ts`: name, joke, size, instrument, dru
 things, add the pair to the recipes below the table. Then give it a shape in `src/play/models.ts`, out of balls, lumps and tubes
 (`render/kit.ts`). The field guide, the portrait, the sound, the hats and the party all follow by themselves.
 
+## Adding a picture to the album
+
+One row in `src/story/moments.ts`: what is written under it, which line to take it after, the first thing that has not happened yet,
+and the last thing worth staying for, both by the names given to `d.once`. When the line depends on the music, the scene can call
+`g.album.take('…')` itself. Everybody is put where they were at that point, and a card comes up when it is over. A new `d.once` in a
+chapter belongs in the list at the bottom of the same file, in the order it happens. A test says so if it is forgotten.
+
+The pictures are taken while people play, so they are of their own evening (`src/play/album.ts`). `public/art/then` has one of each
+for anybody whose own is missing.
+
 ## Changing the band
 
 `src/audio/theory.ts` is the song: chords, and who sings which note when. `src/audio/score.ts` is what everybody plays under it, with
@@ -106,7 +116,7 @@ again.
 |                                   |                                                                                                            |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `npm test`                        | The song, the catalogue, the script, saving and the frame rate, without a browser. Version one's tests too |
-| `node tests/browser.mjs [part …]` | A real browser against `dist/`: `opening`, `door`, `panels`, `sound`, `hole`, `dark`, `story`              |
+| `node tests/browser.mjs [part …]` | A real browser against `dist/`: `opening`, `door`, `panels`, `album`, `sound`, `hole`, `dark`, `story`     |
 | `node tests/classic/browser.mjs`  | Version one, by mouse and by touch                                                                         |
 
 `story` plays the whole game from the first line to the credits, with a robot answering every request.
@@ -114,3 +124,7 @@ again.
 ## Saves
 
 `pocket-industries-2` in `localStorage`. Version one keeps its own save under its old name, and neither touches the other's.
+
+While somebody is being shown a picture from the album, the save is that moment, and the real evening is looked after in `kept`.
+`before()` goes there and `home()` comes back, with nothing changed but the volume. The pictures are heavy, so each has a key of its
+own, `pocket-industries-2-album-…`, and is written once.

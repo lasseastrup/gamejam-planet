@@ -294,8 +294,10 @@ export const noteArt = () =>
   })
 
 /** A picture with a wavy white border and something written underneath. */
-export function postcard(picture: CanvasImageSource | null, caption: string, seed = 1) {
-  return sheet(640, 460, (c) => {
+export function postcard(picture: HTMLImageElement | null, caption: string, seed = 1, fine = 1) {
+  return sheet(640 * fine, 460 * fine, (c) => {
+    c.scale(fine, fine)
+    c.imageSmoothingQuality = 'high'
     c.fillStyle = '#fffaf0'
     c.beginPath()
     const wave = (x0: number, y0: number, x1: number, y1: number, n: number) => {
@@ -314,8 +316,12 @@ export function postcard(picture: CanvasImageSource | null, caption: string, see
     wave(629, 449, 4, 449, 44)
     wave(4, 449, 4, 4, 32)
     c.fill()
-    if (picture) c.drawImage(picture, 30, 28, 580, 326)
-    else {
+    if (picture) {
+      // As much of it as there is room for. Nobody is squashed.
+      const { width: w, height: h } = picture
+      const k = Math.max(580 / w, 326 / h)
+      c.drawImage(picture, (w - 580 / k) / 2, (h - 326 / k) / 2, 580 / k, 326 / k, 30, 28, 580, 326)
+    } else {
       c.fillStyle = '#20284f'
       c.fillRect(30, 28, 580, 326)
     }
