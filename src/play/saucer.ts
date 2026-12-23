@@ -258,8 +258,8 @@ export class Saucer {
             float h = max(dot(N, normalize(uSunDir + V)), 0.0);
             // A pinprick, so that it does not cover anybody's face; from far away it is as wide as a pixel.
             float wide = length(fwidth(N));
-            float tight = 1.0 / (1.0 / 5200.0 + 0.5 * wide * wide);
-            vec3 sun = uSunColor * (pow(h, tight) * 7.0 * tight / 5200.0 + pow(h, 90.0) * 0.03);
+            float tight = 1.0 / (1.0 / 40000.0 + 0.5 * wide * wide);
+            vec3 sun = uSunColor * (pow(h, tight) * min(12.0, tight / 740.0) + pow(h, 1400.0) * 0.12 + pow(h, 90.0) * 0.03);
             // Two panes of a window that is not there.
             vec2 w = abs(rv.xy - vec2(-0.47, 0.58)) - vec2(0.12, 0.085);
             float win = (1.0 - smoothstep(0.0, 0.03, max(w.x, w.y))) * smoothstep(0.006, 0.014, abs(rv.x + 0.47)) * step(0.0, rv.z + 0.6);
