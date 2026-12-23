@@ -5,16 +5,35 @@ import type { Desk, Sheet } from './desk'
 import { fill, filled, h } from './dom'
 import type { UI } from './ui'
 
-const keys: [string, string][] = [
-  ['Press and hold', 'pick up'],
-  ['Drag the sky', 'look round'],
-  ['Scroll', 'nearer, further'],
-  ['Space', 'next line; hold to hurry'],
-  ['M', 'the neighbourhood'],
-  ['G', 'field guide'],
-  ['P', 'postcards'],
-  ['H', 'a hint'],
-]
+/** What does what, for whatever somebody has in their hands. */
+const keys: Record<'mouse' | 'finger' | 'pad', [string, string][]> = {
+  mouse: [
+    ['Press and hold', 'pick up'],
+    ['Drag the sky', 'look round'],
+    ['Scroll', 'nearer, further'],
+    ['Space', 'next line; hold to hurry'],
+    ['M', 'the neighbourhood'],
+    ['G', 'field guide'],
+    ['P', 'postcards'],
+    ['H', 'a hint'],
+  ],
+  finger: [
+    ['Tap', 'pick up, put down'],
+    ['Hold, then drag', 'carry'],
+    ['Swipe', 'look round'],
+    ['Pinch', 'nearer, further'],
+  ],
+  pad: [
+    ['A', 'pick up, put down'],
+    ['Right stick', 'look round'],
+    ['Triggers', 'nearer, further'],
+    ['X', 'next line; hold to hurry'],
+    ['B', 'the neighbourhood'],
+    ['Y', 'field guide'],
+    ['Back', 'postcards'],
+    ['Start', 'this label'],
+  ],
+}
 
 export class Care implements Sheet {
   readonly root = h('div', { class: 'care', role: 'dialog', 'aria-label': 'Settings' })
@@ -80,14 +99,17 @@ export class Care implements Sheet {
   /** The switch follows the screen, whoever changed it. */
   private fill() {
     if (!document.fullscreenEnabled) return null
-    const e = this.toggle('Fill the screen', 'F does that too.', filled, (on) => void fill(on))
+    const { touch, pad } = this.ui.game.input
+    const how = touch || pad ? 'Nothing else in the way.' : 'F does that too.'
+    const e = this.toggle('Fill the screen', how, filled, (on) => void fill(on))
     document.onfullscreenchange = () => e.setAttribute('aria-checked', String(filled()))
     return e
   }
 
   private draw() {
     const g = this.ui.game,
-      o = g.save.options
+      o = g.save.options,
+      by = g.input
     const now = g.tier.name
     const blurb = h('p', { class: 'blurb' })
     const again = h(
@@ -131,7 +153,7 @@ export class Care implements Sheet {
             this.fill(),
           ),
         ),
-        h('dl', { class: 'keys' }, ...keys.map(([k, does]) => h('div', null, h('dt', null, k), h('dd', null, does)))),
+        h('dl', { class: 'keys' }, ...keys[by.touch ? 'finger' : by.pad ? 'pad' : 'mouse'].map(([k, does]) => h('div', null, h('dt', null, k), h('dd', null, does)))),
         h('footer', null,
           h('button', { class: 'primary', 'data-first': '', onclick: () => this.desk.close() }, 'Carry on'),
           this.show ? h('button', { class: 'plain', onclick: () => this.show!() }, 'Show somebody') : null,

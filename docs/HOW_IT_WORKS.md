@@ -39,6 +39,23 @@ on the beat, ask it.
 Anything that happens in every frame goes by `dt`, so that a fast screen gets the same game as a slow one: `ease` for getting
 somewhere, `drip` for so many a second (`core/util.ts`).
 
+## Fingers
+
+A mouse can point at something before anything is done about it. A finger cannot, so it says what it wants by what it does next
+(`play/fingers.ts`): if it moves, it is looking round, whatever was underneath. If it stays, it takes hold. If it leaves again, that
+was a tap. What it means for the beam is in the middle part of `play/hand.ts`:
+
+- With nothing on the beam, a tap or a hold picks up what is under the finger. Where the saucer happens to be is nobody's business.
+- With something on the beam, a tap says where it should go, and the beam takes it there. Holding on carries it, a thumb's width
+  above the finger, so that it can be seen.
+- Whatever is about to be picked up gets a ring of stitches round it (`ui/hoop.ts`), and whatever hangs there says what to do next.
+
+Which one of a crowd somebody means is worked out in `play/aim.ts`, in pixels, from the middle of whatever can be seen of each of
+them. Anything they could combine with comes before anybody who only happens to be standing there (`Place.partnerFor`).
+
+Nothing written on the screen takes touches, except for buttons. The card about something new is the one exception, and only for a
+tap, once it has been there long enough to be seen: `Hand.onTop` asks it. Whatever hangs on the beam stays there meanwhile.
+
 ## Nobody should have to wait
 
 Whatever takes longer than a picture is made before anybody needs it, while they are still at the front door
@@ -99,6 +116,8 @@ function* cold(d: Director): Beat {
 - `d.film(…)` hands you the camera. `story/shots.ts` has close-ups, two-shots and low angles that know where the light is, and go round whatever is in the way.
 - `d.cue(bar)` waits until the band gets there, and hurries it along if it would take too long.
 - `story/beep.ts` decides what the pilot thinks of it all. It listens to everything and rarely needs telling.
+- A hint that is only true with a mouse is written once for each: `['Click on Frost.', 'Tap Frost.', 'Point at Frost, and press A.']`
+  (`story/advice.ts`). A test reads them all.
 - An `ask` needs a `solve`: what a robot would do. The test that plays the whole story uses it, so nothing can be left impossible.
 
 ## Adding a line
@@ -121,6 +140,9 @@ One row in the table in `src/play/catalog.ts`: name, joke, size, instrument, dru
 things, add the pair to the recipes below the table. Then give it a shape in `src/play/models.ts`, out of balls, lumps and tubes
 (`render/kit.ts`). The field guide, the portrait, the sound, the hats and the party all follow by themselves.
 
+What lies about on a world before anybody arrives is in the same file (`loose`), and so is what hides under the trees (`hiding`).
+When something has been used up, more of it turns up, so nobody can run out of what the story asks for.
+
 ## Adding a picture to the album
 
 One row in `src/story/moments.ts`: what is written under it, which line to take it after, the first thing that has not happened yet,
@@ -140,13 +162,14 @@ again.
 
 ## Tests
 
-|                                   |                                                                                                                    |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `npm test`                        | The song, the catalogue, the script, saving, phones and the frame rate, without a browser. Version one's tests too |
-| `node tests/browser.mjs [part …]` | A real browser against `dist/`: `opening`, `door`, `panels`, `album`, `sound`, `hole`, `dark`, `thrown`, `story`   |
-| `node tests/classic/browser.mjs`  | Version one, by mouse and by touch                                                                                 |
+|                                   |                                                                                                                                      |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm test`                        | The song, the catalogue, the script, saving, phones and the frame rate, without a browser. Version one's tests too                   |
+| `node tests/browser.mjs [part …]` | A real browser against `dist/`: `opening`, `door`, `panels`, `album`, `sound`, `hole`, `dark`, `thrown`, `again`, `fingers`, `story` |
+| `node tests/classic/browser.mjs`  | Version one, by mouse and by touch                                                                                                   |
 
-`story` plays the whole game from the first line to the credits, with a robot answering every request.
+`story` plays the whole game from the first line to the credits, with a robot answering every request. `again` closes the page in the
+middle and looks whether everything is still possible. `fingers` is a phone, and touches it the way people do.
 
 ## Saves
 

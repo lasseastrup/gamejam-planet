@@ -270,7 +270,10 @@ function* lineUp(d: Director, row: Row): Beat {
     have: () => (placed = row.seats.filter((s) => s.who && !s.small).length),
     done: () => placed === 5 && !g.hand.tow && !d.talk.now,
     hints: [
-      'Point at somebody, hold, and carry them round to a ring of stitches.',
+      [
+        'Point at somebody, hold, and carry them round to a ring of stitches.',
+        'Put a finger on somebody, and carry them round to a ring of stitches.',
+      ],
       'Everybody goes round the back of the sun, in the rings. Any order will do.',
     ],
     spot: () => row.seats.find((s) => !s.who && !s.small)?.at.clone() ?? null,
@@ -581,6 +584,8 @@ function* search(d: Director, c: Company, row: Row): Beat {
     rig.zoom.set(1)
     rig.pitch.set(rig.wide.pitch)
   }
+  // Seen from any higher up, the light is right behind the buttons on a phone that is lying on its side.
+  rig.pitch.to = 0.44
   for (const id of five) {
     const f = d.place(id).living.face
     f.looking = true
@@ -601,14 +606,14 @@ function* search(d: Director, c: Company, row: Row): Beat {
     light.u.uOn.value = lerp(light.u.uOn.value, 1, ease(1, dt))
     light.u.uBlink.value *= Math.exp(-dt * 2.4)
     light.u.uRing.value += dt * 0.9
-    const s = g.stage.project(mo.position, v)
+    const s = g.stage.project(mo.position, v),
+      { aspect } = g.stage.camera
+    // Compared to the short side of the screen, whichever that is.
     const gap =
       s.z < 0
         ? 9
-        : Math.hypot(
-            (s.x * 2 - 1 - g.input.pointer.x) * g.stage.camera.aspect,
-            s.y * 2 - 1 - g.input.pointer.y,
-          )
+        : Math.hypot((s.x * 2 - 1 - g.input.pointer.x) * aspect, s.y * 2 - 1 - g.input.pointer.y) /
+          Math.min(1, aspect)
     near = smooth(1.5, 0.08, gap)
     return false
   })
@@ -642,9 +647,16 @@ function* search(d: Director, c: Company, row: Row): Beat {
     text: 'you to follow the humming',
     done: () => found,
     hints: [
-      'Move about. It gets louder when you are pointing the right way.',
+      [
+        'Move about. It gets louder when you are pointing the right way.',
+        'Move a finger about. It gets louder when you are pointing the right way.',
+      ],
       'There is a very small light, a long way out. Turn the map if you cannot see it.',
-      'Out past Rose’s old corner, top right. Point at the light, and click.',
+      [
+        'Out past Rose’s old corner, top right. Point at the light, and click.',
+        'Out past Rose’s old corner, top right. Tap the light.',
+        'Out past Rose’s old corner, top right. Point at the light, and press A.',
+      ],
     ],
     solve: () => (found = true),
   })

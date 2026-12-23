@@ -22,6 +22,7 @@ export function* honey(d: Director, c: Company): Beat {
     rain = c.rain
   const mouth = new T.Vector3(...fromLonLat(0, p.living.who.face.mouth.y))
   d.talk.rest.H = d.flag('sip') ? 'smug' : 'sad'
+  p.hungry = false
 
   // ---- a drink
   yield d.once('sip', function* () {
@@ -29,7 +30,6 @@ export function* honey(d: Director, c: Company): Beat {
     yield d.here('honey')
     p.hold = 0.4
     d.ui?.arrive('Honeyvale', 'No refreshments', p.living.who.colour)
-    p.hungry = false
     f.express('sleepy')
     yield 1.5
     yield d.say('d1')
@@ -67,8 +67,12 @@ export function* honey(d: Director, c: Company): Beat {
       done: () => had > 2.4,
       hints: [
         'There are clouds round at Bram’s.',
-        'Pick up a cloud, scroll out with it, and let go over Honey.',
-        'Hold the cloud over her mouth, and leave it there.',
+        [
+          'Pick up a cloud, scroll out with it, and let go over Honey.',
+          'Tap a cloud, pinch to see the map, and tap Honey.',
+          'Pick up a cloud, press B for the map, and let go over Honey.',
+        ],
+        ['Hold the cloud over her mouth, and leave it there.', 'Tap her mouth, and leave the cloud there.'],
       ],
       spot: () => (g.place === p ? spotOn(p, 0, mouth.y, 0.02) : null),
       solve: () => {
@@ -138,7 +142,10 @@ export function* honey(d: Director, c: Company): Beat {
         have: () => Math.floor(clamp(rain.cover / goal) * 6),
         done: () => rain.cover >= goal,
         hints: [
-          'Carry the cloud about. It rains wherever you hold it.',
+          [
+            'Carry the cloud about. It rains wherever you hold it.',
+            'Carry the cloud about with your finger. It rains wherever you hold it.',
+          ],
           'Round the back as well.',
           'Two clouds make a thundercloud. That is a lot of rain.',
         ],

@@ -1,6 +1,8 @@
 /** Mouse, finger, keyboard and gamepad, boiled down to: a pointer, a press, a turn and a zoom. */
 import * as T from 'three'
+import { held } from '../core/device'
 import { clamp } from '../core/util'
+import { Fingers, type Told } from './fingers'
 
 export type Action = 'skip' | 'guide' | 'options' | 'photo' | 'map' | 'hint' | 'fill'
 const keys: Record<string, Action> = {
@@ -28,7 +30,7 @@ export class Input {
   turnX = 0
   turnY = 0
   zoom = 0
-  touch = false
+  touch = held()
   pad = false
   /** Has the player moved at all yet? */
   moved = false
@@ -44,57 +46,102 @@ export class Input {
   /** Decides what a press on this spot means: true grabs, false turns the camera. */
   wants: () => boolean = () => false
   enabled = true
+  /** The same for fingers, which take a while to say what they mean. */
+  told: Omit<Told, 'turn' | 'pinch' | 'fling'> | null = null
+  /** Radians a second. */
+  onFling: (x: number, y: number) => void = () => {}
+  /** Every press is meant, wherever it is. */
+  all = false
+  readonly fingers = new Fingers({
+    land: () => (this.all ? 0 : (this.told?.land() ?? Infinity)),
+    grab: () => {
+      this.down = true
+      if (!this.all) this.told?.grab()
+    },
+    lead: () => this.told?.lead(),
+    drop: (carried, quick) => {
+      this.down = false
+      this.told?.drop(carried, quick)
+    },
+    tap: () => this.told?.tap(),
+    pass: () => this.told?.pass(),
+    lose: () => {
+      this.down = false
+      this.told?.lose()
+    },
+    turn: (dx, dy) => this.drag(dx, dy),
+    fling: (vx, vy) => {
+      const k = this.grain()
+      this.onFling(-vx * k, vy * k)
+    },
+    pinch: (by) => void (this.zoom -= (by / 320) * 1.2),
+  })
+  /** The pointer is this far above a finger, or there would be nothing to see but finger. Pixels. */
+  over = 0
+  /** And this far off to one side, or up, for as long as it is holding whatever it is holding. */
+  readonly aside = new T.Vector2()
+  /** The pointer stays where it is, whatever the fingers are up to. */
+  pinned = false
+  /** How far round a pixel goes, in radians. */
+  grain: () => number = () => 3.4 / Math.min(this.el.clientWidth || 800, this.el.clientHeight || 600)
 
   private held = new Set<string>()
-  private fingers = new Map<number, { x: number; y: number }>()
+  /** Mouse buttons, really. */
+  private presses = new Map<number, { x: number; y: number }>()
   private mode: 'none' | 'act' | 'turn' = 'none'
   private startX = 0
   private startY = 0
   private startAt = 0
   private far = 0
   private last = new T.Vector2()
-  private pinchWas = 0
   private pads = new Set<number>()
 
   constructor(readonly el: HTMLElement) {
     const at = (e: PointerEvent) => {
       const r = el.getBoundingClientRect()
-      const lift = e.pointerType === 'touch' ? 46 : 0
-      this.pointer.set(
-        ((e.clientX - r.left) / r.width) * 2 - 1,
-        1 - ((e.clientY - lift - r.top) / r.height) * 2,
-      )
+      this.aim(e.clientX - r.left, e.clientY - r.top)
+    }
+    /** Where on the canvas, for anything that is not a mouse. */
+    const on = (e: PointerEvent): [number, number] => {
+      const r = el.getBoundingClientRect()
+      return [e.clientX - r.left, e.clientY - r.top]
     }
     el.addEventListener('pointerdown', (e) => {
       if (!this.enabled) return
       el.focus?.()
-      this.touch = e.pointerType === 'touch'
+      this.touch = e.pointerType !== 'mouse'
       this.pad = false
-      this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      this.moved = true
       try {
         el.setPointerCapture(e.pointerId)
       } catch {
         // A pointer that has already gone.
       }
-      if (this.fingers.size === 2) {
-        this.pinchWas = 0
-        if (this.mode === 'act') this.finish(false)
-        this.mode = 'turn'
+      if (this.touch) {
+        this.fingers.down(e.pointerId, ...on(e))
+        this.follow()
         return
       }
+      this.pinned = false
+      this.presses.set(e.pointerId, { x: e.clientX, y: e.clientY })
       at(e)
-      this.moved = true
       this.startX = e.clientX
       this.startY = e.clientY
       this.startAt = performance.now()
       this.far = 0
-      if (e.button === 0 && !e.altKey && this.wants()) this.begin()
+      if (e.button === 0 && !e.altKey && (this.all || this.wants())) this.begin()
       else this.mode = 'turn'
       if (e.button !== 0) this.far = 99
     })
     el.addEventListener('pointermove', (e) => {
-      const f = this.fingers.get(e.pointerId)
-      if (!f && e.pointerType === 'touch') return
+      if (this.fingers.has(e.pointerId)) {
+        this.fingers.move(e.pointerId, ...on(e))
+        this.follow()
+        return
+      }
+      if (e.pointerType === 'touch') return
+      if (e.pointerType === 'mouse') this.touch = this.pinned = false
+      const f = this.presses.get(e.pointerId)
       const dx = f ? e.clientX - f.x : 0,
         dy = f ? e.clientY - f.y : 0
       if (f) {
@@ -102,14 +149,6 @@ export class Input {
         f.y = e.clientY
       }
       this.far = Math.max(this.far, Math.hypot(e.clientX - this.startX, e.clientY - this.startY))
-      if (this.fingers.size >= 2) {
-        const [a, b] = [...this.fingers.values()]
-        const d = Math.hypot(a.x - b.x, a.y - b.y)
-        if (this.pinchWas) this.zoom -= ((d - this.pinchWas) / 320) * 1.2
-        this.pinchWas = d
-        this.drag(dx * 0.5, dy * 0.5)
-        return
-      }
       if (this.mode === 'turn' && f) this.drag(dx, dy)
       else {
         at(e)
@@ -118,15 +157,16 @@ export class Input {
       }
     })
     const up = (e: PointerEvent) => {
-      if (!this.fingers.delete(e.pointerId)) return
+      if (this.fingers.has(e.pointerId)) return this.fingers.up(e.pointerId, e.type === 'pointercancel')
+      if (!this.presses.delete(e.pointerId)) return
       if (this.mode === 'act') this.finish(this.isTap())
-      else if (this.mode === 'turn' && this.isTap() && this.fingers.size === 0) {
+      else if (this.mode === 'turn' && this.isTap()) {
         // A tap on nothing in particular still counts as a tap.
         at(e)
         this.onPress()
         this.onRelease(true)
       }
-      if (this.fingers.size === 0) this.mode = 'none'
+      this.mode = 'none'
     }
     el.addEventListener('pointerup', up)
     el.addEventListener('pointercancel', up)
@@ -167,6 +207,7 @@ export class Input {
       this.space = false
       this.held.clear()
       this.fingers.clear()
+      this.presses.clear()
       if (this.mode === 'act') this.finish(false)
       this.mode = 'none'
     })
@@ -185,9 +226,22 @@ export class Input {
     this.onRelease(tap)
   }
   private drag(dx: number, dy: number) {
-    const k = 3.4 / Math.min(this.el.clientWidth || 800, this.el.clientHeight || 600)
+    const k = this.grain()
     this.turnX -= dx * k
     this.turnY += dy * k
+  }
+  /** Point at somewhere on the canvas. */
+  private aim(x: number, y: number) {
+    this.at(x, y, this.pointer)
+  }
+  /** The same place, the way a camera would say it. */
+  at(x: number, y: number, out: T.Vector2) {
+    return out.set((x / (this.el.clientWidth || 1)) * 2 - 1, 1 - (y / (this.el.clientHeight || 1)) * 2)
+  }
+  /** The pointer goes where the finger goes. */
+  private follow() {
+    if (this.fingers.count && !this.pinned)
+      this.aim(this.fingers.x + this.aside.x, this.fingers.y + this.aside.y - this.over)
   }
 
   /** Somebody would like this to go a bit faster. */
@@ -197,6 +251,8 @@ export class Input {
 
   /** Once a frame, before anything reads it. */
   poll(dt: number) {
+    this.fingers.tick(dt)
+    this.follow()
     const h = this.enabled ? this.held : nothing
     const on = (...c: string[]) => (c.some((k) => h.has(k)) ? 1 : 0)
     const k = 1.7 * dt
@@ -221,6 +277,7 @@ export class Input {
       this.flicked = big
     } else if (lx || ly) {
       this.pad = this.moved = true
+      this.touch = this.pinned = false
       const k = 1.5 * dt
       this.pointer.x = clamp(this.pointer.x + (lx * Math.abs(lx) * k * ht) / w, -0.98, 0.98)
       this.pointer.y = clamp(this.pointer.y - ly * Math.abs(ly) * k, -0.98, 0.98)
@@ -246,6 +303,7 @@ export class Input {
     }
     if (hit(0)) {
       this.pad = true
+      this.touch = this.pinned = false
       this.startAt = performance.now()
       this.far = 0
       this.begin()

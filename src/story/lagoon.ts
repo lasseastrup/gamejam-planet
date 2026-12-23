@@ -61,7 +61,10 @@ export function* lagoon(d: Director, c: Company): Beat {
       done: () => tide.under < 0.12,
       hints: [
         'The sea goes wherever the moon goes.',
-        'Hold on to the moon, and drag it away from her face.',
+        [
+          'Hold on to the moon, and drag it away from her face.',
+          'Put a finger on the moon, and drag it away from her face.',
+        ],
         'Drag the moon right round to one side.',
       ],
       spot: () => p.living.ground.localToWorld(v.copy(moon.pos)).clone(),
@@ -182,7 +185,11 @@ export function* lagoon(d: Director, c: Company): Beat {
       have: () => tide.afloat,
       done: () => tide.afloat >= 3,
       hints: [
-        'Drag to look round the other side of her.',
+        [
+          'Drag to look round the other side of her.',
+          'Swipe to look round the other side of her.',
+          'The right stick looks round the other side of her.',
+        ],
         'Bring the moon round to the whales. The sea will come too.',
         'Hold the moon above the three whales.',
       ],

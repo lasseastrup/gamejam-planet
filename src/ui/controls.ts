@@ -52,7 +52,6 @@ export class Controls {
     }
     if (g.save.kept) this.visit(d, c)
     ui.onCard = (id) => {
-      if (ui.buttons.guide.hidden) return
       this.guide.look(id)
       this.act('guide')
     }

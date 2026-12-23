@@ -11,7 +11,8 @@ import { DECLINATION, type Living } from '../render/living'
 import type { PropKind, PropSet } from '../tinyplanet/planet/props'
 import type { Kept } from '../core/save'
 import type { Game } from '../game'
-import { combine, products, type Mod } from './catalog'
+import type { Aim } from './aim'
+import { becomes, combine, products, type Mod } from './catalog'
 import { Thing, type Ring } from './thing'
 
 const GRAVITY = 3.4
@@ -27,18 +28,6 @@ export interface Scenery {
   index: number
   dir: T.Vector3
 }
-const becomes: Record<PropKind, string> = {
-  conifer: 'pine',
-  broadleaf: 'tree',
-  jungle: 'tree',
-  palm: 'palm',
-  cactus: 'cactus',
-  bush: 'bush',
-  rock: 'rock',
-  house: 'cottage',
-  tower: 'tower',
-}
-
 export class Place {
   readonly id
   readonly things: Thing[] = []
@@ -52,7 +41,9 @@ export class Place {
   /** Not on the map yet. */
   secret = false
   /** What is hiding in the bushes round here. */
-  hiding = ['flower', 'mushroom', 'flower', 'sheep', 'mushroom']
+  hiding = ['flower']
+  /** Who lives here, and where they like to be. */
+  readonly locals = new Map<string, [number, number][]>()
   private taken = new Set<string>()
   private scheduled = NaN
   private lapScheduled = NaN
@@ -155,11 +146,22 @@ export class Place {
   }
   /** Things that live here before anybody arrives. `where` is lon,lat in radians. */
   wild(id: string, where: [number, number][]) {
+    this.locals.set(id, where)
     return where.map(([lon, lat]) => {
       const t = this.spawn(id, this.dry(lon, lat))
       t.grow.set(1)
       return t
     })
+  }
+  /** How many of something are still about, or growing. What goes round is spoken for. */
+  left(id: string) {
+    let n = this.count((t) => t.id === id && t.state !== 'orbit')
+    for (const { kind, count } of this.living.data.props.sets) {
+      if (becomes[kind] !== id) continue
+      n += count
+      for (const k of this.taken) if (k.startsWith(kind) && /^\d+$/.test(k.slice(kind.length))) n--
+    }
+    return n
   }
   remove(t: Thing) {
     const i = this.things.indexOf(t)
@@ -179,25 +181,52 @@ export class Place {
     t.note = noteAt(lat, t.step - 48)
   }
 
-  scenery(dir: T.Vector3, within: number): Scenery | null {
-    let best: Scenery | null = null,
-      gap = within * within
-    for (const set of this.living.data.props.sets) {
-      if (set.kind === 'house' || set.kind === 'tower') continue
-      const p = set.positions
-      for (let i = 0; i < set.count; i++) {
-        const n = 1 / Math.hypot(p[i * 3], p[i * 3 + 1], p[i * 3 + 2])
-        const x = p[i * 3] * n - dir.x,
-          y = p[i * 3 + 1] * n - dir.y,
-          z = p[i * 3 + 2] * n - dir.z
-        const d = x * x + y * y + z * z
-        if (d < gap && !this.taken.has(set.kind + i) && !this.hidden(set.kind, i)) {
-          gap = d
-          best = { set, index: i, dir: new T.Vector3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]).normalize() }
-        }
+  /** Whatever is growing where somebody is pointing, and how far-fetched it is that they meant that. */
+  growing(aim: Aim): { scenery: Scenery; doubt: number } | null {
+    let set: PropSet | null = null,
+      index = 0,
+      least = Infinity
+    const { from, along } = aim
+    for (const s of this.living.data.props.sets) {
+      if (s.kind === 'house' || s.kind === 'tower') continue
+      const p = s.positions
+      for (let i = 0; i < s.count; i++) {
+        // There are a thousand of them, and nearly all of them are somewhere else.
+        const x = p[i * 3] - from.x,
+          y = p[i * 3 + 1] - from.y,
+          z = p[i * 3 + 2] - from.z
+        const far = x * along.x + y * along.y + z * along.z
+        if (far <= 0) continue
+        const reach = 1.4 * s.scales[i] + (aim.by.reach / 2) * aim.pixel * far
+        if (x * x + y * y + z * z - far * far > reach * reach) continue
+        // Round the other side.
+        if (p[i * 3] * x + p[i * 3 + 1] * y + p[i * 3 + 2] * z > 0) continue
+        if (this.taken.has(s.kind + i) || this.hidden(s.kind, i)) continue
+        const box = this.living.view.propBox(s, i),
+          k = s.scales[i]
+        va.fromArray(p, i * 3)
+        vb.fromArray(s.ups, i * 3)
+        vc.copy(va).addScaledVector(vb, box.max.y * k)
+        va.addScaledVector(vb, box.min.y * k)
+        const wide = ((box.max.x - box.min.x + box.max.z - box.min.z) / 2) * k
+        const doubt = aim.doubt(va, vc, wide, aim.by.reach / 2)
+        if (doubt >= least) continue
+        least = doubt
+        set = s
+        index = i
       }
     }
-    return best
+    if (!set) return null
+    const dir = new T.Vector3().fromArray(set.positions, index * 3).normalize()
+    return { scenery: { set, index, dir }, doubt: least }
+  }
+  /** Somebody has got hold of it, or has just been past: so much bigger than it usually is. */
+  stir(s: Scenery, by: number) {
+    if (this.standing(s)) this.living.view.setPropScale(s.set.kind, s.index, 1 + by)
+  }
+  /** Is it still there? */
+  standing(s: Scenery) {
+    return !this.taken.has(s.set.kind + s.index) && !this.hidden(s.set.kind, s.index)
   }
   private hidden(kind: PropKind, i: number) {
     return this.things.some((t) => t.standingOn.some((q) => q[0] === kind && q[1] === i))
@@ -430,8 +459,11 @@ export class Place {
     for (const o of this.things) {
       if (o === t || o.state !== 'ground' || o.fixed) continue
       const d = o.dir.distanceTo(dir) - o.size * 0.45
-      if (d < reach && d < gap) {
-        gap = d
+      if (d >= reach) continue
+      // Whoever happens to be standing at the door is not who the sheep was for.
+      const far = d + +!this.wouldMix(t, o)
+      if (far < gap) {
+        gap = far
         best = o
       }
     }
@@ -503,7 +535,7 @@ export class Place {
     this.above
       .set(0, 1, 0)
       .applyQuaternion(cam.quaternion)
-      .applyQuaternion(qa.setFromRotationMatrix(this.living.ground.matrixWorld).invert())
+      .applyQuaternion(this.living.ground.getWorldQuaternion(qa).invert())
   }
   /** The camera is somewhere else all of a sudden, and everybody is looking there already. */
   face(time: number) {

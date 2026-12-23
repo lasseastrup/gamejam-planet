@@ -162,7 +162,8 @@ export class CameraSheet implements Sheet {
   }
 
   private draw() {
-    const g = this.ui.game
+    const g = this.ui.game,
+      { pad, touch } = g.input
     const button = (label: string, value: string, f: () => void) =>
       h(
         'button',
@@ -183,7 +184,7 @@ export class CameraSheet implements Sheet {
       button('You', this.me ? 'In it' : 'Not in it', () => {
         this.me = !this.me
       }),
-      h('button', { class: 'dial', onclick: () => this.desk.close() }, h('small', null, 'Esc'), 'Done'),
+      h('button', { class: 'dial', onclick: () => this.desk.close() }, h('small', null, pad ? 'Back' : touch ? 'All' : 'Esc'), 'Done'),
     ) // prettier-ignore
   }
 

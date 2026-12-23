@@ -731,8 +731,7 @@ function* pull(s: Stage, dark: Eclipse, crane: Crane): Beat {
     sc = g.saucer,
     f = her.face,
     fleet = c.fleet
-  const wants = inp.wants
-  inp.wants = () => true
+  inp.all = true
   inp.moved = true
   /** How far it comes before each thread has had enough. */
   const limits = [0.26, 0.42, 0.58, 0.8]
@@ -932,7 +931,7 @@ function* pull(s: Stage, dark: Eclipse, crane: Crane): Beat {
     have: () => snapped + (last ? 1 : 0),
     done: () => snapped >= 3 && straining > 0.35 && d.talk.said('w18') && !d.talk.now,
     hints: [
-      'Point at the button, and hold.',
+      ['Point at the button, and hold.', 'Put a finger on the button, and hold.'],
       'Take hold of the button, drag it away from her, and don’t let go.',
     ],
     solve: () => (robot = true),
@@ -952,7 +951,7 @@ function* pull(s: Stage, dark: Eclipse, crane: Crane): Beat {
   d.swell(2.1, BAR * 8.6)
   yield () => d.sofar >= -0.01
   hands.stop()
-  inp.wants = wants
+  inp.all = false
   if (d.sound) d.sound.strain = 0
   sc.pullTo = 0
   sc.beam.visible = false

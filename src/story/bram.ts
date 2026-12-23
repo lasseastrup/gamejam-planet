@@ -61,6 +61,13 @@ export const nearestWild = (p: Place, kinds: string[], lon: number, lat: number)
   }
   return best && p.living.ground.localToWorld(best.multiplyScalar(p.living.topAt(best) + 0.05))
 }
+/** One of those that is lying about, as near to the middle of the picture as they come. For hints. */
+export const lying = (p: Place, id: string) => {
+  const [t] = p.things
+    .filter((t) => t.id === id && t.state === 'ground' && !t.fixed)
+    .sort((a, b) => b.dir.dot(p.gaze) - a.dir.dot(p.gaze))
+  return t ? over_(t) : null
+}
 /** For robots: put something somewhere as if it had been carried there. */
 export function put(p: Place, id: string, dir: T.Vector3, mods: Mod[] = []) {
   const t = p.spawn(id, dir, { awake: true, mods, drop: 0.12 })
@@ -99,8 +106,12 @@ export function* bram(d: Director): Beat {
           done: () => sheep.state === 'held',
           hints: [
             'There is somebody standing on it.',
-            'Point at the sheep, and hold.',
-            'Hold the button down on the sheep, and drag it away.',
+            ['Point at the sheep, and hold.', 'Tap the sheep.', 'Point at the sheep, and hold A.'],
+            [
+              'Hold the button down on the sheep, and drag it away.',
+              'Keep your finger on the sheep, and drag it away.',
+              'Hold A on the sheep, and carry it away.',
+            ],
           ],
           spot: () => over_(sheep),
           solve: () => g.hand.take(sheep, false),
@@ -193,9 +204,19 @@ export function* bram(d: Director): Beat {
       have: () => clamp(standing(p) - before, 0, 4),
       done: () => standing(p) - before >= 4,
       hints: [
-        'Trees, rocks, bushes: anything you can point at comes up.',
-        'Hold on a tree to pull it up. Let go to put it down.',
-        'Drag the sky or the ground to look round the other side.',
+        [
+          'Trees, rocks, bushes: anything you can point at comes up.',
+          'Trees, rocks, bushes: anything you tap comes up.',
+        ],
+        [
+          'Hold on a tree to pull it up. Let go to put it down.',
+          'Tap a tree to pull it up. Tap somewhere else to put it down.',
+        ],
+        [
+          'Drag the sky or the ground to look round the other side.',
+          'Swipe to look round the other side.',
+          'The right stick looks round the other side.',
+        ],
       ],
       spot: () => nearestWild(p, ['conifer', 'broadleaf'], 0.7, 0.35),
       solve: () =>
@@ -237,9 +258,9 @@ export function* bram(d: Director): Beat {
       done: () => !!house(),
       hints: [
         'Drop one thing on another and see what happens.',
-        'Pick up a rock, and let go of it on a tree.',
+        ['Pick up a rock, and let go of it on a tree.', 'Tap a rock, and then tap a tree.'],
       ],
-      spot: () => nearestWild(p, ['rock'], 0.3, 0.3),
+      spot: () => lying(p, 'rock') ?? nearestWild(p, ['rock'], 0.3, 0.3),
       solve: () => {
         const dir = p.dry(0.8, 0.1)
         put(p, 'tree', dir)
@@ -298,8 +319,15 @@ export function* bram(d: Director): Beat {
       have: () => Math.min(4, hair().length),
       done: () => hair().length >= 4,
       hints: [
-        'It is round the other side. Drag to turn him.',
-        'Carry a tree towards the edge, and he will turn with you.',
+        [
+          'It is round the other side. Drag to turn him.',
+          'It is round the other side. Swipe to turn him.',
+          'It is round the other side. The right stick turns him.',
+        ],
+        [
+          'Carry a tree towards the edge, and he will turn with you.',
+          'You can swipe with a tree on the beam, too. It comes along.',
+        ],
         'Four trees, in the sandy patch at the back of his head.',
       ],
       spot: () => spotOn(p, Math.PI, 0.3),
@@ -433,8 +461,14 @@ export function* bram(d: Director): Beat {
         have: () => Math.min(3, up()),
         done: () => up() >= 3,
         hints: [
-          'Carry something off the side of the world, into the dark.',
-          'Let go when the dotted ring lights up.',
+          [
+            'Carry something off the side of the world, into the dark.',
+            'Tap something, and then tap the dark, just off the side of the world.',
+          ],
+          [
+            'Let go when the dotted ring lights up.',
+            'Or carry it there with your finger, and let go when the dotted ring lights up.',
+          ],
           'Three things going round make a beat.',
         ],
         spot: () => spotOn(p, 1.1, 0.5, 0.5),

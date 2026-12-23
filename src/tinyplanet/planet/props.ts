@@ -621,6 +621,8 @@ export function placeProps(mesh: SurfaceMesh, p: PlanetParams, maxInstances: num
 
   const grid = new SpacingGrid(scale * 0.6);
   let budget = maxInstances;
+  // Trees would take everything, if they were let. This much is for rocks and bushes.
+  const spare = Math.round(maxInstances * 0.15);
   const isLand = (s: Sample, margin: number) => !hasOcean || s.elev > margin;
 
   // --- Villages: houses packed around a chapel, filled from the centre outwards -------------
@@ -699,7 +701,7 @@ export function placeProps(mesh: SurfaceMesh, p: PlanetParams, maxInstances: num
   // --- Trees ---------------------------------------------------------------------------------
   if (p.trees > 0.001) {
     for (const s of pool) {
-      if (budget <= 0) break;
+      if (budget <= spare) break;
       if (!isLand(s, 0.012)) continue;
       // The village itself is clear; its fields keep only the odd tree.
       if (nearVillage(s, 0.85)) continue;

@@ -5,10 +5,12 @@ import type { Through } from '../audio/engine'
 import type { Sound } from '../audio/sound'
 import { clamp } from '../core/util'
 import { items, products, type Mod } from '../play/catalog'
+import { advise, type Advice } from '../story/advice'
 import { colours, names, type Line } from '../story/lines'
 import { Studio } from '../render/studio'
 import type { PlanetId } from '../world/cast'
 import { badge, type Badge } from './badges'
+import { Hoop } from './hoop'
 import { again, h, icon } from './dom'
 
 const at = new Vector3()
@@ -44,6 +46,9 @@ export class UI implements Part {
   private cards: Card[] = []
   private cardBox = h('div', { id: 'card', class: 'patch-card' })
   private cardFor = 0
+  /** How long it has been there for anybody to see. */
+  private cardOn = 0
+  private card = ''
   private titleBox = h('div', { id: 'place' })
   private titleFor = 0
   private hintBox = h('div', { id: 'hint' })
@@ -59,11 +64,21 @@ export class UI implements Part {
   onCard: (id: string) => void = () => {}
   /** Nothing on screen at all. */
   private veiled = false
+  private readonly hoop: Hoop
 
   constructor(readonly game: Game) {
     this.speech.append(this.chip, this.said)
     this.root.append(this.titleBox, this.wishBox, this.speech, this.cardBox, this.hintBox, this.corner)
     document.body.append(this.root)
+    this.hoop = new Hoop(game, this.root)
+    this.cardBox.onclick = () => this.onCard(this.card)
+    // Fingers go right through it, or it would be in the way of everything behind it. Only a tap is meant for it.
+    game.hand.onTop = (x, y) => {
+      if (!this.readable) return null
+      const r = this.cardBox.getBoundingClientRect(),
+        id = this.card
+      return x > r.left && x < r.right && y > r.top && y < r.bottom ? () => this.onCard(id) : null
+    }
     for (const [k, glyph, title] of [
       ['map', 'Map', 'Neighbourhood (M)'],
       ['guide', 'BookOpen', 'Field guide (G)'],
@@ -75,7 +90,7 @@ export class UI implements Part {
         {
           class: 'round',
           title,
-          'aria-label': title,
+          'aria-label': title.replace(/ \(.*/, ''),
           hidden: true,
           onclick: () => (game.input.onAction(k), b.blur()),
           onpointerenter: () => this.sound?.tick('over'),
@@ -198,8 +213,8 @@ export class UI implements Part {
     again(this.wishBox, 'nudge')
   }
   /** How to do it, for anyone still wondering. */
-  hint(text: string | null) {
-    this.hintBox.textContent = text ?? ''
+  hint(text: Advice | null) {
+    this.hintBox.textContent = text ? advise(text, this.game.input) : ''
     this.hintBox.classList.toggle('on', !!text)
     this.stack()
   }
@@ -234,7 +249,8 @@ export class UI implements Part {
   private next() {
     const c = this.cards.shift()
     if (!c) return
-    this.cardBox.onclick = () => this.onCard(c.id)
+    this.card = c.id
+    this.cardOn = 0
     this.cardFor = this.cards.length > 2 ? 2.2 : 4.2
     this.cardBox.replaceChildren(
       c.who
@@ -244,6 +260,16 @@ export class UI implements Part {
     )
     this.cardBox.classList.add('on')
     again(this.cardBox, 'pop')
+  }
+
+  /**
+   * There is a card, and a book to look it up in. Whoever was about to touch something when it came up was not
+   * after the card.
+   */
+  private get readable() {
+    return (
+      this.cardFor > 0 && this.cardOn > 0.7 && !this.cutaway && !this.veiled && !this.buttons.guide.hidden
+    )
   }
 
   /** The name of wherever you have just arrived. */
@@ -264,16 +290,21 @@ export class UI implements Part {
   update(dt: number) {
     if (this.fading > 0 && (this.fading -= dt) <= 0) this.speech.classList.remove('on')
     if (this.cardFor > 0) {
-      if (!this.cutaway) this.cardFor -= dt
+      if (!this.cutaway) {
+        this.cardFor -= dt
+        this.cardOn += dt
+      }
       if (this.cardFor <= 0) this.cardBox.classList.remove('on')
     } else if (this.cards.length && !this.veiled && (this.cardFor -= dt) < -0.35) this.next()
     if (this.titleFor > 0 && (this.titleFor -= dt) <= 0) this.titleBox.classList.remove('on')
     this.root.classList.toggle('film', this.hushed || !!this.game.rig.film)
     this.root.classList.toggle('aside', this.cutaway)
+    this.cardBox.classList.toggle('free', this.readable && !this.game.input.touch)
     // While somebody is talking there is nothing to press, until you go looking for it.
     this.still = this.game.hand.enabled ? 0 : this.still + dt
     this.root.classList.toggle('quiet', this.still > 1.6)
     this.label()
+    this.hoop.update(dt)
   }
   /** Nothing in the corners, as if this were a film. */
   hushed = false

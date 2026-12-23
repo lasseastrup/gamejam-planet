@@ -18,6 +18,11 @@
 #desk.on {
   opacity: 1;
 }
+/* After a tap, some browsers click on whatever is there by then. It was not about anything in here. */
+#desk.new,
+#desk.new * {
+  pointer-events: none;
+}
 #desk.bare {
   background: none;
   backdrop-filter: none;
@@ -1020,10 +1025,6 @@
     transform: translateX(5px);
   }
 }
-#card.on {
-  pointer-events: auto;
-  cursor: pointer;
-}
 
 /* Something is waiting in here. */
 .round.want {
@@ -1054,7 +1055,8 @@
     display: none;
   }
 }
-@media (max-width: 760px) {
+/* The two pages go one above the other, unless that leaves no room for either of them. */
+@media (max-width: 760px) and (max-aspect-ratio: 1/1) {
   .book {
     grid-template-columns: 1fr;
     grid-template-rows: auto 1fr;
@@ -1120,6 +1122,17 @@
     border-radius: 4px 4px 14px 14px;
     transform: translateY(-9px);
   }
+}
+@media (max-width: 760px) and (min-aspect-ratio: 1/1) {
+  .book {
+    grid-template-columns: minmax(170px, 0.45fr) 1fr;
+  }
+  .grid:not(.album) {
+    grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+    align-content: start;
+  }
+}
+@media (max-width: 760px) {
   .care {
     overflow: hidden auto;
     padding: 2.1em 1.3em 1em;

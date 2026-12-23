@@ -1,4 +1,5 @@
 /** The whole evening, in order. */
+import { map, pick } from './advice'
 import type { Director } from './director'
 import type { Company } from './company'
 import { finale } from './finale'
@@ -12,6 +13,7 @@ import { opening } from './opening'
 import { rose } from './rose'
 import type { Beat } from './runner'
 import type { Singer } from '../audio/theory'
+import { PLANETS } from '../world/cast'
 import { bram, joins } from './bram'
 import { travel } from './travel'
 
@@ -25,6 +27,14 @@ export function* story(d: Director, c: Company): Beat {
       joins(d, who)
       d.ui?.known.add(id)
     }
+  // Closing the page is no reason for anything to be any different.
+  for (const id of PLANETS) if (d.flag('been-' + id)) d.open.add(id)
+  if (d.flag('sip')) d.talk.rest.H = 'smug'
+  if (d.flag('warm')) d.talk.rest.F = 'calm'
+  if (d.sound) {
+    d.sound.score.whales = !!d.flag('whales')
+    d.sound.score.brass = d.flag('jelly') ? 1 : 0
+  }
   if (!g.save.chapter) yield opening(d, c.old!, c.flotsam)
   // Somebody coming back would like some music, too.
   else d.music('bram', 0.3)
@@ -44,7 +54,14 @@ export function* story(d: Director, c: Company): Beat {
     yield travel(d, c, 'honey', {
       who: 'L',
       text: 'to know who was loud',
-      hints: ['Somebody yellow. Scroll out, or press M.', 'Point at Honeyvale, and click.'],
+      hints: [
+        [
+          'Somebody yellow. Scroll out, or press M.',
+          'Somebody yellow. Pinch, or press the map button.',
+          'Somebody yellow. Press B.',
+        ],
+        pick('Honeyvale'),
+      ],
     })
     d.ui?.known.add('honey')
     yield honey(d, c)
@@ -55,7 +72,7 @@ export function* story(d: Director, c: Company): Beat {
     yield travel(d, c, 'frost', {
       who: 'H',
       text: 'the low one. He was never chatty',
-      hints: ['He is a long way out, where it is cold.', 'Scroll out, and click on Frostholm.'],
+      hints: ['He is a long way out, where it is cold.', map, pick('Frostholm')],
     })
     d.ui?.known.add('frost')
     yield frost(d, c)
@@ -65,7 +82,7 @@ export function* story(d: Director, c: Company): Beat {
     yield travel(d, c, 'rose', {
       who: 'F',
       text: 'miss Rose',
-      hints: ['She is all in pink.', 'Scroll out, and click on Rosewood.'],
+      hints: ['She is all in pink.', map, pick('Rosewood')],
     })
     d.ui?.known.add('rose')
     yield rose(d, c)

@@ -55,6 +55,7 @@ export class Desk {
   /** Asked before anything is put down. */
   busy: () => boolean = () => false
   private going = 0
+  private arriving = 0
   private before: Element | null = null
 
   constructor(readonly game: Game) {
@@ -102,7 +103,9 @@ export class Desk {
     this.root.replaceChildren(s.root)
     s.opened?.()
     void this.root.offsetWidth
-    this.root.classList.add('on')
+    this.root.classList.add('on', 'new')
+    clearTimeout(this.arriving)
+    this.arriving = window.setTimeout(() => this.root.classList.remove('new'), 350)
     if (!s.bare) {
       this.game.input.enabled = false
       this.sound?.tick('open')

@@ -18,6 +18,7 @@ import { Marble } from '../render/marble'
 import type { Badge } from '../ui/badges'
 import { Guide, short } from '../ui/guide'
 import { lonLat } from '../world/sculpt'
+import { advise, type Advice } from './advice'
 import type { Company } from './company'
 import type { Director } from './director'
 import { GAP, six, song, swirl, together, type Stage } from './finale'
@@ -143,7 +144,9 @@ export class Evening {
     const aurora: Trinket = {
       id: 'sun',
       title: 'Aurora',
-      note: 'Click for the song',
+      get note() {
+        return advise(['Click for the song', 'Tap for the song', 'A for the song'], g.input)
+      },
       position: her.position,
       living: her,
       fixed: true,
@@ -1187,7 +1190,10 @@ export class Evening {
       d.ui?.wish('anything', { who: 'Nobody would like', colour: '#8a7050' })
       yield 5
       d.ui?.granted()
-      d.ui?.hint('Hold on to somebody, and put them next to somebody else.')
+      d.ui?.hint([
+        'Hold on to somebody, and put them next to somebody else.',
+        'Put a finger on somebody, and carry them over to somebody else.',
+      ])
       let waited = 0
       yield (dt) => (waited += dt) > 9 || !!g.hand.tow
       d.ui?.hint(null)
@@ -1196,8 +1202,8 @@ export class Evening {
     let last = 0,
       since = 30,
       told = 0
-    const tips: [string, number, string | null, string][] = [
-      ['encore', 50, 'c5', 'Click on Aurora.'],
+    const tips: [string, number, string | null, Advice][] = [
+      ['encore', 50, 'c5', ['Click on Aurora.', 'Tap Aurora.', 'Point at Aurora, and press A.']],
       ['skyward', 95, null, 'You can look up, too.'],
       ['orders', 140, null, 'Anything in the field guide can be sent for.'],
     ]

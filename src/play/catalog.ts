@@ -2,6 +2,7 @@
  * Everything you can find, and everything you can make out of it.
  * Plain data, so it can be tested without a screen.
  */
+import type { PropKind } from '../tinyplanet/planet/props.ts'
 import type { PlanetId } from '../world/cast.ts'
 
 export type Drum =
@@ -211,6 +212,53 @@ export function belongs(id: string): PlanetId {
   const [a, b] = r.map(belongs)
   return a === 'bram' ? b : a
 }
+/** What a piece of scenery turns out to be. */
+export const becomes: Record<PropKind, string> = {
+  conifer: 'pine',
+  broadleaf: 'tree',
+  jungle: 'tree',
+  palm: 'palm',
+  cactus: 'cactus',
+  bush: 'bush',
+  rock: 'rock',
+  house: 'cottage',
+  tower: 'tower',
+}
+type Spots = [lon: number, lat: number][]
+/** What lies about on each world before anybody arrives, and where. When it has all been used, more turns up. */
+export const loose: Partial<Record<PlanetId, Record<string, Spots>>> = {
+  bram: {
+    sheep: [[1.25, 0.2], [2.3, -0.15], [-1.7, 0.25], [-2.35, -0.2]],
+    cow: [[1.55, -0.2], [-1.3, -0.25], [2.6, 0.5]],
+    rock: [[0.42, 0.66], [-0.66, -0.56], [1.95, 0.2], [-2.2, -0.45]],
+  },
+  lagoon: {
+    shell: [[0.95, -0.35], [-1.1, 0.35], [1.8, 0.1], [-2, -0.3]],
+    fish: [[1.3, 0.2], [-1.5, -0.1]],
+    rock: [[0.85, 0.42], [-0.9, -0.3]],
+  },
+  honey: {
+    camel: [[1.2, 0.1], [-1.4, 0.3]],
+    royalhive: [[0.98, -0.32]],
+  },
+  frost: {
+    snow: [[1.02, 0.34], [-1.12, -0.3], [2.1, 0.1]],
+  },
+  rose: {
+    swan: [[1.2, 0.05], [-1.4, 0.2]],
+    butterfly: [[0.8, 0.5], [-0.9, 0.45], [2.2, 0.2]],
+    gramophone: [[-1.05, -0.3]],
+  },
+} // prettier-ignore
+/** And what is hiding in the bushes. */
+export const hiding: Partial<Record<PlanetId, string[]>> = {
+  bram: ['flower', 'mushroom', 'flower', 'sheep', 'mushroom'],
+  lagoon: ['shell', 'mushroom', 'flower', 'shell', 'flower'],
+  honey: ['flower', 'mushroom', 'flower', 'sheep', 'mushroom'],
+  frost: ['snow', 'mushroom', 'snow', 'sheep', 'snow'],
+  rose: ['flower', 'butterfly', 'flower', 'mushroom', 'butterfly'],
+}
+
 export const natural = Object.values(items)
   .filter((i) => i.from)
   .map((i) => i.id)

@@ -38,7 +38,7 @@ const d = (SUN_STEPS: number, SUN_SHADOWS: number): QualityDefines => ({
 })
 
 export const tiers: Record<TierName, Tier> = {
-  A: { name: 'A', blurb: 'Runs on a potato. The potato is happy.', pixelRatio: 0.8, most: Infinity, msaa: 0, atmoSteps: 6, frequency: 64, far: 40, props: 900, grass: 0, shadow: 0, sky: 512, stars: 3000, ao: 0, dof: 0, shafts: 0, crowd: 'A', defines: d(3, 0) },
+  A: { name: 'A', blurb: 'Runs on a potato. The potato is happy.', pixelRatio: 0.8, most: Infinity, msaa: 0, atmoSteps: 6, frequency: 64, far: 40, props: 1080, grass: 0, shadow: 0, sky: 512, stars: 3000, ao: 0, dof: 0, shafts: 0, crowd: 'A', defines: d(3, 0) },
   AA: { name: 'AA', blurb: 'Laptops, trains, laps.', pixelRatio: 1, most: Infinity, msaa: 2, atmoSteps: 8, frequency: 96, far: 56, props: 1500, grass: 24000, shadow: 1024, sky: 768, stars: 5000, ao: 0, dof: 0, shafts: 1, crowd: 'AA', defines: d(3, 1) },
   AAA: { name: 'AAA', blurb: 'What big games call big.', pixelRatio: 1.5, most: Infinity, msaa: 4, atmoSteps: 10, frequency: 128, far: 72, props: 2300, grass: 70000, shadow: 2048, sky: 1024, stars: 7000, ao: 8, dof: 48, shafts: 1, crowd: 'AAA', defines: d(4, 1) },
   AAAA: { name: 'AAAA', blurb: 'Every blade of grass has a name.', pixelRatio: 2, most: Infinity, msaa: 4, atmoSteps: 14, frequency: 160, far: 96, props: 3000, grass: 160000, shadow: 4096, sky: 2048, stars: 9000, ao: 12, dof: 72, shafts: 1, crowd: 'AAAA', defines: d(5, 1) },

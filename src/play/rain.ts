@@ -92,8 +92,9 @@ export class Rain implements Part {
     for (const t of p.things) {
       if (!rains(t) || !t.awake || t.state === 'gone' || t.state === 'orbit') continue
       const big = t.mods.has('big') ? 1.9 : t.id === 'thunder' ? 1.35 : 1
-      const r = 0.2 * big
-      this.pour(t.dir, r, dt * 1.15)
+      const r = 0.23 * big
+      // Fast enough for a cloud that is being waved about, which is what everybody does with one.
+      this.pour(t.dir, r, dt * 2.4)
       this.falling++
       const [fx, fy, fz] = fromLonLat(0, p.living.who.face.mouth.y)
       if (v.set(fx, fy, fz).distanceTo(t.dir) < r * 1.25) drink = 1

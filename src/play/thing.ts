@@ -49,6 +49,9 @@ export class Thing {
   readonly leanX = new Spring(0, 60, 0.22)
   readonly leanZ = new Spring(0, 60, 0.22)
   readonly lift = new Spring(0, 200, 0.4)
+  /** Off the ground, in radii, because somebody has as good as got hold of it; and how far that is going. */
+  raise = 0
+  rise = 0
   /** 0..1 while it is singing. */
   sing = 0
   private singFor = 0
@@ -265,6 +268,7 @@ export class Thing {
     this.lift.step(dt)
     this.leanX.step(dt)
     this.leanZ.step(dt)
+    this.raise = lerp(this.raise, this.rise, ease(this.rise ? 30 : 16, dt))
     const s = this.size * Math.max(0.001, this.grow.x)
     this.body.scale.set(s * (1 + q * 0.5), s * Math.max(0.2, 1 - q), s * (1 + q * 0.5))
     if (this.bubble) this.bubble.rotation.y = time * 0.3
@@ -302,7 +306,7 @@ export class Thing {
     const idle =
       this.state === 'ground' && this.animal && this.awake ? wander(time * 0.7, this.seed) * 0.22 : 0
     this.body.rotation.set(this.leanX.x, this.yaw + idle, this.leanZ.x)
-    this.root.position.copy(this.pos).addScaledVector(up, Math.max(0, this.lift.x) * 0.05 + bob)
+    this.root.position.copy(this.pos).addScaledVector(up, Math.max(0, this.lift.x) * 0.05 + bob + this.raise)
     // Keep the back foot out of the soil.
     if (!loose && tip > 0)
       this.root.position.addScaledVector(

@@ -94,8 +94,7 @@ export class Manners implements Part {
       if (this.up.has(thing.place.id)) this.watch(thing.place, thing, 2.6)
     })
     g.on('grab', ({ thing, scenery }) => {
-      if (scenery && thing.place.id === 'bram' && thing.id === 'rock' && d.flag('wake'))
-        d.talk.chat('b2', 400)
+      if (thing.place.id === 'bram' && thing.id === 'rock' && d.flag('wake')) d.talk.chat('b2', 400)
       if (scenery && thing.place.id === 'rose' && d.flag('rose')) d.talk.chat('r23', 300)
     })
     g.on('sing', ({ thing, kind }) => {

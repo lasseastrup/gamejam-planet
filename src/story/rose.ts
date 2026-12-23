@@ -365,7 +365,11 @@ function* peek(d: Director, p: Place): Beat {
       text: 'it known that she is asleep',
       done: () => caught,
       hints: [
-        'Turn away from her: drag the dark, or use the arrow keys.',
+        [
+          'Turn away from her: drag the dark, or use the arrow keys.',
+          'Turn away from her: swipe across the dark.',
+          'Turn away from her, with the right stick.',
+        ],
         'Go round far enough and she opens her eyes to see where you went.',
         'Turn away, wait, and then turn back quickly.',
       ],
@@ -544,13 +548,17 @@ function* post(d: Director, c: Company): Beat {
       fly(d, parcel, a.from === 'frost')
       f.looking = true
       const watching = d.runner.run(() => (f.lookAt.copy(L.ground.localToWorld(v.copy(parcel.pos))), false))
-      if (!i) {
-        yield 0.9
-        yield d.say('r13')
-      }
+      // Somebody quick has caught it, and put it down, before she has finished being surprised.
+      const surprised = i
+        ? null
+        : d.runner.run(
+            (function* (): Beat {
+              yield 0.9
+              yield d.say('r13')
+            })(),
+          )
       let caught = false
-      let wait = 0
-      yield (dt) => {
+      yield () => {
         if (parcel.state === 'held' && !caught) {
           caught = true
           const big = a.mods.includes('big')
@@ -571,15 +579,18 @@ function* post(d: Director, c: Company): Beat {
           g.rig.locked = false
         }
         if (parcel.state === 'orbit') g.rig.locked = false
-        wait += dt
+        if (surprised && !surprised.done) return false
+        // Put down on top of something else, it may well be something else by now.
+        if (parcel.state === 'gone') return true
         return parcel.state === 'ground' && (parcel.behave === null || caught)
       }
-      void wait
       watching.stop()
       f.looking = false
       parcel.mute = false
-      p.tune(parcel)
-      c.life.fell.set(parcel, 0)
+      if (p.things.includes(parcel)) {
+        p.tune(parcel)
+        c.life.fell.set(parcel, 0)
+      }
       g.rig.locked = true
       g.rig.frame({
         dist: 3.1,
@@ -607,7 +618,10 @@ function* post(d: Director, c: Company): Beat {
       of: 4,
       have: () => landed,
       done: () => landed >= 4,
-      hints: ['Catch it! Point at it, and hold.', 'Then put it down on Rose. Anywhere will do.'],
+      hints: [
+        ['Catch it! Point at it, and hold.', 'Catch it! Tap it.'],
+        'Then put it down on Rose. Anywhere will do.',
+      ],
       spot: () =>
         here && here.state !== 'held' && here.state !== 'ground'
           ? L.ground.localToWorld(new T.Vector3().copy(here.pos))

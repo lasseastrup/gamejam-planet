@@ -14,19 +14,23 @@ better with the sound on.
 
 You can do one thing: pick something up and put it down somewhere else. It turns out to be enough.
 
-|                   | Mouse               | Touch            | Keyboard       | Gamepad     |
-| ----------------- | ------------------- | ---------------- | -------------- | ----------- |
-| Pick up, put down | Press, hold, let go | Hold and drag    |                | A           |
-| Look round        | Drag empty space    | Drag empty space | WASD or arrows | Right stick |
-| Nearer, further   | Scroll              | Pinch            | E, Q           | Triggers    |
-| Next line         |                     |                  | Space          | X           |
-| Hurry up          |                     |                  | Hold Space     | Hold X      |
-| Map               | The button          | The button       | M              | B           |
-| Field guide       | The button          | The button       | G              | Y           |
-| Take a picture    | The button          | The button       | P              | Back        |
-| Settings          | The button          | The button       | Esc            | Start       |
-| A hint            |                     |                  | H              |             |
-| Fill the screen   |                     |                  | F              |             |
+|                   | Mouse               | Touch                          | Keyboard       | Gamepad     |
+| ----------------- | ------------------- | ------------------------------ | -------------- | ----------- |
+| Pick up, put down | Press, hold, let go | Tap it, tap where it should go |                | A           |
+| Carry             | Press and drag      | Hold, then drag                |                | A, held     |
+| Look round        | Drag empty space    | Swipe, anywhere                | WASD or arrows | Right stick |
+| Nearer, further   | Scroll              | Pinch                          | E, Q           | Triggers    |
+| Next line         |                     |                                | Space          | X           |
+| Hurry up          |                     |                                | Hold Space     | Hold X      |
+| Map               | The button          | The button                     | M              | B           |
+| Field guide       | The button          | The button                     | G              | Y           |
+| Take a picture    | The button          | The button                     | P              | Back        |
+| Settings          | The button          | The button                     | Esc            | Start       |
+| A hint            |                     |                                | H              |             |
+| Fill the screen   |                     |                                | F              |             |
+
+On a touch screen, swiping only ever looks round, whatever is under your finger, and whatever is on the beam comes along. A ring
+of stitches shows what you are about to pick up.
 
 It saves by itself, in your browser. Settings are on the label, along with subtitles, bigger words and a calm mode with less
 shaking and fewer flashes.

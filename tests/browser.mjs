@@ -15,10 +15,14 @@ const browser = await chromium.launch({
 const KEY = 'pocket-industries-2'
 const everybody = ['bram', 'lagoon', 'honey', 'frost', 'rose', 'mo']
 
+/** Everything that ever happens, in the order it does. */
+const done =
+  'lid dawn wake neighbours hair beat song map been-lagoon air tongue whales light lsong been-honey sip lush jelly hsong been-frost frozen warm thanks bighat friends fsong been-rose peek gifts frog top rose honey lagoon inline hole found office carried home fromthetop awake label giant outside sting guided evening encore skyward orders plaster friend duck stars picture'.split(
+    ' ',
+  )
+const flags = (some) => Object.fromEntries(some.map((k) => [k, 1]))
 /** The first evening after the story, with most people already introduced. */
 const evening = (extra = {}) => {
-  const done =
-    'lid dawn wake neighbours hair beat song map been-lagoon air tongue whales light lsong been-honey sip lush jelly hsong been-frost frozen warm thanks bighat friends fsong been-rose peek gifts frog top rose honey lagoon inline hole found office carried home fromthetop awake label giant outside sting guided evening encore skyward orders plaster friend duck stars picture'
   const seat = (a) => [Math.sin(a) * 32, 0, -Math.cos(a) * 32]
   return {
     v: 2,
@@ -26,7 +30,7 @@ const evening = (extra = {}) => {
     chapter: 'free',
     found: ['sheep', 'cow', 'tree', 'flower', 'rock', 'cottage', 'fish', 'shell', 'camel', 'cloud'],
     mods: [],
-    flags: { ...Object.fromEntries(done.split(' ').map((k) => [k, 1])), base: 15, seenFound: 10 },
+    flags: { ...flags(done), base: 15, seenFound: 10 },
     things: {},
     taken: {},
     moon: [-0.1, 0, -1],
@@ -44,6 +48,10 @@ const evening = (extra = {}) => {
   }
 }
 
+/** In the middle of it, with `next` still to come. */
+const midway = (chapter, next) =>
+  evening({ chapter, flags: flags(done.slice(0, done.indexOf(next))), moved: { frost: [-31, 1, -21] } })
+
 const errors = []
 async function open({
   save,
@@ -53,8 +61,14 @@ async function open({
   height = 540,
   worlds = false,
   keeps = true,
+  touch = false,
 } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, acceptDownloads: true })
+  const context = await browser.newContext({
+    viewport: { width, height },
+    acceptDownloads: true,
+    isMobile: touch,
+    hasTouch: touch,
+  })
   const page = await context.newPage()
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message))
   page.on('console', (m) => {
@@ -655,6 +669,416 @@ async function album() {
   console.log('Being shown how it was, and coming home to how it is, passed')
 }
 
+/** Somebody closed the page in the middle of it, and is back. Nothing has become impossible in the meantime. */
+async function again() {
+  const page = await open({ save: midway('frost', 'thanks') })
+  await page.click('#go')
+  await until(page, "d.asking?.text === 'hat' && g.places.size === 6", 90)
+  const js = (f, a) => page.evaluate(f, a)
+  const be = async (id) => {
+    await js((id) => (window.g.rig.jump(window.g.places.get(id), { dist: 3.6 }), window.g.rig.free()), id)
+    await steps(page, 30)
+  }
+  // Whoever has been visited is still at home, which is as well, because that is where the wool is.
+  const shut = await js(() =>
+    ['bram', 'lagoon', 'honey', 'frost'].filter((id) => !window.g.mayVisit(window.g.places.get(id))),
+  )
+  assert.deepEqual(shut, [], 'not at home any more')
+
+  // There are stones on Bramblewick even where there is hardly room for trees, and more when they are gone.
+  await be('bram')
+  const stones = () =>
+    js(() => window.g.place.things.filter((t) => t.id === 'rock' && t.state === 'ground').length)
+  assert.ok((await stones()) > 1, 'nothing to build a cottage with')
+  const none = await js(() => {
+    const { place } = window.g
+    const { sets } = place.living.data.props
+    // Every last one, those that stand between the trees as well.
+    for (const set of sets.filter((s) => s.kind === 'rock'))
+      for (let index = 0; index < set.count; index++)
+        if (!place.taken.has('rock' + index)) place.uproot({ set, index, dir: place.gaze.clone() })
+    for (const t of [...place.things]) if (t.id === 'rock') place.remove(t)
+    return place.left('rock')
+  })
+  assert.equal(none, 0)
+  await until(page, "g.place.things.some((t) => t.id === 'rock' && t.state === 'ground')", 20)
+
+  // Somebody has shown the bees what to do, and they still know.
+  await be('honey')
+  await until(page, "g.place.things.some((t) => t.id === 'big' && t.state === 'ground')", 60)
+
+  // The moon still comes along.
+  await be('lagoon')
+  const moon = 'g.place.things.find((t) => t.leash)'
+  await js(() => {
+    const { g } = window
+    const { dir } = g.place.things.find((t) => t.leash)
+    g.rig.yaw.set(Math.atan2(dir.x, dir.z))
+  })
+  await steps(page, 30)
+  // By the middle of it. Behind its feet there are palms.
+  await page.mouse.move(
+    ...(await where(page, `g.hand.middle({ kind: 'thing', thing: ${moon} }, ${moon}.pos.clone())`)),
+  )
+  await steps(page, 4)
+  assert.ok(await js(() => !!window.g.hand.hover.thing?.leash), 'the moon cannot be picked up')
+  await page.context().close()
+
+  // A present that was put down on top of something, and is something else now, has still been delivered.
+  const party = await open({ save: midway('rose', 'gifts') })
+  await party.click('#go')
+  await until(
+    party,
+    "d.asking && g.place.id === 'rose' && g.hand.enabled && g.place.things.some((t) => t.state === 'hung' && t.mute && !t.fixed)",
+    90,
+  )
+  const count = () => party.evaluate(() => window.d.asking?.have?.() ?? 9)
+  const before = await count()
+  await party.evaluate(() => {
+    const { g } = window
+    const gift = g.place.things.find((t) => t.state === 'hung' && t.mute && !t.fixed)
+    g.hand.take(gift, false)
+  })
+  await steps(party, 20)
+  await party.evaluate(() => {
+    const { g } = window
+    const gift = g.hand.lose()
+    gift.state = 'gone'
+    g.place.remove(gift)
+  })
+  await until(party, `(d.asking?.have?.() ?? 9) > ${before}`, 30)
+  await party.context().close()
+  console.log('Closing the page in the middle, and finding everything still possible, passed')
+}
+
+/** The same page on a phone, and nothing but fingers. */
+async function phone(save, more = {}) {
+  const page = await open({ save, width: 402, height: 760, touch: true, ...more })
+  const wire = await page.context().newCDPSession(page)
+  const on = new Map()
+  const tell = (type, some) =>
+    wire.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: some.map(([id, [x, y]]) => ({ id, x, y })),
+    })
+  const hand = {
+    down: (x, y, id = 1) => (on.set(id, [x, y]), tell('touchStart', [...on])),
+    /** Browsers pass these on once a picture, and pictures take a while here. */
+    async move(x, y, id = 1) {
+      on.set(id, [x, y])
+      await tell('touchMove', [...on])
+      await page.evaluate(([x, y]) => window.arrived(x, y), [x, y])
+    },
+    /** With others still there, it is the one that leaves that gets mentioned. */
+    up(id = 1) {
+      const gone = [id, on.get(id)]
+      on.delete(id)
+      return tell('touchEnd', on.size ? [gone] : [])
+    },
+    lost: () => (on.clear(), tell('touchCancel', [])),
+    async tap([x, y]) {
+      await hand.down(x, y)
+      await steps(page, 3)
+      await hand.up()
+      await steps(page, 3)
+    },
+    /** From here to there, after a rest. */
+    async drag(from, to, rest = 0) {
+      await hand.down(...from)
+      await steps(page, rest)
+      for (let i = 1; i <= 8; i++) {
+        await hand.move(from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8)
+        await steps(page, 1)
+      }
+    },
+  }
+  await page.evaluate(() => {
+    const { g } = window
+    const last = new Map()
+    let look = () => {}
+    for (const k of ['pointerdown', 'pointermove'])
+      addEventListener(k, (e) => (last.set(e.pointerId, [e.clientX, e.clientY]), look()), true)
+    window.arrived = (x, y) =>
+      new Promise((ok) => {
+        look = () => {
+          if (![...last.values()].some((q) => Math.hypot(q[0] - x, q[1] - y) < 1)) return
+          look = () => {}
+          ok()
+        }
+        look()
+      })
+    const page = (v) => {
+      v.project(g.stage.camera)
+      return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]
+    }
+    const ground = () => (g.place.living.ground.updateWorldMatrix(true, false), g.place.living.ground)
+    Object.assign(window, {
+      page,
+      /** Where some spot on the ground is on the page. */
+      at: (dir) => page(ground().localToWorld(dir.clone().normalize().multiplyScalar(g.place.floor(dir)))),
+      /** And where the middle of something is. */
+      seen(t) {
+        t.root.updateWorldMatrix(true, true)
+        t.body.geometry.computeBoundingBox()
+        return page(t.body.localToWorld(t.body.geometry.boundingBox.getCenter(t.pos.clone())))
+      },
+      thing: (id) => g.place.things.find((t) => t.id === id && t.state !== 'gone'),
+      up: () => g.hand.held?.id ?? g.hand.tow?.id ?? null,
+    })
+  })
+  return [page, hand]
+}
+const near = (a, b, most, what) =>
+  assert.ok(
+    Math.hypot(a[0] - b[0], a[1] - b[1]) < most,
+    `${what}: ${a.map(Math.round)} and not ${b.map(Math.round)}`,
+  )
+
+/** Picking things up and putting them down again, on a phone. */
+async function fingers() {
+  const [page, hand] = await phone(evening(), { worlds: true })
+  await page.click('#go')
+  await until(page, calm)
+  const js = (f, a) => page.evaluate(f, a)
+  const up = () => js(() => window.up())
+
+  // Whatever is pointed at is what the beam lands on, on everybody.
+  for (const id of everybody) {
+    await js((id) => window.g.rig.jump(window.g.places.get(id), { dist: 3.6 }), id)
+    await js(() => window.g.rig.free())
+    await steps(page, 20)
+    const off = await js(() => {
+      const { g, at } = window
+      let worst = 0
+      for (const [x, y] of [
+        [0, 0.1],
+        [0.4, 0.2],
+        [-0.4, 0.1],
+        [0.2, -0.1],
+        [-0.2, 0.24],
+      ]) {
+        g.input.pointer.set(x, y)
+        g.hand.at.set(x, y)
+        g.step(1 / 60)
+        const [px, py] = at(g.hand.dir)
+        worst = Math.max(worst, Math.hypot(px - ((x + 1) / 2) * innerWidth, py - ((1 - y) / 2) * innerHeight))
+      }
+      return worst
+    })
+    assert.ok(off < 4, `on ${id} the beam lands ${Math.round(off)} pixels away from the pointer`)
+  }
+
+  // Two things, and three places with nothing else on them.
+  await js(() => window.g.rig.jump(window.g.places.get('bram'), { dist: 3.6 }))
+  await js(() => {
+    const { g } = window
+    g.rig.free()
+    const p = g.place
+    window.spots = [
+      [-0.45, 0.8],
+      [0.5, 0.75],
+      [0, 1.05],
+      [0.62, -0.1],
+    ].map(([lon, lat]) => p.dry(lon, lat))
+    for (const s of window.spots) p.clear(s, 0.16)
+    for (const t of [...p.things])
+      if (t.state === 'ground' && window.spots.some((s) => s.distanceTo(t.dir) < 0.3)) p.remove(t)
+    for (const [i, id] of ['cow', 'sheep'].entries()) {
+      const t = p.spawn(id, window.spots[i], { awake: true })
+      t.grow.set(1)
+      window[id] = t
+    }
+  })
+  await steps(page, 40)
+  const spot = (i) => js((i) => window.at(window.spots[i]), i)
+  const seen = (id) => js((id) => window.seen(window[id]), id)
+  const lies = (id) =>
+    js((id) => (window[id].state === 'ground' ? window.at(window[id].dir) : [window[id].state]), id)
+
+  // By tapping: up, over there, and then the next one, with the saucer still right above the first.
+  for (const [id, to] of [
+    ['cow', 2],
+    ['sheep', 0],
+    ['cow', 1],
+    ['sheep', 2],
+  ]) {
+    await hand.tap(await seen(id))
+    assert.equal(await up(), id, `tapped on the ${id}`)
+    const there = await spot(to)
+    await hand.tap(there)
+    await until(page, `${id}.state === 'ground'`.replace(id, `window.${id}`), 4)
+    near(await lies(id), there, 14, `the ${id} was put down at`)
+  }
+  // By holding on.
+  for (const [id, to] of [
+    ['cow', 0],
+    ['sheep', 1],
+    ['cow', 2],
+    ['sheep', 0],
+  ]) {
+    await hand.drag(await seen(id), await seen(id), 12)
+    assert.equal(await up(), id, `held on to the ${id}`)
+    const there = await spot(to)
+    // Until it looks right, like anybody.
+    const at = await seen(id)
+    let f = at
+    for (let i = 0; i < 40; i++) {
+      const p = await js(() => [
+        ((window.g.input.pointer.x + 1) / 2) * innerWidth,
+        ((1 - window.g.input.pointer.y) / 2) * innerHeight,
+      ])
+      const gap = Math.hypot(there[0] - p[0], there[1] - p[1])
+      if (gap < 2 && i > 4) break
+      const k = Math.min(1, 30 / Math.max(gap, 1))
+      f = [f[0] + (there[0] - p[0]) * k, f[1] + (there[1] - p[1]) * k]
+      await hand.move(...f)
+      await steps(page, 1)
+    }
+    await steps(page, 6)
+    await hand.up()
+    await until(page, `window.${id}.state === 'ground'`, 4)
+    near(await lies(id), there, 14, `the ${id} was let go of at`)
+  }
+
+  // Somebody standing at the door does not keep a sheep out of a cottage.
+  await js(() => {
+    const { g, spots } = window
+    const home = (window.home = g.place.spawn('cottage', spots[3], { awake: true }))
+    const guest = g.place.spawn('folk0', spots[3].clone().add(spots[1].clone().sub(spots[3]).setLength(0.07)))
+    for (const t of [home, guest]) t.grow.set(1)
+    guest.behave = null
+  })
+  await steps(page, 20)
+  await hand.tap(await seen('sheep'))
+  assert.equal(await up(), 'sheep')
+  await hand.tap(await seen('home'))
+  await until(page, "g.place.things.some((t) => t.id === 'knitwear')", 4)
+  await js(() => {
+    const { g, spots } = window
+    for (const t of [...g.place.things]) if (t !== window.cow && t.state === 'ground') g.place.remove(t)
+    window.sheep = g.place.spawn('sheep', spots[0], { awake: true })
+    window.sheep.grow.set(1)
+  })
+  await steps(page, 20)
+
+  // Looking round is looking round, whatever is underneath.
+  let yaw = 0
+  await js(() => {
+    window.grabbed = 0
+    window.g.on('grab', () => window.grabbed++)
+  })
+  for (const [id, dx] of [
+    ['cow', 150],
+    ['sheep', -150],
+    ['cow', -120],
+    ['sheep', 120],
+  ]) {
+    const from = await seen(id)
+    yaw = await js(() => window.g.rig.yaw.to)
+    await hand.drag(from, [from[0] + dx, from[1] + 10])
+    await hand.up()
+    assert.ok(Math.abs((await js(() => window.g.rig.yaw.to)) - yaw) > 0.2, 'a swipe looks round')
+    await js(() => (window.g.rig.still(), window.g.rig.yaw.set(0)))
+    await steps(page, 20)
+  }
+  assert.equal(await js(() => window.grabbed), 0, 'swiping picks nothing up')
+
+  // Another finger does not make it fall, and neither does a telephone call.
+  await hand.drag(await seen('cow'), await seen('cow'), 12)
+  await hand.down(60, 640, 2)
+  await hand.move(120, 600, 2)
+  await steps(page, 4)
+  await hand.up(2)
+  await steps(page, 4)
+  assert.equal(await up(), 'cow', 'it is still there after a second finger')
+  await hand.lost()
+  await steps(page, 30)
+  assert.equal(await up(), 'cow', 'it is still there after losing touch')
+  await hand.tap(await spot(3))
+  await until(page, "window.cow.state === 'ground'", 4)
+
+  // The card about something new is there to be looked at. It does not get in the way.
+  await js(() => {
+    const t = window.g.place.spawn('mushroom', window.spots[1], { awake: true })
+    t.grow.set(1)
+    window.mushroom = t
+    for (const o of window.g.place.things)
+      if (o !== t && o.dir.distanceTo(t.dir) < 0.2) window.g.place.remove(o)
+  })
+  await steps(page, 30)
+  await hand.tap(await seen('mushroom'))
+  await steps(page, 20)
+  await page.waitForTimeout(900)
+  const card = await js(() => {
+    const e = document.getElementById('card'),
+      r = e.getBoundingClientRect()
+    const [x, y] = [r.left + r.width / 2, r.top + r.height / 2]
+    return { on: e.classList.contains('on') && y < innerHeight, under: document.elementFromPoint(x, y)?.id }
+  })
+  assert.deepEqual(card, { on: true, under: 'view' })
+  const label = await js(() => {
+    const r = document.getElementById('card').getBoundingClientRect()
+    return [r.left + r.width / 2, r.top + r.height / 2]
+  })
+  const books = () => page.locator('.book').count()
+  // Somebody was about to put it down there when the card came up.
+  await hand.tap(label)
+  await steps(page, 20)
+  assert.deepEqual([await books(), await up()], [0, null], 'a tap that was on its way goes through')
+  await js(() => window.mushroom.stand(window.spots[1]))
+  await steps(page, 4)
+  await hand.tap(await seen('mushroom'))
+  // Now that there has been time to see it, a tap is somebody who would like to know more.
+  // The browser clicks on whatever is there by then, but that was not about the book.
+  await hand.tap([label[0] - 60, label[1]])
+  await page.locator('.book').waitFor()
+  await page.waitForTimeout(300)
+  assert.match(await page.locator('.book .about').innerText(), /^Mushroom/)
+  await page.locator('.book .shut').tap()
+  await page.locator('.book').waitFor({ state: 'detached' })
+  await steps(page, 4)
+  assert.equal(await up(), 'mushroom', 'it is still there after looking it up')
+  // And a swipe is still a swipe.
+  const from = await js(() => window.g.rig.yaw.to)
+  await hand.drag(label, [label[0] - 120, label[1]])
+  await hand.up()
+  await steps(page, 4)
+  const went = (await js(() => window.g.rig.yaw.to)) - from
+  assert.ok(Math.abs(went) > 0.1, 'a swipe across the card looks round')
+  assert.deepEqual([await books(), await up()], [0, 'mushroom'])
+  await until(page, 'Math.hypot(g.rig.yaw.v, g.rig.pitch.v) < 0.1', 10)
+  await hand.tap(await spot(2))
+  await until(page, "window.mushroom.state === 'ground'", 4)
+
+  // Something held out to the edge brings the world round, and just as fast on a faster screen.
+  const round = (fps) =>
+    js((fps) => {
+      const { g, page } = window
+      g.rig.yaw.set(0)
+      g.input.touch = false
+      g.hand.take(window.mushroom, false)
+      for (let i = 0; i < 1.5 * fps; i++) {
+        const [cx, cy] = page(g.place.position.clone())
+        const right = g.place.position.clone().set(g.place.living.size, 0, 0)
+        const [ex] = page(right.applyQuaternion(g.stage.camera.quaternion).add(g.place.position))
+        // Just outside it, where it goes as fast as it can: further in it matters that a planet breathes.
+        g.input.pointer.set((2 * (cx + (ex - cx) * 1.055)) / innerWidth - 1, 1 - (2 * cy) / innerHeight)
+        g.step(1 / fps)
+      }
+      const went = g.rig.yaw.to
+      g.hand.lose()
+      window.mushroom.stand(window.spots[2])
+      g.input.touch = true
+      return went
+    }, fps)
+  const slow = await round(30),
+    fast = await round(120)
+  assert.ok(slow > 0.3, `half a screen a second at least: ${slow}`)
+  assert.ok(Math.abs(slow - fast) < 0.08 * slow, `${slow} at 30 a second and ${fast} at 120`)
+  await page.context().close()
+  console.log('Tapping, holding, swiping and pointing at six worlds with a finger passed')
+}
+
 /** The whole story, by somebody who gives up and comes back at the start of every chapter. */
 async function story() {
   const page = await open({ width: 480, height: 270 })
@@ -696,7 +1120,7 @@ async function story() {
   console.log(`The whole story passed: ${Math.round(total / 60)} minutes, ${said.size} lines`)
 }
 
-const parts = { opening, door, panels, album, sound, hole, dark, thrown, story }
+const parts = { opening, door, panels, album, sound, hole, dark, thrown, again, fingers, story }
 const wanted = process.argv.slice(2)
 let failed = 0
 /** Two at a time: the long one, and everything else. */
@@ -713,7 +1137,7 @@ const queue = async (names) => {
 }
 await Promise.all([
   queue(['story']),
-  queue(['opening', 'door', 'panels', 'album', 'sound', 'hole', 'dark', 'thrown']),
+  queue(['opening', 'door', 'panels', 'album', 'sound', 'hole', 'dark', 'thrown', 'again', 'fingers']),
 ])
 await browser.close()
 await new Promise((r) => server.httpServer.close(r))

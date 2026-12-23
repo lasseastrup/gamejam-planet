@@ -30,6 +30,10 @@ const distFor = (zoom: number) => NEAR * REACH ** (Math.min(zoom, EDGE) / EDGE)
 
 /** Pictures are composed for screens at least this wide, compared to their height. */
 export const NARROW = 1.15
+/** With somebody's hands on it, a world may fill the whole width: whatever is on it has to be big enough to be picked up. */
+const HANDY = 0.84
+/** Unless there is something on the beam that goes round it a long way out, like a moon. That has to fit in as well. */
+const OUTER = 1.7
 /** On anything narrower, see more above and below rather than cutting people's ears off. */
 const roomy = (fov: number, aspect: number, least = NARROW) =>
   aspect >= least ? fov : (Math.atan(Math.tan((fov * Math.PI) / 360) * (least / aspect)) * 360) / Math.PI
@@ -115,6 +119,8 @@ export class Rig {
   private trauma = 0
   private spinX = 0
   private spinY = 0
+  private glideX = 0
+  private glideY = 0
   private here = pose()
   /** Distance from the camera to whatever it is circling. */
   reach = 4
@@ -185,19 +191,60 @@ export class Rig {
     this.zoom.k = 30
     this.zoom.c = 2 * Math.sqrt(30)
     const d = this.dist
-    if (d < 2.6 || d > 5.4) this.zoom.to = zoomFor(clamp(d, 3.4, 4.2))
+    // On a phone there is one good place to stand: as close as it gets with all of it in the picture.
+    if (this.game.stage.camera.aspect < HANDY) this.zoom.to = zoomFor(3.5)
+    else if (d < 2.6 || d > 5.4) this.zoom.to = zoomFor(clamp(d, 3.4, 4.2))
     this.pitch.to = clamp(this.pitch.to, -1.2, 1.3)
   }
 
   /** Player input, radians per second-ish. */
   turn(dx: number, dy: number) {
     if (this.locked) return
+    if ((dx || dy) && !this.trip) this.grasped(this.game.input.touch ? 170 : 70)
     const k = lerp(1, 0.6, this.far)
     // Up is wherever the picture says it is.
     const c = Math.cos(this.roll.x),
       s = Math.sin(this.roll.x)
     this.spinX = lerp(this.spinX, (dx * c - dy * s) * k, 0.6)
     this.spinY = lerp(this.spinY, (dx * s + dy * c) * k, 0.6)
+  }
+  /** Something is being held out to the edge, and round it comes. Radians. */
+  lean(x: number, y: number) {
+    if (this.locked || this.trip) return
+    this.grasped(this.game.input.touch ? 170 : 70)
+    const c = Math.cos(this.roll.x),
+      s = Math.sin(this.roll.x)
+    this.yaw.to += (x * c - y * s) * (1 - this.far)
+    this.pitch.to += x * s + y * c
+  }
+  /** By hand, it goes where the hand goes. In a film it takes its time. */
+  private grasped(k: number) {
+    for (const q of [this.yaw, this.pitch, this.round]) {
+      q.k = k
+      q.c = 2 * Math.sqrt(k)
+    }
+  }
+  /** Give the globe a spin. Radians a second. */
+  fling(x: number, y: number) {
+    if (this.locked || this.trip) return
+    const k = Math.min(1, 7 / Math.max(Math.hypot(x, y), 1e-3))
+    this.glideX = x * k
+    this.glideY = y * k
+  }
+  /** A finger on the globe: it stops. True if it was spinning. */
+  still() {
+    if (this.locked || this.trip) return false
+    const busy = Math.hypot(this.yaw.v, this.pitch.v) > 0.8
+    this.spinX = this.spinY = this.glideX = this.glideY = 0
+    for (const q of [this.yaw, this.pitch, this.round]) q.to = q.x + q.v * 0.03
+    return busy
+  }
+  /** How far a pixel goes round, in radians: about as far as the ground under it. `quick`: a bit further. */
+  grain(quick: number) {
+    const { clientWidth: w, clientHeight: h } = this.game.input.el
+    const near =
+      (2 * Math.tan((this.game.stage.camera.fov * Math.PI) / 360) * Math.max(0.6, this.dist - 1)) / (h || 600)
+    return lerp(near * quick, 3.4 / Math.min(w || 800, h || 600), this.far)
   }
   pinch(amount: number) {
     if (this.locked || this.trip) return
@@ -270,10 +317,15 @@ export class Rig {
 
     this.spinX *= Math.exp(-dt * 7)
     this.spinY *= Math.exp(-dt * 7)
+    this.glideX *= Math.exp(-dt * 4.5)
+    this.glideY *= Math.exp(-dt * 4.5)
+    if (this.locked || this.trip) this.glideX = this.glideY = 0
     if (!this.locked) {
-      this.yaw.to += this.spinX * dt * (1 - this.far)
-      this.round.to = clamp(this.round.to + this.spinX * dt * this.far, -1.1, 1.1)
-      this.pitch.to = clamp(this.pitch.to + this.spinY * dt, lerp(-1.35, this.deep, this.far), 1.4)
+      const x = (this.spinX + this.glideX) * dt,
+        y = (this.spinY + this.glideY) * dt
+      this.yaw.to += x * (1 - this.far)
+      this.round.to = clamp(this.round.to + x * this.far, -1.1, 1.1)
+      this.pitch.to = clamp(this.pitch.to + y, lerp(-1.35, this.deep, this.far), 1.4)
       const l = this.tether
       if (l) {
         this.yaw.to = l.yaw + clamp(this.yaw.to - l.yaw, -l.reach, l.reach)
@@ -346,7 +398,9 @@ export class Rig {
       .multiply(qb.setFromAxisAngle(X, wander(t, 2) * s * 0.035))
       .multiply(qb.setFromAxisAngle(Y, wander(t, 3) * s * 0.035))
     cam.position.copy(Z).multiplyScalar(h.dist).applyQuaternion(qa).add(h.centre)
-    cam.fov = roomy(fov + kick, cam.aspect, lerp(NARROW, 1.45 / back, this.far))
+    this.least.to = this.locked || this.film || trip ? NARROW : this.game.hand?.held?.leash ? OUTER : HANDY
+    if (this.fresh) this.least.set(this.least.to)
+    cam.fov = roomy(fov + kick, cam.aspect, lerp(this.least.step(dt), 1.45 / back, this.far))
     this.compose(cam.fov)
     cam.fov = (Math.atan(Math.tan((cam.fov * Math.PI) / 360) * this.wider.step(dt)) * 360) / Math.PI
     const k = Math.tan((cam.fov * Math.PI) / 360) * h.dist
@@ -372,6 +426,8 @@ export class Rig {
   /** Words go at the bottom. Mouths stay above the words, and eyes stay in the picture. */
   private lift = new Spring(0, 9, 1)
   private wider = new Spring(1, 9, 1)
+  /** How wide a screen would have to be to show no more than was meant. */
+  private least = new Spring(NARROW, 12, 1)
   private compose(fov: number) {
     this.lift.to = 0
     this.wider.to = 1

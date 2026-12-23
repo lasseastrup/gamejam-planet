@@ -164,7 +164,7 @@ function* office(d: Director, c: Company, p: Place): Beat {
         () => rung,
         (function* (): Beat {
           yield 4.5
-          d.ui?.hint(g.input.touch ? 'Tap to say hello.' : 'Click to say hello.')
+          d.ui?.hint(['Click to say hello.', 'Tap to say hello.', 'Press A to say hello.'])
           yield 6
         })(),
       )
@@ -459,7 +459,13 @@ function* carried(d: Director, p: Place, row: Row): Beat {
     who: 'M',
     text: 'to be left alone',
     done: () => up,
-    hints: ['Point at her, and hold.', 'She does not mean it. Point at her, hold on, and don’t let go.'],
+    hints: [
+      ['Point at her, and hold.', 'Put a finger on her, and hold.'],
+      [
+        'She does not mean it. Point at her, hold on, and don’t let go.',
+        'She does not mean it. Put a finger on her, and don’t let go.',
+      ],
+    ],
     solve: () => {
       g.hand.lift = null
       g.hand.tow = p

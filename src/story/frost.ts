@@ -21,6 +21,12 @@ const RIGHT: [number, number] = [32, 43]
 
 /** The size of hat that suits him. */
 export const PROPER = 1.75
+/** Where his friends stand about. */
+export const FRIENDS: [number, number][] = [
+  [-0.72, -0.02],
+  [0.98, -0.12],
+  [0.86, 0.36],
+]
 
 /** Put a hat on a planet. */
 export function wear(p: Place, size: number, quick = false) {
@@ -227,12 +233,7 @@ export function* frost(d: Director, c: Company): Beat {
   // ---- friends
   yield d.once('friends', function* () {
     yield 1.2
-    const spots: [number, number][] = [
-      [-0.72, -0.02],
-      [0.98, -0.12],
-      [0.86, 0.36],
-    ]
-    const three = spots.map(([lon, lat]) => {
+    const three = FRIENDS.map(([lon, lat]) => {
       const t = p.spawn('penguin', p.dry(lon, lat), { mods: ['ice'] })
       t.grow.set(1)
       t.solo = true
@@ -338,6 +339,7 @@ export function* frost(d: Director, c: Company): Beat {
     d.energy(0.5)
   })
   c.life.stocked.add('frost')
+  p.locals.set('penguin', FRIENDS)
 
   // ---- one note
   yield d.once('fsong', function* () {
@@ -470,8 +472,15 @@ function* thaw(d: Director, ice: Ice): Beat {
     text: 'mmf',
     done: () => melted >= 1,
     hints: [
-      'The new beam can pull a planet. Zoom out, or press M.',
-      'Take hold of Frost, and drag him towards the sun.',
+      [
+        'The new beam can pull a planet. Zoom out, or press M.',
+        'The new beam can pull a planet. Pinch, or press the map button.',
+        'The new beam can pull a planet. Press B.',
+      ],
+      [
+        'Take hold of Frost, and drag him towards the sun.',
+        'Put a finger on Frost, and drag him towards the sun.',
+      ],
       'Inside the gold stitches is just right.',
     ],
     spot: () => (g.rig.far > 0.5 ? p.position.clone() : null),
@@ -521,8 +530,10 @@ function* thaw(d: Director, ice: Ice): Beat {
       // A closer look at the job in hand.
       const k = ease(1.6, dt)
       const busy = pulling || cosy
-      g.rig.wide.dist = lerp(g.rig.wide.dist, busy ? 66 : wide.dist, k)
-      g.rig.wide.centre.lerp(busy ? v.copy(p.position).multiplyScalar(0.62) : wide.centre, k)
+      // On a narrow screen that would leave no room for where he is to go.
+      const room = smooth(0.6, 1.4, g.stage.camera.aspect)
+      g.rig.wide.dist = lerp(g.rig.wide.dist, busy ? lerp(80, 66, room) : wide.dist, k)
+      g.rig.wide.centre.lerp(busy ? v.copy(p.position).multiplyScalar(lerp(0.3, 0.62, room)) : wide.centre, k)
       ice.u.uCrack.value = lerp(ice.u.uCrack.value, cosy ? 1 : r < 52 ? 0.35 : 0, ease(cosy ? 1.2 : 2, dt))
       // Held there for a moment, or left there.
       melted += cosy && speed < 6 ? dt / (pulling ? 1.6 : 0.9) : -melted

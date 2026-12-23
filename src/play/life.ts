@@ -31,6 +31,8 @@ export class Life implements Part {
   private cloudy = new Map<Place, number>()
   /** In somebody's mouth. */
   readonly chewing: { place: Place; thing: Thing; t: number }[] = []
+  /** Until somebody next looks whether anything has run out. */
+  private roll = 4
   /** Somebody else is dealing with whatever goes into this mouth. */
   swallow: ((place: Place, thing: Thing) => boolean) | null = null
   /** Somebody is having a conversation. */
@@ -49,8 +51,8 @@ export class Life implements Part {
     })
     game.on('land', ({ thing }) => {
       if (thing.id === 'rocket' && !thing.behave) this.countdown(thing)
-      // Ice gives way when it is dropped from high enough.
-      if (thing.mods.has('ice') && this.fell.get(thing)! > 0.42) this.smash(thing)
+      // Ice gives way when it is dropped from high enough: higher than anything is usually carried, and lower than orbit.
+      if (thing.mods.has('ice') && this.fell.get(thing)! > 0.2) this.smash(thing)
     })
     game.on('release', ({ thing }) => this.fell.set(thing, thing.pos.length() - thing.place.floor(thing.dir)))
   }
@@ -182,7 +184,9 @@ export class Life implements Part {
       if (p !== here && !g.rig.travelling && p.things.length > 60) continue
       for (const t of p.things) {
         const m = makers[t.id]
-        if (!m || t.state !== 'ground' || !t.awake) continue
+        // Once she has shown everybody how, every royal hive does it.
+        const at = t.awake || (t.id === 'royalhive' && g.save.flags.jelly)
+        if (!m || t.state !== 'ground' || !at) continue
         const left = (this.timers.get(t) ?? 3.5) - dt
         this.timers.set(t, left)
         if (left > 0) continue
@@ -211,6 +215,16 @@ export class Life implements Part {
       }
     }
 
+    // Nobody ever runs out of anything.
+    if ((this.roll -= dt) < 0 && !g.rig.travelling && !this.hush()) {
+      this.roll = 4
+      for (const [id, where] of here.locals)
+        if (here.left(id) < Math.min(2, where.length)) {
+          this.another(here, id, where)
+          break
+        }
+    }
+
     for (const [p, most] of this.cloudy) {
       if (Math.random() > dt * 0.06 || p.count((t) => t.id === 'cloud' && !t.awake) >= most) continue
       const c = this.cloud(p, Math.random() * TAU, Math.random() < 0.6 ? 0.88 : -0.72)
@@ -231,6 +245,15 @@ export class Life implements Part {
       return t
     }
     return null
+  }
+  /** One more, near where the last ones were, and nearest to where somebody is looking. */
+  private another(p: Place, id: string, where: [number, number][]) {
+    const [at] = where.map(([lon, lat]) => p.dry(lon, lat)).sort((a, b) => b.dot(p.gaze) - a.dot(p.gaze))
+    const t = p.spawn(id, at)
+    t.grow.x = 0.01
+    t.lift.kick(3)
+    burst(p, t.pos, { kind: 'puff', n: 7, colour: '#fff6e2', size: 0.03, speed: 0.25, up: 0.3 })
+    this.game.emit('sprout', { thing: t })
   }
   /** Something the ground here gives away. */
   crop(p: Place, id: string) {

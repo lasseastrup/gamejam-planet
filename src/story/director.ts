@@ -11,6 +11,7 @@ import { Crane } from '../play/track'
 import type { Thing } from '../play/thing'
 import type { UI } from '../ui/ui'
 import type { PlanetId } from '../world/cast'
+import type { Advice } from './advice'
 import { Choir } from './choir'
 import { lines, names, world, type Who } from './lines'
 import { Runner, seconds, type Beat, type Wait } from './runner'
@@ -25,7 +26,7 @@ export interface Ask {
   of?: number
   have?: () => number
   /** Said more plainly each time. */
-  hints?: string[]
+  hints?: readonly Advice[]
   /** Where to look, in the world. */
   spot?: () => T.Vector3 | null
   /** What a helpful robot would do. Used to play the whole game in a test. */

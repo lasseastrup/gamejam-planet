@@ -1,5 +1,6 @@
 /** Getting from one world to the next. */
 import type { PlanetId } from '../world/cast'
+import { map, pick, type Advice } from './advice'
 import type { Company } from './company'
 import type { Director } from './director'
 import type { Who } from './lines'
@@ -10,7 +11,7 @@ export function* travel(
   d: Director,
   c: Company,
   to: PlanetId,
-  o: { who: Who; text: string; first?: boolean; hints?: string[] },
+  o: { who: Who; text: string; first?: boolean; hints?: readonly Advice[] },
 ): Beat {
   const g = d.game
   void c
@@ -39,10 +40,7 @@ export function* travel(
       who: o.who,
       text: o.text,
       done: () => g.place === p,
-      hints: o.hints ?? [
-        'Scroll out, or press M, to see the neighbourhood.',
-        `Then point at ${p.living.who.title}, and click.`,
-      ],
+      hints: o.hints ?? [map, pick(p.living.who.title)],
       spot: () => (g.rig.far > 0.5 ? p.position.clone() : null),
       solve: () => {
         if (!g.rig.isWide && !g.rig.travelling) g.rig.stepBack()

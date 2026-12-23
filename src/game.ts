@@ -134,6 +134,8 @@ export class Game {
     L.phase = FIRST_LIGHT
     if (!this.rig) {
       this.rig = new Rig(this, p)
+      this.input.grain = () => this.rig.grain(this.input.touch ? 1.35 : 1.7)
+      this.input.onFling = (x, y) => this.rig.fling(x, y)
       this.hand = new Hand(this)
       effects(this)
     }

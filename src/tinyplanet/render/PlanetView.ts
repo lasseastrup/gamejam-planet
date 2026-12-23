@@ -370,6 +370,13 @@ export class PlanetView {
     mesh.instanceMatrix.needsUpdate = true;
   }
 
+  /** The box a prop of the current placement fits into, in units of its scale. */
+  propBox(set: PropSet, index: number): THREE.Box3 {
+    const geo = this.propGeos.get(`${set.kind}:${Math.min(PROP_VARIANTS[set.kind] - 1, set.variants[index])}`)!;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    return geo.boundingBox!;
+  }
+
   private updatePropMesh(set: PropSet, variant: number, indices: number[]): void {
     const key = `${set.kind}:${variant}`;
     const geo = this.propGeos.get(key)!;
