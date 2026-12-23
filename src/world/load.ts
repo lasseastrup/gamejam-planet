@@ -29,6 +29,9 @@ function start() {
   return worker
 }
 
+/** Whether worlds are made somewhere they are not in anybody's way. */
+export const aside = () => !!start()
+
 export async function loadWorld(id: HeadId, tier: Tier): Promise<WorldData> {
   // The smallest world does not need as many triangles, and nothing grows on the sun.
   const k = id === 'mo' || id === 'aurora' ? 0.7 : 1

@@ -399,6 +399,7 @@ export class Office {
         new T.MeshBasicMaterial({
           map: postcard(picture, card.caption, i + 3, this.tier.pixelRatio > 1 ? 1.5 : 1),
           side: T.DoubleSide,
+          forceSinglePass: true,
           transparent: true,
           alphaTest: 0.5,
           color: new T.Color().setScalar(card.picture ? 0.62 : 0.34),

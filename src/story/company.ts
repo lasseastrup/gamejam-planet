@@ -3,20 +3,25 @@ import { Flotsam } from '../play/flotsam'
 import { Folk } from '../play/folk'
 import { slowly } from '../core/slowly'
 import type { Game } from '../game'
-import { Life } from '../play/life'
+import { lamp, Life } from '../play/life'
 import type { Place } from '../play/place'
 import { stock } from '../play/models'
 import { Rain } from '../play/rain'
+import { bubbleGeometry, bubbleMaterial } from '../play/thing'
 import { Tide } from '../play/tide'
 import { Fleet } from '../render/fleet'
 import { furniture, Office, type Card } from '../render/office'
 import { Outside } from '../render/outside'
 import { Aurora } from '../render/aurora'
 import { Button } from '../render/button'
+import { decal } from '../render/decal'
+import { Cosy, Ice } from '../render/ice'
+import { Beacon, Mark } from '../render/mark'
+import { toyMaterial } from '../render/toy'
 import type { Old } from '../ui/old'
-import { Vector3, type BufferGeometry } from 'three'
+import { Group, Mesh, Vector3, type BufferGeometry } from 'three'
 import { cast, PLANETS } from '../world/cast'
-import { loadWorld } from '../world/load'
+import { aside, loadWorld } from '../world/load'
 import type { Director } from './director'
 import type { Evening } from './free'
 import { PROPER, wear } from './frost'
@@ -27,6 +32,7 @@ import { cutting } from './title'
 
 const v = new Vector3(),
   w = new Vector3()
+const breathe = () => new Promise((r) => setTimeout(r, 24))
 
 export class Company {
   old: Old | null = null
@@ -46,7 +52,6 @@ export class Company {
   onOver: (() => void) | null = null
   /** Somebody has just been to the other pocket. */
   back = false
-  private boats: Fleet | null = null
 
   constructor(
     readonly game: Game,
@@ -125,10 +130,16 @@ export class Company {
   }
   /** Everybody who was ever sent, parked behind Head Office. */
   get fleet() {
+    const all = this.crew()
+    if (!all.mesh.parent) this.game.stage.scene.add(all.mesh, all.beams)
+    return all
+  }
+  private boats: Fleet | null = null
+  private crew() {
     if (this.boats) return this.boats
     const at = v.set(...cast.mo.home)
     const back = at.clone().normalize()
-    this.boats = new Fleet(
+    return (this.boats = new Fleet(
       this.game.sew().light,
       this.game.tier,
       at
@@ -136,9 +147,7 @@ export class Company {
         .addScaledVector(back, 2.1)
         .add(w.set(0, -0.85, 0)),
       back,
-    )
-    this.game.stage.scene.add(this.boats.mesh, this.boats.beams)
-    return this.boats
+    ))
   }
 
   /** Hang up everybody's pictures, in the order they happened, left to right. */
@@ -163,13 +172,22 @@ export class Company {
     return this.office.hang(list)
   }
 
+  private made: Promise<{ her: Aurora; button: Button }> | null = null
+  /** Somebody who does not come on until the very end can spend a while in make-up. */
+  private makeup() {
+    return (this.made ??= (async () => {
+      const g = this.game
+      const her = new Aurora(await loadWorld('aurora', g.tier), g.tier)
+      await breathe()
+      return { her, button: new Button(g.sew().light) }
+    })())
+  }
   private dozing: Promise<void> | null = null
-  /** Give the sun a face. Nobody has ever seen it, so there is no hurry. */
+  /** Give the sun a face. Nobody has ever seen it. */
   aurora() {
     return (this.dozing ??= (async () => {
       const g = this.game
-      const her = new Aurora(await loadWorld('aurora', g.tier), g.tier)
-      const button = new Button(g.sew().light)
+      const { her, button } = await this.makeup()
       g.stage.scene.add(her.view.root, ...button.parts)
       for (const p of button.parts) p.visible = false
       g.sun.rouse(her, button)
@@ -183,7 +201,6 @@ export class Company {
     return (this.beyond ??= (async () => {
       const g = this.game
       const o = new Outside(g.tier, g.save.colour ?? g.saucer.colour)
-      const breathe = () => new Promise((r) => setTimeout(r, 24))
       await breathe()
       await o.build(g.places.get('bram')!.living.data, breathe)
       g.stage.scene.add(o.group, o.home.view.root)
@@ -208,6 +225,40 @@ export class Company {
     await slowly(stock())
     await slowly(game.sewing)
     if (d.ui) await slowly(d.ui.studio.album())
+    await this.rehearse()
+  }
+  /** One of everything that turns up later on. The painters never forget, as long as somebody keeps these. */
+  private readonly sketches = new Group()
+  /**
+   * Show them to the painters now. Some of it takes them a moment, and it would be a pity to find that out in the
+   * best bit.
+   */
+  private async rehearse() {
+    await this.summon()
+    const { stage, places, tier } = this.game
+    const bram = places.get('bram')!,
+      frost = places.get('frost')!
+    const late = aside() ? await this.makeup() : null
+    const paints = this.sketches
+    await slowly(
+      (function* (c: Company) {
+        yield paints.add(decal(bram, new Vector3(0, 1, 0), 0.05, () => {}))
+        yield paints.add(
+          new Mesh(bubbleGeometry, bubbleMaterial(bram)),
+          new Beacon(),
+          new Mark(1),
+          new Cosy(1, 2),
+        )
+        const frozen = toyMaterial(bram.living.view.uniforms, tier.defines, { doubleSide: true, ghost: true })
+        yield paints.add(new Mesh(bubbleGeometry, frozen), lamp(bram))
+        yield paints.add(new Ice(frost.living.view, tier.defines))
+        const { mesh, beams } = c.crew()
+        yield
+        // These may have been called for already. Look, but leave them where they are.
+        const ready = late ? [late.her.view.root, ...late.button.parts] : []
+        for (const o of [paints, mesh, beams, ...ready]) yield void stage.warm(o)
+      })(this),
+    )
   }
 
   private coming: Promise<void> | null = null

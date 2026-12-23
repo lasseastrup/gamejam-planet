@@ -408,7 +408,7 @@ const small = new T.Vector3()
 const tiny = (k = 0.1) => small.randomDirection().multiplyScalar(k)
 
 /** Two arms of light. */
-function lamp(p: Place) {
+export function lamp(p: Place) {
   const g = new T.Group()
   for (const s of [1, -1]) {
     const c = new T.CylinderGeometry(0.62, 0.05, 4.6, 24, 1, true)
