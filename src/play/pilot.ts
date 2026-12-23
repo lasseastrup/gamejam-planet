@@ -261,11 +261,13 @@ const acts = {
     p.haste = 22
   }],
   /** Nobody in here. */
-  duck: [3, (t, p, k) => {
+  duck: [3, (t, p, k, me) => {
     const up = smooth(0.42, 0.56, k)
     p.rise = lerp(-0.74, -0.45, up)
     if (k > 0.9) p.rise = 0
     if (k > 0.36 && k < 0.92) for (const s of [L, R]) put(p, s, 0.27, 0.3 - p.rise, 0.5, 1, 0.35, 0)
+    // Somebody ought to hold on to the levers, though.
+    else for (const s of [L, R]) p.hands[s].y = me.rest[s].y - p.rise
     p.round = up * 0.45 * Math.sin((t - 1.5) * 4.2) * (k < 0.88 ? 1 : 0)
     p.shut = -0.3
     p.mouth = 'wobble'
@@ -755,6 +757,10 @@ export class Pilot {
     const squeeze = clamp(this.rise.v * 0.045, -0.14, 0.14)
     this.coat.position.y = up
     this.coat.scale.set(1 - squeeze * 0.5, 1 + squeeze + 0.007 * breath, 1 - squeeze * 0.5)
+    // There is a floor down there, so the coat folds up instead of coming out underneath.
+    const fold = clamp(1 + (up + 0.1) / NECK.y, 0.05, 1)
+    this.torso.scale.y = fold
+    this.torso.position.y = NECK.y * (1 - fold)
     this.head.rotation.set(this.pitch.x, this.yaw.x, this.tilt.x, 'YXZ')
 
     for (const [i, s] of [1, -1].entries()) {
