@@ -155,10 +155,17 @@ export class Engine {
 
   // ---------------------------------------------------------------- cupboard
 
-  private async fetchBuffer(url: string) {
-    const r = await fetch(url)
-    if (!r.ok) throw new Error(`${r.status} ${url}`)
-    return this.ctx.decodeAudioData(await r.arrayBuffer())
+  /** Networks have hiccups, and an evening without a trombone is a long one. */
+  private async fetchBuffer(url: string, tries = 3): Promise<AudioBuffer> {
+    try {
+      const r = await fetch(url)
+      if (!r.ok) throw new Error(`${r.status} ${url}`)
+      return await this.ctx.decodeAudioData(await r.arrayBuffer())
+    } catch (e) {
+      if (tries < 2) throw e
+      await new Promise((r) => setTimeout(r, 900))
+      return this.fetchBuffer(url, tries - 1)
+    }
   }
   load(...names: string[]) {
     return Promise.all(
