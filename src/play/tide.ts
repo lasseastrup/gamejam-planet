@@ -11,15 +11,21 @@ const v = new T.Vector3(),
   w = new T.Vector3(),
   side = new T.Vector3(),
   q = new T.Quaternion()
-const LEASH = 1.78
+export const LEASH = 1.78
+/** How much water it takes to lift a whale. */
+const DEEP = 0.055
 
 export class Tide implements Part {
   readonly moon: Thing
   readonly whales: Thing[] = []
   /** How far each of them has come up to sing, 0..1. */
   readonly rise = [0, 0, 0]
+  /** Where they were before anybody asked. */
+  private readonly beach: T.Vector3[] = []
   /** They stay where they are for a bit. */
   posing = false
+  /** How high the moon hangs. It leans in when there is something to listen to. */
+  hang = LEASH
   private pull = [new Spring(0, 9, 0.34), new Spring(0, 9, 0.34), new Spring(0, 9, 0.34)]
   private brow = new T.Vector3()
   private home = new T.Vector3()
@@ -38,6 +44,7 @@ export class Tide implements Part {
     const F = place.living.who.face
     this.brow.set(...fromLonLat(0, F.eye.y * 0.7))
     const at = game.save.moon
+    this.wise = !!game.save.flags.whales
     this.moon = place.spawn('moon', at ? v.set(...at) : v.set(0.12, 0.2, 1), { own: 0.4, awake: !!at })
     const m = this.moon
     m.leash = LEASH
@@ -53,7 +60,7 @@ export class Tide implements Part {
     for (const [lon, lat, s] of [
       [Math.PI - 0.34, -0.16, 0.2],
       [Math.PI + 0.12, 0.14, 0.25],
-      [Math.PI + 0.5, -0.2, 0.17],
+      [Math.PI + 0.54, 0.12, 0.17],
     ] as const) {
       const t = place.spawn('whale', v.set(...fromLonLat(lon, lat)), { own: s, awake: true })
       t.solo = t.mute = true
@@ -61,11 +68,12 @@ export class Tide implements Part {
       t.grow.set(1)
       t.yaw = (lon * 7) % 1.4
       this.whales.push(t)
+      this.beach.push(new T.Vector3(...fromLonLat(lon, lat)))
       t.behave = (dt, time) => this.swim(t, dt, time)
     }
     this.target(this.pull.map((s) => s))
     this.pull.forEach((s) => s.set(s.to))
-    game.parts.push(this)
+    game.parts.add(this)
     game.on('grab', ({ thing }) => {
       if (thing !== m) return
       m.awake = true
@@ -101,30 +109,32 @@ export class Tide implements Part {
 
   /** How many of them have got off the beach. */
   get afloat() {
-    return this.whales.filter((t) => this.water(t.dir) > 0.03).length
+    return this.whales.filter((t) => this.water(t.dir) > DEEP).length
   }
   private water(dir: T.Vector3) {
     const L = this.place.living
     return L.seaRadius(dir) - L.radiusAt(dir)
   }
-  /** Whether they follow the sea about by themselves from now on. */
+  /** Whether they follow the sea about. Not until all three are in: until then, they wait for each other. */
   wise = false
 
   private swim(t: Thing, dt: number, time: number) {
     const L = this.place.living
     const deep = this.water(t.dir)
     const i = this.whales.indexOf(t)
-    if (deep > 0.03) {
+    if (deep > DEEP) {
       if (!t.awake) t.awake = true
       // Round and round, wherever it is deepest.
       const u = L.view.uniforms.uTide.value
-      this.home.set(u.x, u.y, u.z)
-      const spread = 0.42 + i * 0.12
+      if (this.wise) this.home.set(u.x, u.y, u.z)
+      else this.home.copy(this.beach[i])
+      const spread = this.wise ? 0.42 + i * 0.12 : 0.07
       side.crossVectors(this.home, t.dir).normalize()
-      w.copy(t.dir).applyQuaternion(q.setFromAxisAngle(this.home, dt * 0.1 * (i % 2 ? -1 : 1)))
+      w.copy(t.dir).applyQuaternion(q.setFromAxisAngle(this.home, dt * (this.wise ? 0.1 : 0.4) * (i % 2 ? -1 : 1))) // prettier-ignore
       const off = w.angleTo(this.home)
       w.applyQuaternion(q.setFromAxisAngle(side, (off - spread) * -0.12 * dt))
-      if (!this.posing && this.water(w) > 0.02 && !this.place.facePart(w, 1.4)) t.dir.copy(w).normalize()
+      if (!this.posing && this.water(w) > DEEP + 0.004 && !this.place.facePart(w, 1.4))
+        t.dir.copy(w).normalize()
       t.pos
         .copy(t.dir)
         .multiplyScalar(
@@ -162,7 +172,7 @@ export class Tide implements Part {
   update(dt: number, time: number) {
     const m = this.moon
     if (m.state === 'hung') {
-      m.pos.lerp(v.copy(m.dir).multiplyScalar(LEASH + Math.sin(time * 0.8) * 0.012), ease(5, dt))
+      m.pos.lerp(v.copy(m.dir).multiplyScalar(this.hang + Math.sin(time * 0.8) * 0.012), ease(5, dt))
       m.up.lerp(this.place.above, ease(3, dt)).normalize()
     }
     this.target(this.pull)

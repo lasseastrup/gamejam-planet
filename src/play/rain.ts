@@ -56,7 +56,7 @@ export class Rain implements Part {
     u.uRainOn.value = 1
     if (place.living.grass) place.living.grass.material.uniforms.uRain.value = this.map
     this.load(game.save.rain)
-    game.parts.push(this)
+    game.parts.add(this)
   }
 
   pour(dir: T.Vector3, radius: number, amount: number) {

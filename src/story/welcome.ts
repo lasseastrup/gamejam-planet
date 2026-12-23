@@ -86,7 +86,7 @@ export class Welcome implements Part {
     f.looking = true
     this.was.copy(g.input.pointer)
     g.input.el.addEventListener('pointerdown', this.press)
-    g.parts.push(this)
+    g.parts.add(this)
   }
   private pose() {
     const { rig, stage } = this.d.game
@@ -103,7 +103,7 @@ export class Welcome implements Part {
       at = g.input.pointer
     if (this.off) {
       if (g.song.leap) return
-      g.parts.splice(g.parts.indexOf(this), 1)
+      g.parts.delete(this)
       p.hold = this.before.hold
       return this.off()
     }

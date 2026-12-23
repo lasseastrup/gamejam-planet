@@ -1,15 +1,17 @@
 /** Lagoon: under her own sea, and none too sure how she got there. */
 import * as T from 'three'
 import { BAR } from '../core/clock'
-import { clamp } from '../core/util'
+import { clamp, lerp, smooth } from '../core/util'
 import { burst } from '../play/effects'
 import { fromLonLat } from '../world/sculpt'
 import { joins, nearestWild, over_, put, spotOn } from './bram'
 import type { Company } from './company'
-import type { Tide } from '../play/tide'
-import { DAY, portrait, type Director } from './director'
+import type { Place } from '../play/place'
+import { LEASH, type Tide } from '../play/tide'
+import type { Pose } from '../play/track'
+import { DAY, type Director } from './director'
 import { over, race, type Beat } from './runner'
-import { lit, noonish, star, sunny, turnedTo } from './shots'
+import { clear, ground, lit, noonish, star, sunny, turnedTo } from './shots'
 
 const v = new T.Vector3(),
   UP = new T.Vector3(0, 1, 0)
@@ -192,29 +194,14 @@ export function* lagoon(d: Director, c: Company): Beat {
       p,
       { yaw: Math.PI + 0.1, pitch: 0.16, dist: 2.9, pace: 0.9, shift: [0, 0] },
       (function* (): Beat {
-        if (d.sound) {
-          d.sound.score.whales = true
-          d.sound.score.flourish('discover')
-        }
-        for (const [i, w] of tide.whales.entries()) {
-          w.lift.kick(9)
-          w.squash.kick(-6)
-          d.sound?.engine.play('bow', {
-            note: [38, 45, 50][i],
-            gain: 0.6,
-            len: 2.6,
-            attack: 0.25,
-            release: 1,
-            room: 0.9,
-            bus: 'effects',
-          })
-          yield 0.45
-        }
-        yield 1.5
-        g.rig.frame({ ...portrait, yaw: Math.PI * 2, dist: 3, pace: 0.8 })
-        yield 1.4
+        yield bass(d, tide)
+        noonish(p, DAY)
+        g.rig.cut({ yaw: 0.12, pitch: 0.04, dist: 3.05, fov: 38 })
+        f.express('bliss')
+        yield 0.35
         yield d.say('l12')
       })(),
+      { light: p.living.phase % 1 },
     )
     d.energy(0.52)
   })
@@ -304,6 +291,142 @@ export function* lagoon(d: Director, c: Company): Beat {
     yield 0.6
     yield d.say('l17')
   })
+}
+
+/** The nearest bit of open sea, if the moon were over it: deep enough, and without treetops sticking out. */
+const open = (p: Place, near: T.Vector3) => {
+  const L = p.living
+  const tops: [T.Vector3, number][] = []
+  for (const wild of L.data.props.sets)
+    for (let i = 0; i < wild.count; i++) {
+      const at = new T.Vector3().fromArray(wild.positions, i * 3)
+      if (at.dot(near) > 0.45) tops.push([at.clone().normalize(), at.length() + wild.scales[i]])
+    }
+  for (const t of p.things)
+    if (t.state === 'ground' && t.id !== 'whale') tops.push([t.dir.clone(), t.pos.length() + t.size])
+  const high = L.seaRadius(near)
+  const one = new T.Vector3(near.z, 0, -near.x).normalize(),
+    two = new T.Vector3().crossVectors(near, one)
+  let best = near.clone(),
+    least = 99
+  for (let i = 0; i < 37; i++) {
+    const r = Math.ceil(i / 12) * 0.17,
+      a = i * (Math.PI / 6)
+    const at = near.clone().addScaledVector(one, Math.cos(a) * r).addScaledVector(two, Math.sin(a) * r).normalize() // prettier-ignore
+    let bad = r * 0.8 + 20 * Math.max(0, 0.1 - (high - L.radiusAt(at)))
+    for (const [dir, top] of tops) {
+      const k = dir.dot(at)
+      if (k > 0.82 && top > high - 0.06 * (1 - k)) bad += (k - 0.82) * 2
+    }
+    if (bad > least - 1e-6) continue
+    least = bad
+    best = at
+  }
+  return best
+}
+/** All of them in the deep end at last, one note each, and a moon very pleased with itself. */
+function* bass(d: Director, tide: Tide): Beat {
+  const g = d.game,
+    p = d.place('lagoon'),
+    e = d.sound?.engine,
+    moon = tide.moon,
+    all = [...tide.whales, moon]
+  const [one, two, three] = tide.whales
+  const yaws = all.map((t) => t.yaw),
+    where = moon.dir.clone()
+  const pop = (i: number) => {
+    const w = tide.whales[i]
+    w.lift.kick(9)
+    w.squash.kick(-6)
+    w.hum(3.6, 1)
+    d.runner.run(over(0.4, (k) => void (tide.rise[i] = k)))
+    burst(p, v.copy(w.pos).addScaledVector(w.dir, w.size * 0.5), { kind: ['drop', 'drop', 'puff'], n: 40, colour: ['#ffffff', '#c9f6ff'], size: 0.012, speed: 0.3, up: 1, weight: 2, life: 1.1 }) // prettier-ignore
+    e?.play('bow', { note: [38, 45, 50][i], gain: 0.6, len: 3.4, attack: 0.2, release: 1.2, room: 0.9, bus: 'effects' }) // prettier-ignore
+  }
+  if (d.sound) {
+    d.sound.score.whales = true
+    d.sound.score.flourish('discover')
+  }
+  yield 0.6
+  try {
+    yield d.crane(function* (crane) {
+      crane.loose = 0.25
+      for (const t of all) t.keen = 90
+      tide.posing = true
+      two.dir.copy(moon.dir.copy(open(p, moon.dir)))
+      noonish(p, sunny(p, two.dir, 0.5))
+      let { front, right } = lit(p, two.dir, 0.75)
+      const beside = (x: number, z: number) => two.dir.clone().addScaledVector(right, x).addScaledVector(front, z).normalize() // prettier-ignore
+      const sea = p.living.seaRadius(two.dir)
+      /** Where the light is like this, or as near as one gets without a palm tree in the picture. */
+      const go = (want: number, spots: [number, number][]) => {
+        const turn = clear(p, want, all, (turn) => {
+          ;({ front, right } = lit(p, two.dir, turn))
+          return spots.map(([x, z]) => [
+            beside(x, z).multiplyScalar(sea + 0.06),
+            beside(x * 0.5, 0).multiplyScalar(sea + 0.08),
+          ])
+        })
+        ;({ front, right } = lit(p, two.dir, turn))
+      }
+      go(0.75, [[-0.42, 0.66], [-0.1, 0.66], [0.2, 0.66]]) // prettier-ignore
+      const row = () => {
+        one.dir.copy(beside(-0.24, 0.05))
+        three.dir.copy(beside(0.21, 0.1))
+      }
+      row()
+      one.yaw = 0.35
+      two.yaw = 0
+      three.yaw = -0.35
+      const world = (at: T.Vector3, r: number) => ground(p).localToWorld(at.multiplyScalar(r))
+      const up = () => two.dir.clone().transformDirection(ground(p).matrixWorld)
+      // Along the top of the water, past everybody.
+      let from = g.time
+      const past = (): Pose => {
+        const k = smooth(0, 2.5, g.time - from)
+        const at = world(beside(lerp(-0.42, 0.2, k), 0.66), sea + 0.075),
+          to = world(beside(lerp(-0.23, 0.12, k), 0), sea + 0.085)
+        return { at, to, up: up(), fov: 38, aperture: 0.02 * p.living.size, focus: at.distanceTo(to) }
+      }
+      crane.cut(past)
+      yield 0.2
+      for (const i of [0, 1, 2]) {
+        pop(i)
+        yield 0.62
+      }
+      yield 0.3
+      // Round, with the sun behind them, and up, to see who did it.
+      go(2.3, [[0.1, 0.62]])
+      row()
+      tide.hang = 1.37
+      moon.peers = true
+      moon.pos.copy(moon.dir).multiplyScalar(1.56)
+      from = g.time
+      crane.cut(() => {
+        const at = world(beside(0.1, 0.62 - 0.02 * (g.time - from)), sea + 0.045),
+          to = world(two.dir.clone(), 1.35)
+        return { at, to, up: up(), fov: 64 }
+      })
+      for (const t of all) t.limelight = t === moon ? 0.6 : 0.35
+      moon.hum(2.4, 0.5)
+      yield 0.25
+      for (const w of tide.whales) w.hum(2.6, 1)
+      burst(p, v.copy(two.dir).multiplyScalar(sea + 0.1), { kind: ['note', 'notes'], n: 14, colour: ['#ffd84a', '#ffffff', '#8feaff'], size: 0.04, speed: 0.3, up: 0.7, weight: -0.1, life: 2.2 }) // prettier-ignore
+      e?.play('ooh', { note: 62, gain: 0.2, len: 2.6, attack: 0.3, release: 1, room: 1, bus: 'effects' })
+      yield 2.3
+    })
+  } finally {
+    tide.posing = false
+    tide.hang = LEASH
+    moon.peers = false
+    moon.dir.copy(where)
+    for (const [i, t] of all.entries()) {
+      t.keen = 3
+      t.limelight = 0
+      t.yaw = yaws[i]
+    }
+    tide.rise.fill(0)
+  }
 }
 
 /** Three whales are the first to hear it. Then Bram, a long way off, over the top of her head. */

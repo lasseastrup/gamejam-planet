@@ -13,7 +13,7 @@ import { DAY, portrait, type Director } from './director'
 import { over, race, type Beat } from './runner'
 import { perch } from './opening'
 import { meanwhile, past } from './beep'
-import { around, ground } from './shots'
+import { around, ground, sunny } from './shots'
 
 const v = new T.Vector3()
 export const treeish = (id: string) =>
@@ -405,8 +405,12 @@ export function* bram(d: Director): Beat {
           for (const [size, spin] of [[0.075, 0.5], [0.04, -1.2]]) p.sparks.emit({ at, kind: 'star', colour: '#ffffff', size, spin, life: 0.7, power: 2.2 }) // prettier-ignore
           e?.play('triangle', { gain: 0.4, bus: 'effects', room: 0.6 })
           yield 1.05
+          // He has more to say, and not with the back of his head.
+          g.rig.cut({ ...portrait, yaw: -0.34, dist: 2.75, aim: [0, -0.2, 0], fov: 40 })
+          g.rig.frame({ ...portrait, pace: 0.8 })
         })
       })(),
+      { light: sunny(p, new T.Vector3(...fromLonLat(Math.PI, 0.3)), 0.7) },
     )
     d.energy(0.58)
   })

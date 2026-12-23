@@ -90,10 +90,10 @@ export class Beyond {
     if (on === !!this.hidden) return
     if (on) {
       this.hidden = new Map()
-      parts.push(this.tidy)
+      parts.add(this.tidy)
       this.tidy.update(0, 0)
     } else {
-      parts.splice(parts.indexOf(this.tidy), 1)
+      parts.delete(this.tidy)
       for (const [k, v] of this.hidden!) k.visible = v
       this.hidden = null
     }

@@ -247,7 +247,7 @@ export function* frost(d: Director, c: Company): Beat {
         f.looking = true
         f.express('worried')
         yield d.crane(function* (crane) {
-          crane.cut(beside(p, 9))
+          crane.cut(cheek(p, 5, [-0.02, -0.1, 1.56, -0.47, 0.03, 40], [-0.13, -0.13, 1.42, -0.55, 0.02, 38]))
           yield 1.2
           f.blink()
           yield 0.5
@@ -297,8 +297,9 @@ export function* frost(d: Director, c: Company): Beat {
               for (const [k, t] of three.entries()) {
                 t.lift.kick(3.4)
                 t.yaw = Math.sin(i * 1.6 + k) * 0.5
+                yield 0.11
               }
-              yield 0.625
+              yield 0.625 - 0.33
             }
           })(),
         )
@@ -317,10 +318,13 @@ export function* frost(d: Director, c: Company): Beat {
         f.looking = true
         f.lookAt.copy(over_(three[0]))
         yield d.crane(function* (crane) {
-          crane.cut(beside(p, 6))
-          yield 0.9
+          // Up it comes behind them, like a moon.
+          crane.cut(cheek(p, 3.4, [-0.66, -0.6, 1.27, -0.6, 0.05, 43], [-0.54, -0.5, 1.42, -0.57, 0.05, 42]))
+          yield 1.2
           yield d.say('f15')
-          yield 1.6
+          yield 0.5
+          crane.cut(cheek(p, 4, [-0.14, -0.13, 1.4, -0.54, 0.03, 40], [-0.05, -0.1, 1.48, -0.49, 0.03, 40]))
+          yield 1.9
         })
         f.looking = false
         g.rig.cut({ dist: 5.3, pitch: 0.06, aim: [0, 0.5, 0], shift: [0, 0.02] })
@@ -390,16 +394,26 @@ export function* frost(d: Director, c: Company): Beat {
   })
 }
 
-/** Something small, and the enormous eye next to it. */
-const beside = (p: Place, seconds: number) => {
+/** The camera's longitude, latitude and height; what it looks at; and how wide. */
+type Seen = [number, number, number, number, number, number]
+/** On his cheek with somebody small, and the enormous eye next to them. */
+const cheek = (p: Place, seconds: number, a: Seen, b: Seen) => {
   const G = p.living.ground,
     from = p.game.time
+  const on = (lon: number, lat: number, r: number) =>
+    G.localToWorld(new T.Vector3(...fromLonLat(lon, lat)).multiplyScalar(r))
   return (): Pose => {
-    const k = clamp((p.game.time - from) / seconds)
-    const at = G.localToWorld(new T.Vector3(lerp(-1.13, -1.0, k), -0.1, lerp(1.08, 0.99, k)))
-    const to = G.localToWorld(new T.Vector3(-0.45, 0.07, 0.9))
-    const up = G.localToWorld(new T.Vector3(-0.6, 0.8, 0.4)).sub(G.localToWorld(new T.Vector3()))
-    return { at, to, up: up.normalize(), fov: lerp(43, 50, k), aperture: 0.02, focus: at.distanceTo(to) }
+    const k = 1 - (1 - clamp((p.game.time - from) / seconds)) ** 1.6
+    const [x, y, z, u, w_, fov] = a.map((q, i) => lerp(q, b[i], k))
+    const at = on(x, y, z)
+    return {
+      at,
+      to: on(u, w_, 1.05),
+      up: on(-0.7, 0.55, 1).sub(p.position).normalize(),
+      fov,
+      aperture: 0.015,
+      focus: at.distanceTo(on(-0.74, 0, 1.05)),
+    }
   }
 }
 

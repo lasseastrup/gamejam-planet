@@ -39,7 +39,7 @@ export class Life implements Part {
   readonly stocked = new Set<PlanetId>()
 
   constructor(readonly game: Game) {
-    game.parts.push(this)
+    game.parts.add(this)
     game.on('arrive', ({ place }) => this.game.hand.held?.adopt(place))
     game.on('eaten', ({ place, thing }) => {
       if (this.swallow?.(place, thing)) return

@@ -57,7 +57,7 @@ export class Choir implements Part {
     readonly sound: Sound | null,
     readonly talk: Talk,
   ) {
-    game.parts.push(this)
+    game.parts.add(this)
     if (sound) sound.score.mayVoice = (who) => this.may(who)
     game.on('line', () => {
       const l = talk.now?.line

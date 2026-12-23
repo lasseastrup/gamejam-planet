@@ -32,7 +32,7 @@ export class Folk implements Part {
   readonly all: Thing[] = []
   /** Everybody look over there. */
   constructor(readonly game: Game) {
-    game.parts.push(this)
+    game.parts.add(this)
     game.on('make', ({ thing }) => {
       const n = homes[thing.id]
       if (n) this.move(thing, n)

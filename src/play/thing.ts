@@ -74,11 +74,15 @@ export class Thing {
   /** How strong a beam it takes. */
   heavy = 0
   highlight = 0
+  /** A little more light on its face, for its close-up. */
+  limelight = 0
   bounces = 0
   /** Bits of scenery hiding while it is here. */
   readonly standingOn: [PropKind, number][] = []
   /** How fast it turns to whoever is watching. */
   keen = 3
+  /** Bends over to look whoever is watching in the eye, even from below. */
+  peers = false
   /** Something it does every frame. */
   behave: ((dt: number, time: number) => void) | null = null
   private blinkAt = 1 + Math.random() * 4
@@ -127,9 +131,11 @@ export class Thing {
   /** Move to another world without appearing to move. */
   adopt(place: Place) {
     if (place === this.place) return
-    const from = this.place
+    const from = this.place,
+      i = from.things.indexOf(this)
+    if (i < 0) return
     from.fillIn(this)
-    from.things.splice(from.things.indexOf(this), 1)
+    from.things.splice(i, 1)
     place.things.push(this)
     this.root.updateWorldMatrix(true, false)
     va.setFromMatrixPosition(this.root.matrixWorld)
@@ -251,18 +257,21 @@ export class Thing {
     u.uObj.value.x = this.sing * (0.8 + 0.2 * Math.sin(time * 31 + this.seed))
     u.uObj.value.y = Math.max(asleep * (1 - this.sing), Math.sin(Math.min(1, this.blink) * Math.PI))
     u.uObj.value.z = lerp(u.uObj.value.z, this.singFor > 0 ? this.singLoud : 0, ease(6, dt))
-    u.uLift.value = lerp(u.uLift.value, this.highlight, ease(16, dt))
+    u.uLift.value = lerp(u.uLift.value, Math.max(this.highlight, this.limelight), ease(16, dt))
     this.behave?.(dt, time)
 
     const q = this.squash.step(dt)
-    const g = Math.max(0.001, this.grow.step(dt))
-    const l = this.lift.step(dt)
-    const lx = this.leanX.step(dt),
-      lz = this.leanZ.step(dt)
-    const s = this.size * g
+    this.grow.step(dt)
+    this.lift.step(dt)
+    this.leanX.step(dt)
+    this.leanZ.step(dt)
+    const s = this.size * Math.max(0.001, this.grow.x)
     this.body.scale.set(s * (1 + q * 0.5), s * Math.max(0.2, 1 - q), s * (1 + q * 0.5))
-
-    // Stand upright, turned towards whoever is watching.
+    if (this.bubble) this.bubble.rotation.y = time * 0.3
+    this.orient(time, this.age < dt * 2 ? 1 : ease(this.state === 'held' ? 10 : this.keen, dt))
+  }
+  /** Upright, and turned towards whoever is watching: some of the way there, or (1) at once. */
+  orient(time: number, k: number) {
     const loose = this.state === 'orbit' || this.state === 'held' || this.state === 'hung'
     const up = va.copy(loose ? this.up : this.dir)
     // Seen from straight above everything is a roof, so lean back a little and show your face.
@@ -277,21 +286,29 @@ export class Thing {
     this.tipped = up.angleTo(this.dir)
     let bob = 0
     if (this.floats > 0 && this.state === 'ground') bob = Math.sin(time * 1.4 + this.seed) * 0.012
-    if (this.bubble) this.bubble.rotation.y = time * 0.3
-    vb.copy(this.place.eye).addScaledVector(up, -this.place.eye.dot(up))
+    vb.copy(this.place.eye)
+    if (this.peers) {
+      vb.sub(this.pos).normalize()
+      up.addScaledVector(vb, -up.dot(vb)).normalize()
+    }
+    vb.addScaledVector(up, -vb.dot(up))
     if (vb.lengthSq() < 1e-6) vb.set(0, 1, 0.01).addScaledVector(up, -up.y)
     vb.normalize()
     vc.crossVectors(up, vb)
     m4.makeBasis(vc, up, vb)
     qa.setFromRotationMatrix(m4)
-    if (this.age < dt * 2) this.root.quaternion.copy(qa)
-    else this.root.quaternion.slerp(qa, ease(this.state === 'held' ? 10 : this.keen, dt))
+    if (k < 1) this.root.quaternion.slerp(qa, k)
+    else this.root.quaternion.copy(qa)
     const idle =
       this.state === 'ground' && this.animal && this.awake ? wander(time * 0.7, this.seed) * 0.22 : 0
-    this.body.rotation.set(lx, this.yaw + idle, lz)
-    this.root.position.copy(this.pos).addScaledVector(up, Math.max(0, l) * 0.05 + bob)
+    this.body.rotation.set(this.leanX.x, this.yaw + idle, this.leanZ.x)
+    this.root.position.copy(this.pos).addScaledVector(up, Math.max(0, this.lift.x) * 0.05 + bob)
     // Keep the back foot out of the soil.
-    if (!loose && tip > 0) this.root.position.addScaledVector(this.dir, Math.sin(this.tipped) * s * 0.16)
+    if (!loose && tip > 0)
+      this.root.position.addScaledVector(
+        this.dir,
+        Math.sin(this.tipped) * this.size * Math.max(0, this.grow.x) * 0.16,
+      )
   }
 
   dispose() {

@@ -48,7 +48,7 @@ export class Talk implements Part {
     readonly sound: Sound | null,
     readonly ui: UI | null,
   ) {
-    game.parts.push(this)
+    game.parts.add(this)
   }
 
   face(who: Who): Face | null {

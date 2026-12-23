@@ -40,7 +40,7 @@ export class Game {
   readonly input: Input
   readonly saucer: Saucer
   readonly sun = new Sun()
-  readonly parts: Part[] = []
+  readonly parts = new Set<Part>()
   save: Save
   tier: Tier
   rig!: Rig
@@ -274,8 +274,14 @@ export class Game {
     else this.saucer.daylight(rig.place.living.view.uniforms, rig.place.id)
     for (const p of this.parts) p.update(dt, this.time)
     rig.expose()
+    const cam = this.stage.camera.position
+    const cut = cam.distanceTo(this.stood) > 0.1 * cam.distanceTo(rig.film?.to ?? rig.centre)
+    this.stood.copy(cam)
+    if (cut) for (const p of this.places.values()) p.face(this.time)
     this.stage.tick(real)
   }
+  /** Where the camera was a moment ago. */
+  private readonly stood = new T.Vector3()
 
   draw(real: number) {
     const p = this.star

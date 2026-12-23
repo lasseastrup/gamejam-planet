@@ -494,17 +494,26 @@ export class Place {
     return this.living.phase * STEPS
   }
 
-  update(dt: number, time: number) {
-    const g = this.game
+  /** Where the camera is, seen from here. */
+  private see() {
+    const cam = this.game.stage.camera
     this.living.ground.updateWorldMatrix(true, false)
-    this.eye.copy(g.stage.camera.position)
-    this.living.ground.worldToLocal(this.eye)
+    this.living.ground.worldToLocal(this.eye.copy(cam.position))
     this.gaze.copy(this.eye).normalize()
     this.above
       .set(0, 1, 0)
-      .applyQuaternion(g.stage.camera.quaternion)
+      .applyQuaternion(cam.quaternion)
       .applyQuaternion(qa.setFromRotationMatrix(this.living.ground.matrixWorld).invert())
+  }
+  /** The camera is somewhere else all of a sudden, and everybody is looking there already. */
+  face(time: number) {
+    this.see()
+    for (const t of this.things) t.orient(time, 1)
+  }
 
+  update(dt: number, time: number) {
+    const g = this.game
+    this.see()
     const song = g.song.position
     for (const t of [...this.things]) {
       if (t.state === 'air') {

@@ -106,7 +106,7 @@ export class Sound implements Part {
     this.tape.connect(this.muffler)
     this.muffler.connect(e.out)
     this.volumes()
-    game.parts.push(this)
+    game.parts.add(this)
     this.listen()
   }
 

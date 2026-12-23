@@ -50,7 +50,7 @@ export class Row {
       return { at, mark, who: null, small: r < 5 }
     })
     d.game.stage.scene.add(this.group)
-    d.game.parts.push({ update: (dt, time) => this.update(dt, time) })
+    d.game.parts.add({ update: (dt, time) => this.update(dt, time) })
   }
   get front() {
     return this.seats[5]

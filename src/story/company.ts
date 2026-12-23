@@ -110,7 +110,7 @@ export class Company {
     }
     if (p.id === 'mo') {
       this.office = new Office(p.living, this.game.tier)
-      this.game.parts.push({ update: (_, time) => this.office.update(time) })
+      this.game.parts.add({ update: (_, time) => this.office.update(time) })
       p.living.view.root.visible = false
       p.hold = 0.42
       p.living.phase = 0.42
@@ -180,7 +180,7 @@ export class Company {
       await g.stage.warm(o.group)
       await g.stage.warm(o.home.view.root)
       g.stage.addAir(o.home.view)
-      g.parts.push({ update: (dt, time) => o.update(dt, time, g.stage.height) })
+      g.parts.add({ update: (dt, time) => o.update(dt, time, g.stage.height) })
       this.out = o
     })())
   }

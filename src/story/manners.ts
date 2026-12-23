@@ -67,7 +67,7 @@ export class Manners implements Part {
 
   constructor(readonly d: Director) {
     const g = d.game
-    g.parts.push(this)
+    g.parts.add(this)
     g.on('poke', ({ place, part, thing }) => this.poke(place, part, thing))
     g.on('eaten', ({ place, thing }) => {
       if (!this.up.has(place.id)) return

@@ -174,16 +174,72 @@ export const lit = (p: Place, dir: T.Vector3, turn = 0.7) => {
   front.multiplyScalar(Math.cos(turn)).addScaledVector(side, Math.sin(turn))
   return { front, right: side.crossVectors(dir, front) }
 }
+const c = new T.Vector3(),
+  line = new T.Vector3()
+/** How much is in the way between there and there, in planet space. Right in front of the lens is worst. */
+const crowd = (p: Place, at: T.Vector3, to: T.Vector3, but: Thing[]) => {
+  line.copy(to).sub(at)
+  const long = line.lengthSq()
+  let sum = 0
+  const count = (r: number) => {
+    const k = clamp(x.copy(c).sub(at).dot(line) / long)
+    const gap = x.copy(at).addScaledVector(line, k).distanceTo(c) / r
+    // What is under water is not in the way.
+    if (gap < 1 && c.length() + r * 0.7 > p.living.seaRadius(x.copy(c).normalize()))
+      sum += (1 - gap) * (2 - k)
+  }
+  for (const t of p.things) {
+    if (but.includes(t) || t.state === 'gone') continue
+    c.copy(t.pos).addScaledVector(t.dir, t.size * 0.5)
+    count(t.size * 0.65)
+  }
+  for (const wild of p.living.data.props.sets)
+    for (let i = 0; i < wild.count; i++) {
+      const s = wild.scales[i]
+      c.fromArray(wild.positions, i * 3).addScaledVector(f.fromArray(wild.ups, i * 3), s * 0.5)
+      count(s * 0.65)
+    }
+  return sum
+}
+/** How far round to go for a clear view, starting from where one would like to be. A view is a place to stand, and a place to look at. */
+export const clear = (
+  p: Place,
+  want: number,
+  but: Thing[],
+  views: (turn: number) => [T.Vector3, T.Vector3][],
+) => {
+  let best = want,
+    least = 99
+  for (let i = 0; i < 17; i++) {
+    const turn = want + Math.ceil(i / 2) * (i % 2 ? 0.24 : -0.24)
+    let bad = Math.abs(turn - want) * 0.12
+    for (const [at, to] of views(turn)) bad += crowd(p, at, to, but)
+    if (bad > least - 1e-6) continue
+    least = bad
+    best = turn
+  }
+  return best
+}
 /** Something that stands on the ground, from about its own height, with the light coming in from one side. */
 export const star = (p: Place, t: Thing, o: Low = {}) => {
-  let since = -1
+  let since = -1,
+    turn = 0
   return (): Pose => {
-    if (since < 0) since = p.game.time
+    if (since < 0) {
+      since = p.game.time
+      const low = (k: number) => t.pos.clone().addScaledVector(t.dir, k * t.size)
+      turn = clear(p, o.turn ?? 0.7, [t], (turn) => [
+        [
+          low(o.low ?? 0.35).addScaledVector(lit(p, t.dir, turn).front, (o.dist ?? 2.6) * t.size),
+          low(o.look ?? 0.55),
+        ],
+      ])
+    }
     const g = ground(p),
       s = t.size * p.living.size
     const up = t.dir.clone().transformDirection(g.matrixWorld)
     const foot = g.localToWorld(t.pos.clone())
-    const { front, right } = lit(p, t.dir, o.turn)
+    const { front, right } = lit(p, t.dir, turn)
     front.transformDirection(g.matrixWorld)
     right.transformDirection(g.matrixWorld)
     const away = (o.dist ?? 2.6) * Math.exp(-(o.creep ?? 0.05) * (p.game.time - since))

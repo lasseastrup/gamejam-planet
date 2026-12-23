@@ -59,12 +59,12 @@ export function* together(d: Director, c: Company, next: (s: Stage) => Beat): Be
   if (!air) {
     const dust = (air = new Sparks(1600, 0))
     g.stage.scene.add(dust)
-    g.parts.push({ update: (dt) => dust.update(dt) })
+    g.parts.add({ update: (dt) => dust.update(dt) })
   }
   if (!rockets) {
     const r = (rockets = new Fireworks(g.sew().light))
     g.stage.scene.add(r)
-    g.parts.push({
+    g.parts.add({
       update: (dt) => r.update(dt, g.stage.camera, g.stage.height, g.stage.bright, g.places.values()),
     })
   }

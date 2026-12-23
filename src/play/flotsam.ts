@@ -13,7 +13,7 @@ interface Bit {
 export class Flotsam implements Part {
   readonly bits: Bit[] = []
   constructor(readonly game: Game) {
-    game.parts.push(this)
+    game.parts.add(this)
   }
   throw(
     g: T.BufferGeometry,

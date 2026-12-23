@@ -192,7 +192,7 @@ export class Evening {
     g.on('zoom', ({ far }) => far && d.music('space', this.night ? 0.12 : 0.42))
     for (const k of ['make', 'give', 'grab', 'land', 'line'] as const) g.on(k, () => (this.lull = 0))
     g.hand.onTap = () => this.tapped()
-    g.parts.push({ update: (dt, time) => this.update(dt, time) })
+    g.parts.add({ update: (dt, time) => this.update(dt, time) })
   }
 
   // ---------------------------------------------------------------- where everybody lives

@@ -69,7 +69,7 @@ function* cold(d: Director): Beat {
 ```
 
 - `d.once('name', …)` plays something once per save, so a chapter can be left in the middle and picked up again.
-- `d.film(…)` hands you the camera. `story/shots.ts` has close-ups, two-shots and low angles that know where the light is.
+- `d.film(…)` hands you the camera. `story/shots.ts` has close-ups, two-shots and low angles that know where the light is, and go round whatever is in the way.
 - `d.cue(bar)` waits until the band gets there, and hurries it along if it would take too long.
 - `story/beep.ts` decides what the pilot thinks of it all. It listens to everything and rarely needs telling.
 - An `ask` needs a `solve`: what a robot would do. The test that plays the whole story uses it, so nothing can be left impossible.

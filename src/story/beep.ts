@@ -185,7 +185,7 @@ export class Beep implements Part {
 
   constructor(readonly d: Director) {
     const g = d.game
-    g.parts.push(this)
+    g.parts.add(this)
     g.on('line', ({ id }) => {
       this.waiting = parse(id)
       const l = d.talk.now?.line

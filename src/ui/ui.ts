@@ -89,7 +89,7 @@ export class UI implements Part {
     window.addEventListener('resize', () => ((this.taken = null), this.stack()))
     for (const k of ['pointermove', 'pointerdown'] as const)
       window.addEventListener(k, () => void (this.still = 0), { passive: true })
-    game.parts.push(this)
+    game.parts.add(this)
   }
   /** Whatever was chosen in the settings. */
   options() {

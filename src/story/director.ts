@@ -71,7 +71,7 @@ export class Director implements Part {
   ) {
     this.talk = new Talk(game, sound, ui)
     this.choir = new Choir(game, sound, this.talk)
-    game.parts.push(this)
+    game.parts.add(this)
     game.mayVisit = (p) => {
       if (this.open.has(p.id)) return true
       p.living.squash.kick(0.6)

@@ -80,7 +80,7 @@ export class Title {
     if (!st.camera.parent) st.scene.add(st.camera)
     st.camera.add(this.root)
     this.part = { update: (dt: number) => this.update(dt) }
-    game.parts.push(this.part)
+    game.parts.add(this.part)
     this.place()
   }
 
@@ -298,10 +298,7 @@ export class Title {
     e.play('pizz', { note, gain: 0.2, bus: 'effects', room: 0.45, pan })
   }
   away() {
-    const parts = this.game.parts,
-      i = parts.indexOf(this.part)
-    if (i < 0) return
-    parts.splice(i, 1)
+    if (!this.game.parts.delete(this.part)) return
     for (const l of this.letters) scrap(l)
     this.root.removeFromParent()
   }

@@ -94,9 +94,9 @@ export function fling(crate: Thing, knock: (loud: number) => void) {
       if (left > 0) return
       for (const b of boards) b.mesh.removeFromParent()
       toy.dispose()
-      queueMicrotask(() => game.parts.splice(game.parts.indexOf(part), 1))
+      game.parts.delete(part)
     },
   }
-  game.parts.push(part)
+  game.parts.add(part)
 }
 const still = new T.Quaternion()

@@ -72,7 +72,7 @@ export class Controls {
     })
     // Things that were simply growing there.
     g.on('grab', ({ thing }) => this.meet(thing.id))
-    g.parts.push(this)
+    g.parts.add(this)
   }
 
   private meet(id: string) {
