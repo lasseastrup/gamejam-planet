@@ -1,14 +1,15 @@
 /** Making something big without anybody noticing: a few milliseconds of it at a time. */
 
-/**
- * How long to leave the picture alone in between, in milliseconds: hardly at all while nothing moves, and not at all
- * while somebody is looking at an empty screen.
- */
-export const pace = { rest: 2, hurry: false }
+export const pace = {
+  /** How long to leave the picture alone in between, in milliseconds. Hardly at all while nothing moves. */
+  rest: 2,
+  /** Somebody is looking at an empty screen, so there is no need to be discreet about it. */
+  hurry: false,
+}
 
 export async function slowly<R>(job: Iterator<unknown, R>): Promise<R> {
   for (;;) {
-    const until = performance.now() + 4
+    const until = performance.now() + (pace.hurry ? 60 : 4)
     do {
       const r = job.next()
       if (r.done) return r.value
