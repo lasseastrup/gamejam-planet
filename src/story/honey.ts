@@ -52,7 +52,7 @@ export function* honey(d: Director, c: Company): Beat {
         b.do('tug')
         yield 1.1
       },
-      { side: -0.16, yaw: -0.16, low: 0.36 },
+      { side: -0.16, yaw: -0.16, low: 0.24 },
     )
     yield d.say('d4')
     // And it stays exactly this hot until somebody does something about it.
@@ -336,7 +336,7 @@ function* band(d: Director): Beat {
       yield d.cue(0, 1.5, 2)
       yield d.bar(0)
     },
-    { side: 0.24, yaw: 0.34, pitch: -0.05, dist: 2.9, low: 0.42 },
+    { side: 0.24, yaw: 0.34, pitch: -0.05, dist: 2.9, low: 0.3 },
   )
   if (!who.length) return yield d.bar(3.4)
   // Swinging: a nod on every beat, and leaning the other way on the next.

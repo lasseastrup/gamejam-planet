@@ -201,7 +201,7 @@ export function* rose(d: Director, c: Company): Beat {
             yield d.cue(8, 2.9, 2)
             f.express('worried', { lid: -0.2 })
           },
-          { side: -0.2, yaw: -0.24, dist: 2.95, low: 0.38 },
+          { side: -0.2, yaw: -0.24, dist: 2.95, low: 0.26 },
         )
         g.rig.cut({ dist: 2.95, pitch: 0.04, fov: 34 })
         f.express('tender')

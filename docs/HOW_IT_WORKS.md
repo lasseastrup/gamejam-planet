@@ -1,0 +1,112 @@
+# How it works
+
+Where everything is, and how to change it. This mentions people by name, so play the game first.
+
+TypeScript, three.js and Vite. No engine, no framework, no server. `src/main.ts` puts the pieces together and `src/game.ts` runs
+them once a frame.
+
+## Where things are
+
+| Folder           | What is in it                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `src/core`       | The clock, saving, small maths, the list of everything that can happen, and what keeps the frame rate up                 |
+| `src/world`      | Growing a planet, giving it a face, and scattering grass over it. Runs in a worker                                       |
+| `src/render`     | Everything you can see: planets, faces, the sun, the saucer, the pocket, and the film stock it is shot on                |
+| `src/play`       | Everything you can do: input, the beam, the camera, things and what they turn into, clouds, tides, the pilot             |
+| `src/audio`      | The song as plain facts, the band that plays it, and a noise for everything that happens                                 |
+| `src/story`      | One file per chapter, and what they are made of                                                                          |
+| `src/ui`         | What is written on the screen: words, field guide, settings, postcards                                                   |
+| `src/tinyplanet` | The planet generator and renderer the whole thing stands on                                                              |
+| `src/classic`    | Version one, untouched. `src/doorway` is how you get there and back                                                      |
+| `dev`            | Pages for looking at one thing at a time, served by `npm run dev`: `dev/face.html`, `dev/things.html`, `dev/listen.html` |
+
+The first line of every file says what it is for.
+
+## One frame
+
+`Game.step` moves the world along and `Game.draw` makes a picture of it. They are separate so that a test, or a film camera, can run
+the game at any speed.
+
+1. Input: a pointer, a press, a turn and a zoom, whatever they came from (`play/input.ts`).
+2. Planets turn. Each `Place` keeps its things on the ground, its orbits in time and its dawn singing (`play/place.ts`).
+3. The camera works out where it would like to be (`play/rig.ts`), and the saucer and beam follow the pointer (`play/hand.ts`).
+4. The story, the pilot's opinions, the sound and the interface get their turn.
+5. `render/stage.ts` draws it: one HDR scene, then ambient occlusion, focus, sun shafts, bloom, lens and grade.
+
+**One clock runs everything.** The song, the sunrise and the story all read the same bar number (`core/clock.ts`). To put something
+on the beat, ask it.
+
+## Quality
+
+`render/tiers.ts` has the five tiers. `render/guess.ts` picks one by the name of the graphics card, or by timing some sums if it will
+not say. `core/governor.ts` then trades resolution for speed while you play, and moves down a tier if that is not enough.
+
+Add `?tier=AAAAA` to the address to insist. Other switches: `?new` starts again, `?silent` leaves the sound out, and `?dev` puts the
+game (`g`), the director (`d`) and the company (`c`) on `window`.
+
+## Writing a scene
+
+A scene is a generator function. Yield a number to wait that many seconds, a function to wait until it says true, or another scene to
+play it first (`story/runner.ts`). The `Director` has everything else:
+
+```ts
+function* cold(d: Director): Beat {
+  const p = d.place('frost')
+  const hats = () => p.things.filter((t) => t.id === 'hat')
+  yield d.scene(p, { dist: 3.2, yaw: 0.1 }, d.lines('f11', 'f12'))
+  yield d.ask({
+    who: 'F',
+    text: 'hat',
+    done: () => hats().length > 0,
+    hints: ['Sheep and cottage make a knitwear shop. Bram has both.'],
+    solve: () => p.spawn('hat', p.dry(0.4, 0.85), { awake: true }),
+  })
+}
+```
+
+- `d.once('name', …)` plays something once per save, so a chapter can be left in the middle and picked up again.
+- `d.film(…)` hands you the camera. `story/shots.ts` has close-ups, two-shots and low angles that know where the light is.
+- `d.cue(bar)` waits until the band gets there, and hurries it along if it would take too long.
+- `story/beep.ts` decides what the pilot thinks of it all. It listens to everything and rarely needs telling.
+- An `ask` needs a `solve`: what a robot would do. The test that plays the whole story uses it, so nothing can be left impossible.
+
+## Adding a line
+
+Lines live in `src/story/script.txt`: an id, who says it, the face they say it with, the words, and optionally how to perform it.
+Recordings and the time of every word come from `scripts/voice`:
+
+```sh
+pip install numpy scipy soundfile pyworld faster-whisper
+export ELEVENLABS_API_KEY=…
+python scripts/voice/record.py f24     # only that line; without an id, everything new
+python scripts/voice/process.py        # trims, levels, finds the words and the lips, packs public/voice
+```
+
+A line without a recording still works. It appears at reading speed, and its mouth moves.
+
+## Adding a thing
+
+One row in the table in `src/play/catalog.ts`: name, joke, size, instrument, drum and where it is found. If it is made of other
+things, add the pair to the recipes below the table. Then give it a shape in `src/play/models.ts`, out of balls, lumps and tubes
+(`render/kit.ts`). The field guide, the portrait, the sound, the hats and the party all follow by themselves.
+
+## Changing the band
+
+`src/audio/theory.ts` is the song: chords, and who sings which note when. `src/audio/score.ts` is what everybody plays under it, with
+one style per planet. The instruments were packed from the VSCO 2 Community Edition with `scripts/audio/pack.py`. The singing is
+spoken takes tuned to the notes with `scripts/voice/takes.py`, `sing.py` and `choir.py`, so a change to the tune needs those run
+again.
+
+## Tests
+
+|                                   |                                                                                                            |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `npm test`                        | The song, the catalogue, the script, saving and the frame rate, without a browser. Version one's tests too |
+| `node tests/browser.mjs [part …]` | A real browser against `dist/`: `opening`, `door`, `panels`, `sound`, `hole`, `story`                      |
+| `node tests/classic/browser.mjs`  | Version one, by mouse and by touch                                                                         |
+
+`story` plays the whole game from the first line to the credits, with a robot answering every request.
+
+## Saves
+
+`pocket-industries-2` in `localStorage`. Version one keeps its own save under its old name, and neither touches the other's.

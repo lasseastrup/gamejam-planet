@@ -1,8 +1,8 @@
 {
   "name": "pocket-industries",
   "private": true,
-  "version": "0.1.0",
-  "description": "A living factory among the stars",
+  "version": "2.0.0",
+  "description": "A small story about a very small employee, and some rather large neighbours",
   "type": "module",
   "scripts": {
     "dev": "vite",

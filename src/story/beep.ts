@@ -408,7 +408,7 @@ export function* meanwhile(d: Director, who: Sitter, b: () => Beat, o: Meanwhile
     const yaw = o.yaw ?? 0.2,
       pitch = o.pitch ?? 0.06,
       dist = (o.dist ?? 3.15) * r * Math.exp(-(o.creep ?? 0.02) * t)
-    to.copy(at).addScaledVector(Y, (o.low ?? 0.3) * r)
+    to.copy(at).addScaledVector(Y, (o.low ?? 0.18) * r)
     cam
       .copy(to)
       .addScaledVector(out, Math.cos(yaw) * Math.cos(pitch) * dist)
