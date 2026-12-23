@@ -36,10 +36,14 @@ the game at any speed.
 **One clock runs everything.** The song, the sunrise and the story all read the same bar number (`core/clock.ts`). To put something
 on the beat, ask it.
 
+Anything that happens in every frame goes by `dt`, so that a fast screen gets the same game as a slow one: `ease` for getting
+somewhere, `drip` for so many a second (`core/util.ts`).
+
 ## Quality
 
 `render/tiers.ts` has the five tiers. `render/guess.ts` picks one by the name of the graphics card, or by timing some sums if it will
-not say. `core/governor.ts` then trades resolution for speed while you play, and moves down a tier if that is not enough.
+not say. `core/governor.ts` then trades resolution for speed while you play, and moves down a tier if that is not enough. If the
+card gives up altogether, the game moves down a tier and starts again where it was (`main.ts`).
 
 Add `?tier=AAAAA` to the address to insist. Other switches: `?new` starts again, `?silent` leaves the sound out, and `?dev` puts the
 game (`g`), the director (`d`) and the company (`c`) on `window`.
@@ -102,7 +106,7 @@ again.
 |                                   |                                                                                                            |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `npm test`                        | The song, the catalogue, the script, saving and the frame rate, without a browser. Version one's tests too |
-| `node tests/browser.mjs [part …]` | A real browser against `dist/`: `opening`, `door`, `panels`, `sound`, `hole`, `story`                      |
+| `node tests/browser.mjs [part …]` | A real browser against `dist/`: `opening`, `door`, `panels`, `sound`, `hole`, `dark`, `story`              |
 | `node tests/classic/browser.mjs`  | Version one, by mouse and by touch                                                                         |
 
 `story` plays the whole game from the first line to the credits, with a robot answering every request.
