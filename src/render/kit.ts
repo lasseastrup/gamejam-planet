@@ -1,7 +1,5 @@
 /** Build one mesh out of many coloured primitives. Sizes are in "tree heights": a tree is 1 tall. */
 import * as T from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
 export type XYZ = [number, number, number]
 export interface Look {
@@ -16,13 +14,30 @@ export interface Look {
 const boxes = new Map<string, T.BufferGeometry>()
 function rounded(size: XYZ, r: number) {
   const key = [...size, r].join()
-  let g = boxes.get(key)
-  if (!g) {
-    if (boxes.size > 24) boxes.clear()
-    boxes.set(key, (g = new RoundedBoxGeometry(...size, 2, r)))
+  const made = boxes.get(key)
+  if (made) return made
+  // Two steps round every corner, and a long one in between.
+  const g = new T.BoxGeometry(1, 1, 1, 5, 5, 5)
+  const P = g.getAttribute('position').array,
+    N = g.getAttribute('normal').array
+  for (let i = 0; i < P.length; i += 3) {
+    let l = 0
+    for (let k = 0; k < 3; k++) l += (P[i + k] - Math.sign(P[i + k]) * 0.1) ** 2
+    l = Math.sqrt(l)
+    for (let k = 0; k < 3; k++) {
+      const way = Math.sign(P[i + k]),
+        n = (P[i + k] - way * 0.1) / l
+      P[i + k] = way * (size[k] / 2 - r) + n * r
+      N[i + k] = n
+    }
   }
+  if (boxes.size > 24) boxes.clear()
+  boxes.set(key, g)
   return g
 }
+
+/** What every point knows, and in how many numbers. */
+const knows = { position: 3, normal: 3, color: 3, aFx: 4, aFace: 4 }
 
 export class Kit {
   private parts: T.BufferGeometry[] = []
@@ -84,7 +99,7 @@ export class Kit {
     const P = geometry.getAttribute('position').array,
       N = geometry.getAttribute('normal').array,
       I = geometry.index?.array
-    const n = I ? I.length : P.length / 3
+    const n = P.length / 3
     const at = new Float32Array(n * 3),
       up = new Float32Array(n * 3),
       col = new Float32Array(n * 3),
@@ -94,17 +109,16 @@ export class Kit {
     const { r, g: green, b } = new T.Color(color)
     const { glow = 0, gloss = 0.12, sway = 0, soft = 0 } = { ...this.look, ...look }
     for (let i = 0; i < n; i++) {
-      const j = (I ? I[i] : i) * 3,
-        o = i * 3
-      let x = P[j],
-        y = P[j + 1],
-        z = P[j + 2]
+      const o = i * 3
+      let x = P[o],
+        y = P[o + 1],
+        z = P[o + 2]
       at[o] = e[0] * x + e[4] * y + e[8] * z + e[12]
       at[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]
       at[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]
-      x = N[j]
-      y = N[j + 1]
-      z = N[j + 2]
+      x = N[o]
+      y = N[o + 1]
+      z = N[o + 2]
       const nx = q[0] * x + q[3] * y + q[6] * z,
         ny = q[1] * x + q[4] * y + q[7] * z,
         nz = q[2] * x + q[5] * y + q[8] * z
@@ -120,10 +134,15 @@ export class Kit {
       fx[i * 4 + 2] = sway
       fx[i * 4 + 3] = soft
     }
+    // Points are shared: a ball has six times as many corners as it has points.
+    const ix = I ? new Uint32Array(I) : Uint32Array.from({ length: n }, (_, i) => i)
+    // Mirrored parts need their triangles turned round again.
+    if (m.determinant() < 0)
+      for (let i = 0; i + 2 < ix.length; i += 3) [ix[i + 1], ix[i + 2]] = [ix[i + 2], ix[i + 1]]
     const g = new T.BufferGeometry()
+    g.setIndex(new T.BufferAttribute(ix, 1))
     g.setAttribute('position', new T.BufferAttribute(at, 3))
     g.setAttribute('normal', new T.BufferAttribute(up, 3))
-    if (m.determinant() < 0) flip(g)
     g.setAttribute('color', new T.BufferAttribute(col, 3))
     g.setAttribute('aFx', new T.BufferAttribute(fx, 4))
     g.setAttribute('aFace', new T.BufferAttribute(new Float32Array(n * 4), 4))
@@ -379,24 +398,35 @@ export class Kit {
     }
   }
 
+  /** All of it in one piece. */
   geometry(): T.BufferGeometry {
-    const g = mergeGeometries(this.parts)!
+    const g = new T.BufferGeometry()
+    let points = 0,
+      corners = 0
+    for (const p of this.parts) {
+      points += p.getAttribute('position').count
+      corners += p.index!.count
+    }
+    for (const [name, size] of Object.entries(knows)) {
+      const all = new Float32Array(points * size)
+      let at = 0
+      for (const p of this.parts) {
+        const { array } = p.getAttribute(name)
+        all.set(array, at)
+        at += array.length
+      }
+      g.setAttribute(name, new T.BufferAttribute(all, size))
+    }
+    const ix = points > 65535 ? new Uint32Array(corners) : new Uint16Array(corners)
+    let i = 0,
+      from = 0
+    for (const p of this.parts) {
+      for (const k of p.index!.array) ix[i++] = from + k
+      from += p.getAttribute('position').count
+    }
+    g.setIndex(new T.BufferAttribute(ix, 1))
     g.computeBoundingSphere()
     g.computeBoundingBox()
     return g
-  }
-}
-
-function flip(g: T.BufferGeometry) {
-  // Mirrored parts need their triangles turned round again.
-  for (const name of ['position', 'normal']) {
-    const a = g.getAttribute(name)
-    for (let i = 0; i + 2 < a.count; i += 3) {
-      const x = a.getX(i + 1),
-        y = a.getY(i + 1),
-        z = a.getZ(i + 1)
-      a.setXYZ(i + 1, a.getX(i + 2), a.getY(i + 2), a.getZ(i + 2))
-      a.setXYZ(i + 2, x, y, z)
-    }
   }
 }

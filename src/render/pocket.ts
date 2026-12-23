@@ -213,7 +213,7 @@ function* biscuitGeometry(R: number, H: number): Generator<void, T.BufferGeometr
       3,
     )
   }
-  return mergeGeometries([g.toNonIndexed(), k.geometry()])!
+  return mergeGeometries([g, k.geometry()])!
 }
 /** Give home-made geometry the same attributes as the kit's. */
 function plain(g: T.BufferGeometry, l: { glow?: number; gloss?: number; sway?: number; soft?: number }) {
@@ -311,11 +311,8 @@ function* sweetGeometry(): Generator<void, T.BufferGeometry> {
     e.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
     e.setIndex(ix)
     e.computeVertexNormals()
-    e.setAttribute('color', new T.Float32BufferAttribute(cols, 3))
     const made = k.add(e, cream, [0, 0, 0], [0, 0, 0], { gloss: 0.72, soft: 0.5 })
-    const paint = made.getAttribute('color'),
-      from = e.toNonIndexed().getAttribute('color')
-    ;(paint.array as Float32Array).set(from.array as Float32Array)
+    ;(made.getAttribute('color').array as Float32Array).set(cols)
   }
   return k.geometry()
 }
