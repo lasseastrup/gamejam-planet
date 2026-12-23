@@ -292,7 +292,10 @@ async function panels() {
   // A picture of everybody, to keep and to send.
   await page.keyboard.press('p')
   await page.locator('.finder .shutter').waitFor()
-  await steps(page, 10)
+  await steps(page, 60)
+  // With the pilot in it, and not a speck on the map.
+  assert.ok(await page.evaluate(() => window.g.rig.far > 0.9 && window.g.hand.front > 0.9))
+  assert.ok(await page.evaluate(() => window.g.saucer.pilot.doing && window.g.saucer.pilot.gazing))
   await page.keyboard.press('Space')
   await page.evaluate(() => {
     window.g.draw(1 / 60)
@@ -303,7 +306,15 @@ async function panels() {
     page.waitForEvent('download'),
     page.locator('.result').getByText('Keep it').click(),
   ])
-  assert.match(file.suggestedFilename(), /^postcard-.+\.jpg$/)
+  assert.match(file.suggestedFilename(), /^postcard-.+\.png$/)
+  // Also with the other mouse button, and through whatever page this one is in.
+  await page.locator('.result .card img').waitFor()
+  await page.evaluate(() => {
+    window.claude = { use: async () => ({ save: async (f) => (window.carried = f) }) }
+  })
+  await page.locator('.result').getByText('Keep it').click()
+  await page.waitForFunction(() => window.carried?.data.type === 'image/png')
+  assert.equal(await page.evaluate(() => window.carried.filename), file.suggestedFilename())
   await page.locator('.result').getByText('Post it to Mo').click()
   await page.waitForTimeout(800)
   await page.keyboard.press('Escape')

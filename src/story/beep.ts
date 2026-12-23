@@ -169,6 +169,8 @@ const v = new T.Vector3(),
   from = new T.Vector3(),
   turn = new T.Quaternion()
 
+const poses: ActName[] = ['wave', 'cheer', 'salute', 'heart', 'clap']
+
 export class Beep implements Part {
   private waiting: Cue[] = []
   private soon: { what: string; wait: number }[] = []
@@ -182,6 +184,7 @@ export class Beep implements Part {
   private minding = 0
   /** The story is telling it what to do. */
   busy = false
+  private pose = 0
 
   constructor(readonly d: Director) {
     const g = d.game
@@ -305,11 +308,18 @@ export class Beep implements Part {
     else if (d.talk.scene || g.rig.locked) eyes(g.place, p.gaze)
     else p.gazing = false
     if (g.hand.front > 0.4 && p.gazing && !aside) this.cheat(p.gaze)
+    // There is a camera out.
+    const lens = g.hand.posing && !!g.hand.post
+    if (lens) {
+      p.gazing = true
+      p.gaze.copy(g.stage.camera.position)
+      if (!p.doing) p.do(poses[this.pose++ % poses.length], { seconds: 3.4 })
+    }
 
     // Nobody has touched anything for a while.
     const inp = g.input
     const still =
-      !inp.down && inp.speed.lengthSq() < 1e-6 && !d.talk.now && !d.talk.scene && !g.rig.travelling
+      !inp.down && inp.speed.lengthSq() < 1e-6 && !d.talk.now && !d.talk.scene && !g.rig.travelling && !lens
     this.bored = still ? this.bored + dt : 0
     if (!still && this.asleep) this.wake()
     if (this.bored > 16 && this.bored - dt <= 16) this.perform('yawn')

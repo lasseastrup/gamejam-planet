@@ -62,6 +62,8 @@ export class Hand {
   enabled = true
   /** Where to wait during a conversation, in screen units from the middle, instead of following the pointer. */
   post: [number, number] | null = null
+  /** Even on the map, where it is otherwise too small to be seen. */
+  posing = false
   /** Somebody who has asked to be held on to. */
   grip: Place | null = null
   /** Somebody small enough to be picked up from right here. */
@@ -352,7 +354,7 @@ export class Hand {
     // The saucer keeps out of the way, a little above and a little nearer.
     const s = g.saucer
     const zoomed = rig.reach / (3.6 * L.size)
-    const waiting = !!this.post && !t && !this.tow && !rig.travelling && rig.far < 0.02
+    const waiting = !!this.post && !t && !this.tow && !rig.travelling && (rig.far < 0.02 || this.posing)
     let wide = lerp(
       0.082 * L.size * clamp(zoomed, 0.35, 3) ** 0.7,
       0.026 * rig.reach,
@@ -383,7 +385,13 @@ export class Hand {
       vb.add(cam.position)
       upright.copy(camUp)
       across.set(this.post![0] < 0 ? 1 : -1, 0, 0).applyQuaternion(cam.quaternion)
-      toCam.copy(cam.position).sub(vb).normalize().multiplyScalar(0.62).add(across).normalize()
+      toCam
+        .copy(cam.position)
+        .sub(vb)
+        .normalize()
+        .multiplyScalar(this.posing ? 4 : 0.62)
+        .add(across)
+        .normalize()
     }
     const facing = va.copy(toCam).addScaledVector(upright, -toCam.dot(upright)).normalize()
     s.pullTo = t || this.tow ? 1 : g.input.down && this.enabled ? 0.5 : 0

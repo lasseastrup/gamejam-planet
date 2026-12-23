@@ -59,6 +59,7 @@ export class CameraSheet implements Sheet {
   private stop: (() => void)[] = []
   private n = 0
   private showing = false
+  private url = ''
   /** Somebody would like a copy. */
   onPost: (first: boolean) => void = () => {}
 
@@ -78,6 +79,7 @@ export class CameraSheet implements Sheet {
   opened() {
     const { game: g } = this.ui
     void inks()
+    void porter()
     this.lens = this.light = 0
     this.me = true
     this.showing = false
@@ -85,6 +87,7 @@ export class CameraSheet implements Sheet {
     this.ui.veil(true)
     g.input.el.classList.add('busy')
     g.hand.enabled = false
+    g.hand.posing = true
     if (g.hand.held) g.hand.drop()
     this.draw()
     const p = g.place
@@ -102,9 +105,10 @@ export class CameraSheet implements Sheet {
       g.hand.onTap = was.tap
       g.hand.enabled = true
       g.hand.post = null
+      g.hand.posing = false
       g.saucer.group.visible = true
       g.input.el.classList.remove('busy')
-      g.rig.frame({ fov: 42, shift: [0, 0.05] })
+      g.rig.frame({ fov: 42, shift: [0, 0.05], aperture: 0.22 })
       this.ui.veil(false)
     })
   }
@@ -147,7 +151,12 @@ export class CameraSheet implements Sheet {
       f.looking = true
       f.lookAt.copy(g.stage.camera.position)
     }
-    g.hand.post = this.me ? [0.52, 0.3] : null
+    // Where there is nobody else, and well inside the edges of the card.
+    const a = 0.6 * g.stage.camera.aspect
+    const [x, y] = g.rig.far > 0.5 ? [0.62, -0.5] : a < 1 ? [0.66, -0.62] : [0.52, 0.3]
+    g.hand.post = this.me ? [x * Math.min(1, 1 / a), y * Math.min(1, a)] : null
+    // With somebody in front and somebody behind, both would like to be sharp.
+    g.rig.aperture.to = this.me ? 0.05 : 0.22
     g.saucer.group.visible = this.me
     void dt
   }
@@ -226,7 +235,16 @@ export class CameraSheet implements Sheet {
   }
   private show(c: HTMLCanvasElement, picture: HTMLCanvasElement, text: string) {
     if (!this.root.isConnected) return
-    const file = 'postcard-' + text.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '') + '.jpg' // prettier-ignore
+    const file = 'postcard-' + text.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '') + '.png' // prettier-ignore
+    const print = new Promise<Blob | null>((done) => c.toBlob(done))
+    void print.then(async (b) => {
+      if (!b) return
+      URL.revokeObjectURL(this.url)
+      // A picture proper can also be kept with the other mouse button, or with a finger held on it.
+      const img = h('img', { src: (this.url = URL.createObjectURL(b)), alt: text })
+      await img.decode()
+      c.replaceWith(img)
+    })
     const post = h(
       'button',
       {
@@ -251,7 +269,7 @@ export class CameraSheet implements Sheet {
       h(
         'div',
         { class: 'row' },
-        h('button', { class: 'primary', onclick: () => c.toBlob((b) => b && save(b, file), 'image/jpeg', 0.93) }, icon('Download'), 'Keep it'),
+        h('button', { class: 'primary', onclick: () => void print.then((b) => b && save(b, file)) }, icon('Download'), 'Keep it'),
         post,
         h('button', { class: 'plain', onclick: () => this.back() }, 'Another'),
       ),
@@ -261,8 +279,18 @@ export class CameraSheet implements Sheet {
     again(this.result, 'in')
   }
 }
-function save(b: Blob, name: string) {
-  const a = h('a', { href: URL.createObjectURL(b), download: name })
+
+interface Porter {
+  save(file: { filename: string; data: Blob }): Promise<unknown>
+}
+/** A page inside another page may not hand anybody a file. The one around it might, if asked. */
+const porter = async () =>
+  (window as { claude?: { use(what: string): Promise<Porter | null> } }).claude?.use('downloads')
+
+async function save(data: Blob, filename: string) {
+  const p = await porter()
+  if (p) return void p.save({ filename, data }).catch(() => {})
+  const a = h('a', { href: URL.createObjectURL(data), download: filename })
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 4000)
 }

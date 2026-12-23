@@ -862,6 +862,14 @@
 #desk.bare > .finder {
   transform: none;
 }
+/* Everything in here ends up on the card. */
+.corners {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(100vw, 166.67vh);
+  height: min(60vw, 100vh);
+}
 .corners b {
   position: absolute;
   width: 11vmin;
@@ -965,7 +973,8 @@
 .result.in .card {
   animation: arrives 0.75s 0.16s cubic-bezier(0.25, 1.4, 0.5, 1) backwards;
 }
-.result canvas {
+.result canvas,
+.result img {
   display: block;
   width: min(82vw, 98vh);
   height: auto;
