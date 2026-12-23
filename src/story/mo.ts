@@ -579,13 +579,16 @@ function* carried(d: Director, p: Place, row: Row): Beat {
     return false
   })
   yield 0.9
-  let there = 0
+  let there = 0,
+    then = g.time
   yield d.ask({
     who: 'M',
     text: 'not to be put down',
     done: () => {
       // Close enough. She will do the rest herself.
-      if (row.aim === row.front && p.position.distanceTo(FRONT) < 1.6 && ++there > 24) seated = true
+      if (row.aim === row.front && p.position.distanceTo(FRONT) < 1.6) there += g.time - then
+      then = g.time
+      if (there > 0.4) seated = true
       return seated
     },
     hints: [

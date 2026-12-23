@@ -397,7 +397,7 @@ export class Hand {
       // All the way round, like a cloche.
       to = this.beamEnd.copy(this.tow.position).addScaledVector(camUp, -0.55 * this.tow.living.size)
       width = this.tow.living.size * 1.75
-    } else if (s.pull > 0.01) to = this.beamEnd.lerp(this.spot, 0.3)
+    } else if (s.pull > 0.01) to = this.beamEnd.lerp(this.spot, ease(21, dt))
     if (!s.away)
       s.update(
         dt,

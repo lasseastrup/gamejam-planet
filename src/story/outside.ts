@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { song, type Singer } from '../audio/theory'
 import { BAR, BEAT } from '../core/clock'
-import { clamp, hash, lerp, smooth } from '../core/util'
+import { clamp, ease, hash, lerp, smooth } from '../core/util'
 import type { Part } from '../game'
 import { party } from '../play/effects'
 import type { Crane, Pose } from '../play/track'
@@ -56,7 +56,7 @@ export class Beyond {
       const n = d.talk.now
       this.toot = Math.max(0, this.toot - dt)
       const open = n?.line.who === 'G' ? mouth(n.line.lips, d.talk.clock) : this.toot > 0 ? 0.8 : 0
-      gi.sing = lerp(gi.sing, open, 0.5)
+      gi.sing = lerp(gi.sing, open, ease(40, dt))
       const k = this.day
       L.uKey.value.set(0.12, 1, 0.1).normalize()
       L.uKeyTint.value.setRGB(1.0 * k, 0.88 * k, 0.68 * k)
@@ -193,8 +193,8 @@ export function* giant(s: Stage): Beat {
       p.living.hop.kick(3)
     })
     const crumbs = d.runner.run(
-      over(5, (k) => {
-        if (Math.random() > 0.55 * (1 - k * 0.6)) return
+      over(5, (k, dt) => {
+        if (Math.random() > 33 * dt * (1 - k * 0.6)) return
         air.emit({
           at: v.set((Math.random() - 0.5) * 70, 22 + Math.random() * 18, -14 - Math.random() * 40),
           vel: w.set((Math.random() - 0.5) * 2, -5 - Math.random() * 6, (Math.random() - 0.5) * 2),
@@ -1042,10 +1042,10 @@ function* again(s: Stage, b: Beyond, crane: Crane): Beat {
   const title = new Title(g, d.sound, g.save.colour ?? '#ffb52e')
   // Everybody. Everybody there is.
   const notes = song.find((q) => q.who === 'all')!.notes
-  const singing = d.runner.run(() => {
+  const singing = d.runner.run((dt) => {
     const t = d.sofar / BEAT
     const n = notes.find((q) => t >= q.at && t < q.at + q.len * 0.86)
-    sky.sing = lerp(sky.sing, n ? 1 : 0, 0.35)
+    sky.sing = lerp(sky.sing, n ? 1 : 0, ease(26, dt))
     return false
   })
   for (const n of notes)

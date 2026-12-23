@@ -473,6 +473,7 @@ function* thaw(d: Director, ice: Ice): Beat {
       const cosy = r > RIGHT[0] && r < RIGHT[1] ? 1 : 0
       ring.on.value = lerp(ring.on.value, g.rig.far > 0.4 && (pulling || r < 60) ? 1 : 0, ease(3, dt))
       ring.right.value = lerp(ring.right.value, cosy, ease(6, dt))
+      ring.time.value = g.time
       const heat = smooth(66, 24, r)
       warm = lerp(warm, heat, ease(2, dt))
       ice.u.uMelt.value = warm * 0.75
@@ -541,10 +542,10 @@ function* thaw(d: Director, ice: Ice): Beat {
   f.looking = false
   f.express('surprise')
   d.sound?.engine.play('ratchet', { gain: 0.3, bus: 'effects', rate: 0.6 })
-  yield over(1.1, (k) => {
+  yield over(1.1, (k, dt) => {
     ice.u.uCrack.value = 1 + k
     g.rig.shake(0.18 + 0.3 * k)
-    if (Math.random() < 0.3)
+    if (Math.random() < 18 * dt)
       d.sound?.engine.play('smash', {
         gain: 0.1 + 0.2 * k,
         rate: 1.5 + Math.random(),

@@ -1,7 +1,7 @@
 /** Rose: asleep. Definitely asleep. */
 import * as T from 'three'
 import { BAR, BEAT } from '../core/clock'
-import { clamp, ease, lerp, mod, out, smooth } from '../core/util'
+import { clamp, drip, ease, lerp, mod, out, smooth } from '../core/util'
 import { burst, party } from '../play/effects'
 import type { Mod } from '../play/catalog'
 import type { Place } from '../play/place'
@@ -852,11 +852,12 @@ function* high(d: Director, p: Place): Beat {
       g.rig.frame({ dist: 5.4, pitch: 0.2, yaw: -0.4, fov: 46, aim: [0, 0.3, 0], pace: 0.5 })
     })(),
   )
+  const blossom = drip()
   d.runner.run(
-    over(4.2, (k) => {
+    over(4.2, (k, dt) => {
       // Blossom, all over, from the bottom to the top.
       const y = -1 + 2.3 * k
-      for (let i = 0; i < 13; i++) {
+      for (let i = blossom(780, dt); i > 0; i--) {
         const a = Math.random() * 6.28,
           r = Math.sqrt(Math.max(0.02, 1 - Math.min(1, y * y)))
         v.set(Math.cos(a) * r, clamp(y, -1, 1), Math.sin(a) * r).normalize()

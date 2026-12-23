@@ -193,6 +193,7 @@ export class Ice extends T.Mesh<T.BufferGeometry, T.ShaderMaterial> {
 export class Cosy extends T.Mesh<T.RingGeometry, T.ShaderMaterial> {
   readonly on = { value: 0 }
   readonly right = { value: 0 }
+  readonly time = { value: 0 }
   constructor(
     readonly inner: number,
     readonly outer: number,
@@ -232,8 +233,8 @@ export class Cosy extends T.Mesh<T.RingGeometry, T.ShaderMaterial> {
     )
     this.on = on
     this.right = right
+    this.time = time
     this.renderOrder = 2
     this.frustumCulled = false
-    this.onBeforeRender = () => void (time.value += 1 / 60)
   }
 }

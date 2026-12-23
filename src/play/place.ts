@@ -48,7 +48,7 @@ export class Place {
   readonly gaze = new T.Vector3(0, 0, 1)
   readonly above = new T.Vector3(0, 1, 0)
   readonly thingScale: number
-  readonly sparks = new Sparks(900)
+  readonly sparks = new Sparks(2600)
   /** Not on the map yet. */
   secret = false
   /** What is hiding in the bushes round here. */

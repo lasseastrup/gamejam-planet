@@ -14,6 +14,16 @@ export const wrap = (a: number) => {
 export const mod = (a: number, n: number) => ((a % n) + n) % n
 /** Frame-rate independent approach: the fraction to move this frame at `rate` per second. */
 export const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
+/** So many a second, however quick the screen is. Says how many that makes this time. */
+export const drip = () => {
+  let due = 0
+  return (rate: number, dt: number) => {
+    due += rate * dt
+    const n = Math.floor(due)
+    due -= n
+    return n
+  }
+}
 
 export type Ease = (t: number) => number
 export const io: Ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)

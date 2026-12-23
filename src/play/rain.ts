@@ -99,9 +99,7 @@ export class Rain implements Part {
       if (v.set(fx, fy, fz).distanceTo(t.dir) < r * 1.25) drink = 1
       if (g.place !== p || g.rig.far > 0.5) continue
       // Drops.
-      const n = dt * 90 * big
-      for (let i = 0; i < n || Math.random() < n % 1; i++) {
-        if (i > 6) break
+      for (let i = dt * 180 * big + Math.random(); i >= 1; i--) {
         w.randomDirection()
         w.addScaledVector(t.dir, -w.dot(t.dir)).multiplyScalar(r * 0.62 * Math.sqrt(Math.random()) + 0.001)
         v.copy(t.pos)

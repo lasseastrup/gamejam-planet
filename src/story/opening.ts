@@ -1,6 +1,6 @@
 /** Orientation. A perfectly ordinary game about drilling a planet. */
 import * as T from 'three'
-import { clamp, ease, hash, into, lerp } from '../core/util'
+import { clamp, drip, ease, hash, into, lerp } from '../core/util'
 import type { Flotsam } from '../play/flotsam'
 import type { Place } from '../play/place'
 import type { Thing } from '../play/thing'
@@ -434,6 +434,7 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
   sound?.engine.whoosh({ from: 300, to: 2400, time: 3.6, gain: 0.35, attack: 3, room: 0.4 })
   let k = 0
   // The whole landscape leans in, and so does everything written on the screen.
+  const loose = drip()
   const inhale = (dt: number, much: number) => {
     k = Math.min(1, k + dt / 4.4)
     const pull = into(k)
@@ -441,22 +442,22 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
     old.inhale(pull, at.x * innerWidth, (1 - at.y) * innerHeight)
     gust.set(breath.x, breath.y, breath.z, pull * much)
     g.rig.shake(0.3 * pull)
-    for (let i = 0; i < 3; i++)
-      if (Math.random() < pull) {
-        v.copy(breath).multiplyScalar(1.5).add(w.randomDirection().multiplyScalar(0.75))
-        if (v.length() > 1.08)
-          p.sparks.emit({
-            at: v,
-            vel: w.copy(breath).sub(v).multiplyScalar(2.4),
-            kind: ['leaf', 'petal', 'puff'][i] as 'leaf',
-            colour: ['#8fce54', '#ffe27a', '#fff6e2'][i],
-            size: 0.02,
-            life: 0.38,
-            spin: 5,
-            weight: 0,
-            drag: 0,
-          })
-      }
+    for (let i = loose(180 * pull, dt); i > 0; i--) {
+      const what = Math.floor(Math.random() * 3)
+      v.copy(breath).multiplyScalar(1.5).add(w.randomDirection().multiplyScalar(0.75))
+      if (v.length() > 1.08)
+        p.sparks.emit({
+          at: v,
+          vel: w.copy(breath).sub(v).multiplyScalar(2.4),
+          kind: ['leaf', 'petal', 'puff'][what] as 'leaf',
+          colour: ['#8fce54', '#ffe27a', '#fff6e2'][what],
+          size: 0.02,
+          life: 0.38,
+          spin: 5,
+          weight: 0,
+          drag: 0,
+        })
+    }
   }
   yield (dt) => {
     inhale(dt, 1.1)

@@ -29,7 +29,9 @@ export function burst(
   },
 ) {
   n.copy(at).normalize()
-  for (let i = 0; i < o.n; i++) {
+  // One at a time, they would all be the first kind.
+  const first = Math.floor(Math.random() * 60)
+  for (let i = first; i < first + o.n; i++) {
     w.randomDirection().multiplyScalar((o.speed ?? 0.4) * (0.35 + Math.random() * 0.8))
     w.addScaledVector(n, (o.up ?? 0.3) * (0.5 + Math.random() * 0.8))
     v.copy(at)

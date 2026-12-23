@@ -1,7 +1,7 @@
 /** Honey: bone dry, and appalled about it. */
 import * as T from 'three'
 import { BAR, BEAT } from '../core/clock'
-import { clamp } from '../core/util'
+import { clamp, drip } from '../core/util'
 import { burst, party } from '../play/effects'
 import type { Thing } from '../play/thing'
 import { fromLonLat } from '../world/sculpt'
@@ -59,7 +59,8 @@ export function* honey(d: Director, c: Company): Beat {
     const off = g.on('grab', ({ thing }) => {
       if (thing.id === 'cloud' && thing.place.id === 'bram') d.talk.chat('b13', 200)
     })
-    let had = 0
+    let had = 0,
+      then = g.time
     yield d.ask({
       who: 'H',
       text: 'water. Now',
@@ -75,11 +76,13 @@ export function* honey(d: Director, c: Company): Beat {
       },
       ...{
         have: () => {
+          const dt = g.time - then
+          then = g.time
           // Gulp.
           if (rain.drinking) {
-            had += 1 / 60
+            had += dt
             f.burden({ open: 0.9 + 0.35 * Math.sin(had * 14), wide: 0.1 })
-            if (Math.floor(had * 2.6) !== Math.floor((had - 1 / 60) * 2.6)) {
+            if (Math.floor(had * 2.6) !== Math.floor((had - dt) * 2.6)) {
               d.sound?.engine.tone({ from: 190, to: 320, time: 0.09, gain: 0.32 })
               p.living.squash.kick(0.5)
               burst(p, v.copy(mouth).multiplyScalar(p.living.radiusAt(mouth) + 0.02), {
@@ -176,14 +179,15 @@ export function* honey(d: Director, c: Company): Beat {
         f.express('bliss')
         d.sound?.score.flourish('big')
         g.rig.frame({ yaw: 0.45, pace: 0.45 })
-        yield over(2.6, (k) => {
+        const shower = drip()
+        yield over(2.6, (k, dt) => {
           const y = 1 - 2 * k
-          for (let i = 0; i < 9; i++) {
+          for (let i = shower(540, dt); i > 0; i--) {
             const a = Math.random() * Math.PI * 2,
               r = Math.sqrt(Math.max(0, 1 - y * y))
             v.set(Math.cos(a) * r, y, Math.sin(a) * r)
             if (Math.sin(v.x * 5 + 1) + Math.sin(v.y * 6 + v.z * 3) > -0.9) rain.pour(v, 0.2, 0.7)
-            if (i < 2)
+            if (Math.random() < 2 / 9)
               burst(p, w.copy(v).multiplyScalar(1.06), {
                 kind: ['petal', 'leaf', 'sparkle'],
                 n: 2,

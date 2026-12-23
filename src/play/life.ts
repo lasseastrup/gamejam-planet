@@ -1,7 +1,7 @@
 /** What goes on by itself: shops knit, clouds drift, bubbles rise, rockets leave, and mouths chew. */
 import * as T from 'three'
 import type { Game, Part } from '../game'
-import { clamp, ease, lerp, smooth, TAU } from '../core/util'
+import { clamp, drip, ease, lerp, smooth, TAU } from '../core/util'
 import type { PlanetId } from '../world/cast'
 import { fromLonLat, lonLat } from '../world/sculpt'
 import { burst, party } from './effects'
@@ -99,6 +99,7 @@ export class Life implements Part {
     let clock = 0
     let said = 0
     const g = this.game
+    const smoke = drip()
     t.behave = (dt) => {
       if (t.state === 'held' || t.state === 'orbit' || t.state === 'gone') {
         t.behave = null
@@ -109,10 +110,11 @@ export class Life implements Part {
       if (t.state === 'ground') {
         const k = smooth(0.6, 2.6, clock)
         t.leanZ.x = Math.sin(clock * 60) * 0.05 * k
-        if (Math.random() < k)
+        const n = smoke(60 * k, dt)
+        if (n)
           burst(t.place, t.pos, {
             kind: 'puff',
-            n: 1,
+            n,
             colour: ['#fff6e2', '#e9d9b6'],
             size: 0.035,
             speed: 0.3,
@@ -132,7 +134,7 @@ export class Life implements Part {
       t.vel.addScaledVector(t.dir, 5.4 * dt)
       burst(t.place, v.copy(t.pos).addScaledVector(t.dir, -0.01), {
         kind: ['glow', 'puff', 'star'],
-        n: 2,
+        n: smoke(120, dt),
         colour: ['#ffd05a', '#fff1d8', '#ff8a4a'],
         size: 0.034,
         speed: 0.12,
