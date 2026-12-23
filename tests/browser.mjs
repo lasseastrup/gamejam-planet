@@ -231,6 +231,32 @@ async function panels() {
   await until(page, calm)
   await steps(page, 30)
 
+  // Changing the sharpness wipes the picture, and nobody should ever see that.
+  const light = await page.evaluate(() => {
+    const { g } = window
+    const { steady } = g,
+      raf = window.requestAnimationFrame,
+      small = document.createElement('canvas').getContext('2d')
+    window.requestAnimationFrame = () => 0
+    const look = () => {
+      small.drawImage(g.stage.renderer.domElement, 0, 0, 8, 8)
+      return small.getImageData(0, 0, 8, 8).data.reduce((a, v, i) => (i % 4 < 3 ? a + v : a), 0)
+    }
+    g.steady = false
+    const seen = [0.7, 1].map((scale) => {
+      g.governor.frame = () => ((g.governor.scale = scale), true)
+      g.lastDraw = 0
+      g.loop(performance.now())
+      return [g.stage.renderer.domElement.width, look()]
+    })
+    delete g.governor.frame
+    g.steady = steady
+    window.requestAnimationFrame = raf
+    return seen
+  })
+  assert.ok(light[0][0] < light[1][0], 'the sharpness changed')
+  assert.ok(light[0][1] > 0 && light[1][1] > 0, 'an empty picture: ' + light)
+
   // The field guide.
   await page.keyboard.press('g')
   await page.locator('.book').waitFor()

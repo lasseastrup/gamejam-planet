@@ -13,7 +13,6 @@ const keys: [string, string][] = [
   ['G', 'field guide'],
   ['P', 'postcards'],
   ['H', 'a hint'],
-  ['F', 'fill the screen'],
 ]
 
 export class Care implements Sheet {
@@ -80,7 +79,7 @@ export class Care implements Sheet {
   /** The switch follows the screen, whoever changed it. */
   private fill() {
     if (!document.fullscreenEnabled) return null
-    const e = this.toggle('Fill the screen', '', filled, fill)
+    const e = this.toggle('Fill the screen', 'F does that too.', filled, fill)
     document.onfullscreenchange = () => e.setAttribute('aria-checked', String(filled()))
     return e
   }
@@ -126,7 +125,7 @@ export class Care implements Sheet {
             this.fill(),
           ),
         ),
-        h('dl', { class: 'keys' }, ...keys.filter(([k]) => k !== 'F' || document.fullscreenEnabled).map(([k, does]) => h('div', null, h('dt', null, k), h('dd', null, does)))),
+        h('dl', { class: 'keys' }, ...keys.map(([k, does]) => h('div', null, h('dt', null, k), h('dd', null, does)))),
         h('footer', null,
           h('button', { class: 'primary', 'data-first': '', onclick: () => this.desk.close() }, 'Carry on'),
           this.show ? h('button', { class: 'plain', onclick: () => this.show!() }, 'Show somebody') : null,

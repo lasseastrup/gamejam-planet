@@ -100,6 +100,8 @@ export class Game {
 
   resize() {
     this.stage.resize(innerWidth, innerHeight)
+    // Nobody else is going to.
+    if (this.paused) this.draw(1 / 60)
   }
 
   /** As much as this computer can manage, going by what happened last time. */
@@ -347,8 +349,9 @@ export class Game {
     this.lastDraw = now
     if (!this.paused) {
       this.step(real)
-      this.draw(real)
+      // A change of size wipes the picture, so that comes before the drawing and never after.
       this.govern(real)
+      this.draw(real)
     } else {
       this.input.poll(1 / 60)
       this.input.clear()

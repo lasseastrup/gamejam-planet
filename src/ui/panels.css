@@ -1140,3 +1140,21 @@
     right: -2px;
   }
 }
+/* A phone on its side: everything has to be within reach. */
+@media (max-height: 520px) {
+  .care {
+    overflow: hidden auto;
+    padding-block: 1.9em 0.9em;
+  }
+  #desk .care .shut {
+    top: -6px;
+    right: -2px;
+  }
+  .care h2 {
+    margin-bottom: 0.3em;
+    font-size: 1.5em;
+  }
+  .care footer {
+    margin-top: 0.8em;
+  }
+}
