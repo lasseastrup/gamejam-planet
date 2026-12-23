@@ -131,6 +131,12 @@ async function start() {
       h('img', { src: './art/brand.svg', alt: '' }),
       h('p', null, 'Orientation for new employees'),
       h('button', { class: 'primary', id: 'go', onclick: () => void go() }, 'Clock in'),
+      h(
+        'small',
+        null,
+        'Better with the sound on',
+        matchMedia('(pointer: fine)').matches && document.fullscreenEnabled ? ' · F fills the screen' : '',
+      ),
       g.save.kept ? h('button', { class: 'plain small', onclick: goHome }, 'Back to this evening') : '',
     )
   else {

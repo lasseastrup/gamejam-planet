@@ -26,6 +26,7 @@ You can do one thing: pick something up and put it down somewhere else. It turns
 | Take a picture    | The button          | The button       | P              | Back        |
 | Settings          | The button          | The button       | Esc            | Start       |
 | A hint            |                     |                  | H              |             |
+| Fill the screen   |                     |                  | F              |             |
 
 It saves by itself, in your browser. Settings are on the label, along with subtitles, bigger words and a calm mode with less
 shaking and fewer flashes.

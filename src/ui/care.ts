@@ -1,7 +1,7 @@
 /** Settings, on a label, where anybody would look for care instructions. */
 import { tierNames, tiers, type TierName } from '../render/tiers'
 import type { Desk, Sheet } from './desk'
-import { h } from './dom'
+import { fill, filled, h } from './dom'
 import type { UI } from './ui'
 
 const keys: [string, string][] = [
@@ -13,6 +13,7 @@ const keys: [string, string][] = [
   ['G', 'field guide'],
   ['P', 'postcards'],
   ['H', 'a hint'],
+  ['F', 'fill the screen'],
 ]
 
 export class Care implements Sheet {
@@ -76,15 +77,11 @@ export class Care implements Sheet {
     return e
   }
 
-  /** Browsers take a moment over this, and Esc does it without asking. */
+  /** The switch follows the screen, whoever changed it. */
   private fill() {
     if (!document.fullscreenEnabled) return null
-    const is = () => !!document.fullscreenElement
-    const e = this.toggle('Fill the screen', '', is, (on) => {
-      const done = on ? document.documentElement.requestFullscreen() : document.exitFullscreen()
-      void done.catch(() => {})
-    })
-    document.onfullscreenchange = () => e.setAttribute('aria-checked', String(is()))
+    const e = this.toggle('Fill the screen', '', filled, fill)
+    document.onfullscreenchange = () => e.setAttribute('aria-checked', String(filled()))
     return e
   }
 
@@ -129,7 +126,7 @@ export class Care implements Sheet {
             this.fill(),
           ),
         ),
-        h('dl', { class: 'keys' }, ...keys.map(([k, does]) => h('div', null, h('dt', null, k), h('dd', null, does)))),
+        h('dl', { class: 'keys' }, ...keys.filter(([k]) => k !== 'F' || document.fullscreenEnabled).map(([k, does]) => h('div', null, h('dt', null, k), h('dd', null, does)))),
         h('footer', null,
           h('button', { class: 'primary', 'data-first': '', onclick: () => this.desk.close() }, 'Carry on'),
           this.show ? h('button', { class: 'plain', onclick: () => this.show!() }, 'Show somebody') : null,

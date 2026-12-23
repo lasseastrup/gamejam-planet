@@ -268,8 +268,13 @@ async function panels() {
   await care.getByText('Bigger words').click()
   // The browser takes a moment to fill the screen, and the switch has to wait for it.
   const fill = care.getByRole('switch', { name: 'Fill the screen' })
-  for (const on of ['true', 'false']) {
-    await fill.click()
+  for (const [on, how] of [
+    ['true', () => fill.click()],
+    ['false', () => fill.click()],
+    ['true', () => page.keyboard.press('f')],
+    ['false', () => page.keyboard.press('f')],
+  ]) {
+    await how()
     await page.waitForFunction(
       (on) =>
         String(!!document.fullscreenElement) === on &&

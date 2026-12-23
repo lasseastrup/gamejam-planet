@@ -11,7 +11,7 @@ import { After } from './after'
 import { CameraSheet } from './camera'
 import { Care } from './care'
 import { Desk } from './desk'
-import { again, h, icon } from './dom'
+import { again, fill, h, icon } from './dom'
 import { Guide } from './guide'
 import type { UI } from './ui'
 
@@ -112,6 +112,7 @@ export class Controls {
   act(a: Action) {
     const { g, d, desk } = this
     const open = desk.now
+    if (a === 'fill') return fill()
     if (a === 'options' && open) return desk.close()
     if (open === this.camera && !g.paused) {
       if (a === 'skip') return this.camera.snap()

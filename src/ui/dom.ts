@@ -65,6 +65,14 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   e.append(...(children.filter((c) => c || c === '') as (Node | string)[]))
   return e
 }
+/** Is that the whole screen? */
+export const filled = () => !!document.fullscreenElement
+/** Browsers take a moment over this, some will not hear of it, and Esc undoes it without asking. */
+export function fill(on = !filled()) {
+  if (!document.fullscreenEnabled) return
+  const done = on ? document.documentElement.requestFullscreen() : document.exitFullscreen()
+  void done.catch(() => {})
+}
 /** Start a CSS animation again from the top. */
 export function again(e: HTMLElement, cls: string) {
   e.classList.remove(cls)

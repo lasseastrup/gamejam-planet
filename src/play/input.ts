@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { clamp } from '../core/util'
 
-export type Action = 'skip' | 'guide' | 'options' | 'photo' | 'map' | 'hint' | 'mute'
+export type Action = 'skip' | 'guide' | 'options' | 'photo' | 'map' | 'hint' | 'fill'
 const keys: Record<string, Action> = {
   Space: 'skip',
   Enter: 'skip',
@@ -11,7 +11,7 @@ const keys: Record<string, Action> = {
   Escape: 'options',
   KeyP: 'photo',
   KeyM: 'map',
-  KeyF: 'map',
+  KeyF: 'fill',
   KeyH: 'hint',
 }
 
