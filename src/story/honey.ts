@@ -1,6 +1,6 @@
 /** Honey: bone dry, and appalled about it. */
 import * as T from 'three'
-import { BAR } from '../core/clock'
+import { BAR, BEAT } from '../core/clock'
 import { clamp } from '../core/util'
 import { burst, party } from '../play/effects'
 import type { Thing } from '../play/thing'
@@ -8,8 +8,9 @@ import { fromLonLat } from '../world/sculpt'
 import { meanwhile } from './beep'
 import { joins, over_, put, spotOn } from './bram'
 import type { Company } from './company'
-import { portrait, type Director } from './director'
+import { DAY, portrait, type Director } from './director'
 import { over, race, type Beat } from './runner'
+import { noonish, star, sunny } from './shots'
 
 const v = new T.Vector3(),
   w = new T.Vector3()
@@ -289,15 +290,12 @@ export function* honey(d: Director, c: Company): Beat {
       (function* () {
         yield d.say('d14')
         d.energy(0.5)
-        yield d.cue(0, 0.5)
-        f.express('happy')
-        g.rig.frame({ yaw: -0.25, pace: 0.4 })
-        yield BAR * 2
-        g.rig.frame({ yaw: 0.25, dist: 3.4, pace: 0.4 })
-        yield BAR * 1.4
-        f.express('delight')
-        g.rig.frame({ yaw: 0, dist: 2.7, fov: 34, pace: 0.7 })
-        yield BAR * 0.6
+        yield band(d)
+        noonish(p, DAY)
+        g.rig.cut({ yaw: 0.06, pitch: 0.03, dist: 2.9, fov: 34 })
+        g.rig.frame({ yaw: 0, dist: 2.6, fov: 34, pace: 0.5 })
+        f.express('delight', { open: 0.3, wide: 0.1 })
+        yield d.bar(3.8)
         joins(d, 'honey', 1)
         d.energy(0.95)
         for (let i = 0; i < 24; i++)
@@ -320,6 +318,65 @@ export function* honey(d: Director, c: Company): Beat {
     yield 0.6
     yield d.say('d16')
   })
+}
+
+/** Four big things, filmed like a band: whoever conducts, then everybody in turn, cut on the beat. */
+function* band(d: Director): Beat {
+  const g = d.game,
+    p = d.place('honey'),
+    f = p.living.face,
+    who = p.things.filter((t) => t.mods.has('big') && t.state === 'ground').slice(0, 4)
+  f.express('happy')
+  yield meanwhile(
+    d,
+    p,
+    function* () {
+      g.saucer.pilot.do('conduct', { seconds: 12 })
+      yield d.cue(0, 1.5, 2)
+      yield d.bar(0)
+    },
+    { side: 0.24, yaw: 0.34, pitch: -0.05, dist: 2.9, low: 0.42 },
+  )
+  if (!who.length) return yield d.bar(3.4)
+  // Swinging: a nod on every beat, and leaning the other way on the next.
+  let last = -1,
+    now = who[0]
+  for (const t of who) t.keen = 90
+  const swing = d.runner.run(() => {
+    const b = Math.floor(d.sofar / BEAT)
+    if (b === last) return false
+    last = b
+    for (const t of who) {
+      t.leanZ.kick(b % 2 ? 2.6 : -2.6)
+      if (t !== now) t.squash.kick(1.6)
+    }
+    now.hum(0.42, 1)
+    const at = w.copy(now.dir).multiplyScalar(p.living.radiusAt(now.dir) + now.size * 0.95)
+    burst(p, at, { kind: ['note', 'notes'], n: 3, colour: party, size: 0.03, speed: 0.5, up: 0.7, life: 1.3 })
+    return false
+  })
+  try {
+    yield d.crane(function* (crane) {
+      crane.loose = 0.3
+      const cuts = [0, 1, 2, 2.5, 3, 3.4]
+      const shots = [
+        { turn: 0.75, dist: 2.7, low: 0.16, look: 0.56, creep: 0.09 },
+        { turn: -0.8, dist: 2.5, low: 0.2, look: 0.56, creep: -0.08 },
+        { turn: 0.55, dist: 2.1, low: 0.6, look: 0.56, creep: 0.14 },
+        { turn: -0.6, dist: 2.7, low: 0.34, look: 0.5, creep: 0.14 },
+        { turn: 0.9, dist: 3.9, low: 0.5, look: 0.5, creep: 0.06, fov: 40 },
+      ]
+      for (const [i, shot] of shots.entries()) {
+        now = who[i % who.length]
+        noonish(p, sunny(p, now.dir, 0.55))
+        crane.cut(star(p, now, shot))
+        yield d.bar(cuts[i + 1])
+      }
+    })
+  } finally {
+    swing.stop()
+    for (const t of who) t.keen = 3
+  }
 }
 
 /** It has seen better days too. */

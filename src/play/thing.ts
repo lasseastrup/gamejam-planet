@@ -77,6 +77,8 @@ export class Thing {
   bounces = 0
   /** Bits of scenery hiding while it is here. */
   readonly standingOn: [PropKind, number][] = []
+  /** How fast it turns to whoever is watching. */
+  keen = 3
   /** Something it does every frame. */
   behave: ((dt: number, time: number) => void) | null = null
   private blinkAt = 1 + Math.random() * 4
@@ -90,7 +92,10 @@ export class Thing {
     this.id = id
     this.item = items[id] ?? null
     this.place = place
-    this.toy = toyMaterial(place.living.view.uniforms, place.game.tier.defines, { doubleSide: true, name: 'Thing' })
+    this.toy = toyMaterial(place.living.view.uniforms, place.game.tier.defines, {
+      doubleSide: true,
+      name: 'Thing',
+    })
     this.toy.uniforms.uObj.value.w = Math.random() * 6
     this.body = new T.Mesh(geometry ?? geometryOf(id), this.toy)
     this.body.layers.enable(SHADOW_LAYER)
@@ -110,7 +115,10 @@ export class Thing {
     return base * (this.mods.has('big') ? 2.3 : 1) * this.place.thingScale
   }
   get floats() {
-    return ((this.item?.floats ?? (this.id === 'bubble' ? 0.2 : 0)) + (this.mods.has('bubble') ? 0.09 : 0)) * this.place.thingScale
+    return (
+      ((this.item?.floats ?? (this.id === 'bubble' ? 0.2 : 0)) + (this.mods.has('bubble') ? 0.09 : 0)) *
+      this.place.thingScale
+    )
   }
   get animal() {
     return !!this.item?.animal
@@ -133,7 +141,8 @@ export class Thing {
     place.living.ground.add(this.root)
     // Light from the new sky.
     Object.assign(this.toy.uniforms, place.living.view.uniforms)
-    for (const e of this.extras) e.traverse((o) => o instanceof T.Mesh && Object.assign(o.material.uniforms, place.living.view.uniforms))
+    for (const e of this.extras)
+      e.traverse((o) => o instanceof T.Mesh && Object.assign(o.material.uniforms, place.living.view.uniforms))
     this.toy.uniformsNeedUpdate = true
   }
 
@@ -148,9 +157,15 @@ export class Thing {
       this.extras.push(o)
       return o
     }
-    const toy = (o: Parameters<typeof toyMaterial>[2] = {}) => toyMaterial(this.place.living.view.uniforms, this.place.game.tier.defines, { doubleSide: true, ...o })
+    const toy = (o: Parameters<typeof toyMaterial>[2] = {}) =>
+      toyMaterial(this.place.living.view.uniforms, this.place.game.tier.defines, { doubleSide: true, ...o })
     if (mod === 'hat') {
-      const [x, y, z, s] = hatOn[this.id] ?? [0, b.max.y - 0.05, 0, Math.min(0.42, 0.2 + (b.max.x - b.min.x) * 0.2)]
+      const [x, y, z, s] = hatOn[this.id] ?? [
+        0,
+        b.max.y - 0.05,
+        0,
+        Math.min(0.42, 0.2 + (b.max.x - b.min.x) * 0.2),
+      ]
       const hat = extra(new T.Mesh(geometryOf('hat'), toy()))
       hat.position.set(x, y, z)
       hat.scale.setScalar(s * 1.25)
@@ -252,7 +267,12 @@ export class Thing {
     const up = va.copy(loose ? this.up : this.dir)
     // Seen from straight above everything is a roof, so lean back a little and show your face.
     const square = Math.max(0, this.place.gaze.dot(this.dir))
-    const tip = (this.animal ? 1.25 : 0.7) * square * square * (this.state === 'orbit' ? 0 : 1) * (1 - Math.min(1, this.size * 1.6 - 0.35))
+    const tip =
+      (this.animal ? 1.25 : 0.7) *
+      square *
+      square *
+      (this.state === 'orbit' ? 0 : 1) *
+      (1 - Math.min(1, this.size * 1.6 - 0.35))
     if (tip > 0) up.addScaledVector(this.place.above, tip).normalize()
     this.tipped = up.angleTo(this.dir)
     let bob = 0
@@ -265,8 +285,9 @@ export class Thing {
     m4.makeBasis(vc, up, vb)
     qa.setFromRotationMatrix(m4)
     if (this.age < dt * 2) this.root.quaternion.copy(qa)
-    else this.root.quaternion.slerp(qa, ease(this.state === 'held' ? 10 : 3, dt))
-    const idle = this.state === 'ground' && this.animal && this.awake ? wander(time * 0.7, this.seed) * 0.22 : 0
+    else this.root.quaternion.slerp(qa, ease(this.state === 'held' ? 10 : this.keen, dt))
+    const idle =
+      this.state === 'ground' && this.animal && this.awake ? wander(time * 0.7, this.seed) * 0.22 : 0
     this.body.rotation.set(lx, this.yaw + idle, lz)
     this.root.position.copy(this.pos).addScaledVector(up, Math.max(0, l) * 0.05 + bob)
     // Keep the back foot out of the soil.
@@ -277,7 +298,8 @@ export class Thing {
     this.state = 'gone'
     this.root.removeFromParent()
     this.toy.dispose()
-    for (const e of this.extras) e.traverse((o) => o instanceof T.Mesh && (o.material as T.Material).dispose())
+    for (const e of this.extras)
+      e.traverse((o) => o instanceof T.Mesh && (o.material as T.Material).dispose())
   }
 }
 

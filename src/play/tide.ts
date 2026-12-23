@@ -16,6 +16,10 @@ const LEASH = 1.78
 export class Tide implements Part {
   readonly moon: Thing
   readonly whales: Thing[] = []
+  /** How far each of them has come up to sing, 0..1. */
+  readonly rise = [0, 0, 0]
+  /** They stay where they are for a bit. */
+  posing = false
   private pull = [new Spring(0, 9, 0.34), new Spring(0, 9, 0.34), new Spring(0, 9, 0.34)]
   private brow = new T.Vector3()
   private home = new T.Vector3()
@@ -46,7 +50,11 @@ export class Tide implements Part {
     place.fillIn(m)
     place.restless = true
     // Three of them, a long way from anywhere wet.
-    for (const [lon, lat, s] of [[Math.PI - 0.34, -0.16, 0.2], [Math.PI + 0.12, 0.14, 0.25], [Math.PI + 0.5, -0.2, 0.17]] as const) {
+    for (const [lon, lat, s] of [
+      [Math.PI - 0.34, -0.16, 0.2],
+      [Math.PI + 0.12, 0.14, 0.25],
+      [Math.PI + 0.5, -0.2, 0.17],
+    ] as const) {
       const t = place.spawn('whale', v.set(...fromLonLat(lon, lat)), { own: s, awake: true })
       t.solo = t.mute = true
       t.fixed = true
@@ -116,15 +124,28 @@ export class Tide implements Part {
       w.copy(t.dir).applyQuaternion(q.setFromAxisAngle(this.home, dt * 0.1 * (i % 2 ? -1 : 1)))
       const off = w.angleTo(this.home)
       w.applyQuaternion(q.setFromAxisAngle(side, (off - spread) * -0.12 * dt))
-      if (this.water(w) > 0.02 && !this.place.facePart(w, 1.4)) t.dir.copy(w).normalize()
-      t.pos.copy(t.dir).multiplyScalar(L.seaRadius(t.dir) - t.size * 0.34 + Math.sin(time * 1.3 + i * 2) * 0.008)
+      if (!this.posing && this.water(w) > 0.02 && !this.place.facePart(w, 1.4)) t.dir.copy(w).normalize()
+      t.pos
+        .copy(t.dir)
+        .multiplyScalar(
+          L.seaRadius(t.dir) - t.size * (0.34 - 0.2 * this.rise[i]) + Math.sin(time * 1.3 + i * 2) * 0.008,
+        )
       t.leanX.to = Math.sin(time * 1.3 + i * 2 + 1) * 0.12
       t.leanZ.to = 0
       const left = (this.spout.get(t) ?? 1 + i) - dt
       this.spout.set(t, left)
       if (left < 0) {
         this.spout.set(t, 3.5 + Math.random() * 3)
-        burst(this.place, v.copy(t.pos).addScaledVector(t.dir, t.size * 0.75), { kind: 'drop', n: 12, colour: ['#ffffff', '#c9f6ff'], size: 0.016, speed: 0.14, up: 0.9, weight: 2.4, life: 0.9 })
+        burst(this.place, v.copy(t.pos).addScaledVector(t.dir, t.size * 0.75), {
+          kind: 'drop',
+          n: 12,
+          colour: ['#ffffff', '#c9f6ff'],
+          size: 0.016,
+          speed: 0.14,
+          up: 0.9,
+          weight: 2.4,
+          life: 0.9,
+        })
         t.squash.kick(-3)
       }
     } else {
@@ -159,7 +180,15 @@ export class Tide implements Part {
       const L = this.place.living
       v.set(...fromLonLat((Math.random() - 0.5) * 0.2, L.who.face.mouth.y + 0.08 + Math.random() * 0.3))
       const r = L.seaRadius(v)
-      this.place.sparks.emit({ at: v.multiplyScalar(r), vel: w.copy(v).normalize().multiplyScalar(0.06), kind: 'ring', colour: '#e8ffff', size: 0.012 + Math.random() * 0.026, life: 0.7 + Math.random() * 0.5, drag: 1 })
+      this.place.sparks.emit({
+        at: v.multiplyScalar(r),
+        vel: w.copy(v).normalize().multiplyScalar(0.06),
+        kind: 'ring',
+        colour: '#e8ffff',
+        size: 0.012 + Math.random() * 0.026,
+        life: 0.7 + Math.random() * 0.5,
+        drag: 1,
+      })
     }
   }
   /** Water pouring off, or closing over. */
@@ -170,7 +199,16 @@ export class Tide implements Part {
       const r = Math.max(L.radiusAt(v), L.seaRadius(v)) + 0.02
       w.copy(v).multiplyScalar(0.3 + Math.random() * (up ? 0.7 : 0.4))
       w.y += up ? -0.2 : 0.3
-      this.place.sparks.emit({ at: v.multiplyScalar(r), vel: w, kind: i % 4 ? 'drop' : 'puff', colour: i % 2 ? '#dffcff' : '#8feaff', size: i % 4 ? 0.022 : 0.06, life: 0.7 + Math.random() * 0.5, weight: i % 4 ? 2 : 0.2, drag: i % 4 ? 0.1 : 3 })
+      this.place.sparks.emit({
+        at: v.multiplyScalar(r),
+        vel: w,
+        kind: i % 4 ? 'drop' : 'puff',
+        colour: i % 2 ? '#dffcff' : '#8feaff',
+        size: i % 4 ? 0.022 : 0.06,
+        life: 0.7 + Math.random() * 0.5,
+        weight: i % 4 ? 2 : 0.2,
+        drag: i % 4 ? 0.1 : 3,
+      })
     }
     this.game.emit('land', { thing: this.moon, speed: 0.8, water: true })
   }

@@ -2,13 +2,17 @@
 import * as T from 'three'
 import { BAR } from '../core/clock'
 import { clamp } from '../core/util'
+import { burst } from '../play/effects'
 import { fromLonLat } from '../world/sculpt'
 import { joins, nearestWild, over_, put, spotOn } from './bram'
 import type { Company } from './company'
-import { portrait, type Director } from './director'
-import { race, type Beat } from './runner'
+import type { Tide } from '../play/tide'
+import { DAY, portrait, type Director } from './director'
+import { over, race, type Beat } from './runner'
+import { lit, noonish, star, sunny, turnedTo } from './shots'
 
-const v = new T.Vector3()
+const v = new T.Vector3(),
+  UP = new T.Vector3(0, 1, 0)
 
 export function* lagoon(d: Director, c: Company): Beat {
   const g = d.game,
@@ -281,12 +285,11 @@ export function* lagoon(d: Director, c: Company): Beat {
       { dist: 3.05, pitch: 0.04, pace: 0.7 },
       (function* () {
         d.energy(0.3)
-        yield d.cue(0, 0.5)
-        // Bram, a long way off.
-        f.express('curious')
-        yield BAR * 1.35
+        yield faraway(d, tide)
+        noonish(p, DAY)
+        g.rig.cut({ yaw: -0.1, pitch: 0.04, dist: 3, fov: 38 })
         f.express('surprise')
-        yield BAR * 0.65
+        yield d.bar(1.75)
         joins(d, 'lagoon', 1)
         g.rig.frame({ dist: 2.65, fov: 34, pace: 0.3 })
         yield BAR * 2 + 0.4
@@ -300,4 +303,87 @@ export function* lagoon(d: Director, c: Company): Beat {
     yield 0.6
     yield d.say('l17')
   })
+}
+
+/** Three whales are the first to hear it. Then Bram, a long way off, over the top of her head. */
+function* faraway(d: Director, tide: Tide): Beat {
+  const p = d.place('lagoon'),
+    bram = d.place('bram'),
+    e = d.sound?.engine,
+    was = { hold: bram.hold, phase: bram.living.phase }
+  p.living.face.express('curious')
+  const [one, two, three] = tide.whales
+  const yaws = tide.whales.map((w) => w.yaw)
+  for (const w of tide.whales) w.keen = 90
+  try {
+    yield d.crane(function* (crane) {
+      crane.loose = 0.4
+      // All in a row, where the water is deepest.
+      tide.posing = true
+      const u = p.living.view.uniforms.uTide.value
+      two.dir.set(u.x, u.y, u.z).normalize()
+      noonish(p, sunny(p, two.dir, 0.42))
+      const { front, right } = lit(p, two.dir, 0.8)
+      one.dir.copy(two.dir).addScaledVector(right, -0.17).addScaledVector(front, 0.07).normalize()
+      three.dir.copy(two.dir).addScaledVector(right, 0.165).addScaledVector(front, 0.1).normalize()
+      one.yaw = 0.35
+      two.yaw = -0.1
+      three.yaw = -0.4
+      crane.cut(
+        star(p, two, { turn: 0.8, dist: 2.7, low: 0.46, look: 0.4, fov: 36, soft: 0.04, creep: -0.025 }),
+      )
+      d.runner.run(
+        (function* () {
+          yield 0.35
+          for (const [i, note, wait] of [
+            [1, 43, 0.62],
+            [0, 50, 0.62],
+            [2, 55, 0],
+          ] as const) {
+            const w = tide.whales[i]
+            w.lift.kick(5)
+            w.squash.kick(-6)
+            w.hum(3.4, 1)
+            d.runner.run(over(0.45, (k) => void (tide.rise[i] = k)))
+            burst(p, v.copy(w.pos).addScaledVector(w.dir, w.size * 0.8), { kind: ['drop', 'note'], n: 16, colour: ['#ffffff', '#c9f6ff', '#ffd84a'], size: 0.022, speed: 0.3, up: 1, weight: 1.6, life: 1.2 }) // prettier-ignore
+            e?.play('bow', { note, gain: 0.42, len: 3.2, attack: 0.2, release: 1.2, room: 1, bus: 'effects' })
+            e?.play('ooh', {
+              note: note + 12,
+              gain: 0.2,
+              len: 3,
+              attack: 0.2,
+              release: 1,
+              room: 1,
+              bus: 'effects',
+            })
+            yield wait
+          }
+        })(),
+      )
+      yield d.cue(0, 1.7, 2)
+      yield d.bar(0)
+      noonish(bram, turnedTo(bram, p.position))
+      bram.living.face.looking = true
+      bram.living.face.lookAt.copy(p.position)
+      crane.cut(() => {
+        const s = p.living.size
+        const to = bram.position.clone()
+        const out = to.clone().sub(p.position).setY(0).normalize()
+        const at = p.position.clone().addScaledVector(out, -1.75 * s).addScaledVector(UP, 1.44 * s) // prettier-ignore
+        const k = Math.max(0, d.sofar)
+        return { at, to: to.addScaledVector(UP, -0.1), fov: 8.6 - 0.3 * k, aperture: 0.02, focus: at.distanceTo(to) } // prettier-ignore
+      })
+      yield d.bar(1.2)
+    })
+  } finally {
+    tide.posing = false
+    for (const [i, w] of tide.whales.entries()) {
+      w.keen = 3
+      w.yaw = yaws[i]
+      tide.rise[i] = 0
+    }
+    bram.living.face.looking = false
+    bram.living.phase = was.phase
+    bram.hold = was.hold
+  }
 }

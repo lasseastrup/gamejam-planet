@@ -191,9 +191,23 @@ export function* rose(d: Director, c: Company): Beat {
       (function* () {
         yield d.say('r29')
         d.energy(0.22)
+        const b = g.saucer.pilot
+        yield meanwhile(
+          d,
+          p,
+          function* () {
+            f.express('shy')
+            b.do('nods', { then: 'heart' })
+            yield d.cue(8, 2.9, 2)
+            f.express('worried', { lid: -0.2 })
+          },
+          { side: -0.2, yaw: -0.24, dist: 2.95, low: 0.38 },
+        )
+        g.rig.cut({ dist: 2.95, pitch: 0.04, fov: 34 })
+        f.express('tender')
+        yield () => d.sofar >= -0.8
         d.choir.resting.clear()
         joins(d, 'rose', 1)
-        yield d.cue(8, 0.8)
         g.rig.frame({ dist: 2.45, fov: 32, pace: 0.34 })
         // As far as "all".
         yield 0.8 + BEAT * 7.95

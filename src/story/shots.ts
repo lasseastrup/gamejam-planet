@@ -3,6 +3,8 @@ import * as T from 'three'
 import { clamp, lerp } from '../core/util'
 import type { Game } from '../game'
 import type { Living } from '../render/living'
+import type { Place } from '../play/place'
+import type { Thing } from '../play/thing'
 import type { Pose } from '../play/track'
 
 /** Anybody who can have their picture taken. */
@@ -106,6 +108,94 @@ export const around = (p: Sitter, a: Around, b: Around = a, seconds = 1) => {
       fov: mix(a.fov ?? 38, b.fov),
       aperture: soft * s,
       focus: Math.max(0.05, at.distanceTo(p.position) - mix(a.sharp ?? 0.9, b.sharp) * s),
+    }
+  }
+}
+
+/** Set the time of day somewhere at once, without a night going by. */
+export const noonish = (p: Place, light: number) => {
+  p.living.phase = Math.floor(p.living.phase) + light
+  p.hold = light
+}
+/** The time of day at which the sun stands this high over a spot; or as near as it gets there. */
+export const sunny = (p: Place, dir: T.Vector3, want = 0.5) => {
+  const was = p.living.phase
+  let best = 0.36,
+    off = 9
+  for (let i = 0; i < 50; i++) {
+    p.living.phase = Math.floor(was) + i / 50
+    f.copy(dir).transformDirection(ground(p).matrixWorld)
+    const miss = Math.abs(-f.dot(x.copy(p.position).normalize()) - want)
+    if (miss < off - 1e-4) {
+      off = miss
+      best = i / 50
+    }
+  }
+  p.living.phase = was
+  ground(p)
+  return best
+}
+/** The time of day at which somebody is looking at that. */
+export const turnedTo = (p: Place, at: T.Vector3) => {
+  const was = p.living.phase
+  let best = 0.36,
+    off = -9
+  for (let i = 0; i < 90; i++) {
+    p.living.phase = Math.floor(was) + i / 90
+    const k = facing(p, f).dot(x.copy(at).sub(p.position).normalize())
+    if (k > off) {
+      off = k
+      best = i / 90
+    }
+  }
+  p.living.phase = was
+  ground(p)
+  return best
+}
+export interface Low {
+  /** How far round from the light, in radians. */
+  turn?: number
+  /** In its own heights: how far away, how high up, and how far up it to look. */
+  dist?: number
+  low?: number
+  look?: number
+  /** Look past it, to the side. */
+  past?: number
+  fov?: number
+  soft?: number
+  /** Coming closer, per second. */
+  creep?: number
+}
+/** Standing on the ground somewhere, `turn` round from the light: where the camera is, and what is to the right of the picture. In planet space. */
+export const lit = (p: Place, dir: T.Vector3, turn = 0.7) => {
+  const front = ground(p).worldToLocal(new T.Vector3())
+  front.addScaledVector(dir, -front.dot(dir)).normalize()
+  const side = new T.Vector3().crossVectors(dir, front)
+  front.multiplyScalar(Math.cos(turn)).addScaledVector(side, Math.sin(turn))
+  return { front, right: side.crossVectors(dir, front) }
+}
+/** Something that stands on the ground, from about its own height, with the light coming in from one side. */
+export const star = (p: Place, t: Thing, o: Low = {}) => {
+  let since = -1
+  return (): Pose => {
+    if (since < 0) since = p.game.time
+    const g = ground(p),
+      s = t.size * p.living.size
+    const up = t.dir.clone().transformDirection(g.matrixWorld)
+    const foot = g.localToWorld(t.pos.clone())
+    const { front, right } = lit(p, t.dir, o.turn)
+    front.transformDirection(g.matrixWorld)
+    right.transformDirection(g.matrixWorld)
+    const away = (o.dist ?? 2.6) * Math.exp(-(o.creep ?? 0.05) * (p.game.time - since))
+    const at = foot.clone().addScaledVector(front, away * s).addScaledVector(up, (o.low ?? 0.35) * s) // prettier-ignore
+    const to = foot.clone().addScaledVector(up, (o.look ?? 0.55) * s).addScaledVector(right, (o.past ?? 0) * s) // prettier-ignore
+    return {
+      at,
+      to,
+      up,
+      fov: o.fov ?? 36,
+      aperture: (o.soft ?? 0.1) * s,
+      focus: Math.max(0.02, at.distanceTo(foot.addScaledVector(up, 0.5 * s)) - 0.3 * s),
     }
   }
 }

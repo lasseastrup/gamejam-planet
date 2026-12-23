@@ -477,44 +477,65 @@ function* deadAir(d: Director, crane: Crane): Beat {
   s.group.visible = true
   s.radius = 1
   s.snap = true
-  let turn = 0
+  const cam = new T.Vector3(3.9, 13.5, -8.1),
+    to = new T.Vector3(5, 13.2, -13),
+    b = s.pilot
+  let k = 0
+  s.pilot.stop()
+  s.pilot.turned = true
   const hover = d.runner.run((dt) => {
+    k += dt
     s.radius = 1
     s.update(
       dt,
       g.time,
       v.copy(here).setY(here.y + Math.sin(g.time * 1.4) * 0.05),
       new T.Vector3(0, 1, 0),
-      w.set(Math.sin(turn), 0, Math.cos(turn)).clone(),
+      w.copy(cam).sub(here).setY(0).normalize().clone(),
       null,
       1,
       8,
     )
     return false
   })
-  crane.cut({ at: new T.Vector3(3.6, 13.9, -7.9), to: new T.Vector3(5, 13.05, -13), fov: 36 })
-  yield 0.9
+  crane.loose = 0.3
+  crane.cut(() => ({
+    at: cam,
+    to,
+    fov: 29 - 0.45 * Math.min(k, 14),
+    aperture: 0.04,
+    focus: cam.distanceTo(here) - 0.4,
+  }))
+  b.do('phone', { seconds: 3.6 })
+  yield 0.7
   yield d.say('z10')
   // Click.
   e?.play('wood', { gain: 0.5, rate: 1.9, bus: 'effects' })
   e?.whoosh({ from: 3400, to: 2600, time: 1.7, gain: 0.12, attack: 0.02, q: 0.4 })
   e?.tone({ from: 440, to: 436, time: 1.5, type: 'sine', gain: 0.03 })
   d.talk.onAir = false
-  yield 0.5
-  turn = 0.5
+  yield 0.45
+  b.stop()
+  b.temper = 'worried'
+  b.peek(new T.Vector3(1, 13.6, -11), 0.6)
   yield 0.7
-  turn = -0.6
+  b.peek(new T.Vector3(9.5, 13.4, -10), 0.7)
   yield 0.8
-  turn = 0
-  yield 0.4
+  // Did you do that?
+  b.peek(cam, 2.1)
+  yield 0.35
   d.sound?.beep('ask')
-  yield 1.9
+  b.do('shrug')
+  yield 1.65
   // There it is again.
-  for (const [note, wait] of [
-    [67, 0.94],
-    [71, 1.55],
-    [70, 1.5],
-  ] as const) {
+  const mo = new T.Vector3(12, 14.4, -9.5)
+  for (const [i, [note, wait]] of (
+    [
+      [67, 0.94],
+      [71, 1.55],
+      [70, 1.5],
+    ] as const
+  ).entries()) {
     e?.play('hum', {
       note,
       len: wait * 0.95,
@@ -527,9 +548,14 @@ function* deadAir(d: Director, crane: Crane): Beat {
       dark: 1300,
       pan: 0.6,
     })
-    turn = 0.9
+    if (i === 0) b.temper = 'awe'
+    if (i === 1) b.do('hush', { seconds: 2.4 })
+    b.peek(i === 1 ? cam : mo, wait + 0.3)
     yield wait
   }
+  b.stop()
+  b.turned = false
+  b.temper = 'calm'
   hover.stop()
   s.group.visible = false
 }
