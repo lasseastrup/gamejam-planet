@@ -564,7 +564,7 @@ export class Stage {
       ...o,
       depthBuffer: true,
       depthTexture,
-      samples: this.tier.msaa,
+      samples: Math.min(this.tier.msaa, this.edges()),
     })
     this.lit = new T.WebGLRenderTarget(W, H, o)
     const half = (k: number) => new T.WebGLRenderTarget(Math.max(1, W >> k), Math.max(1, H >> k), o)
@@ -575,6 +575,13 @@ export class Stage {
     this.aoA = half(1)
     this.aoB = half(1)
     this.soft = half(1)
+  }
+
+  /** How often a card can smooth the edges of a picture this deep. Not always as often as it says. */
+  private edges() {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext
+    const can = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) as Int32Array | null
+    return can?.[0] ?? 0
   }
 
   private draw(m: T.ShaderMaterial, to: T.WebGLRenderTarget | null, clear = true) {
