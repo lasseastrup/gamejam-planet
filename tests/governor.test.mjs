@@ -42,6 +42,50 @@ test('sharpness goes when it has to, and comes back on an ordinary screen', () =
   assert.ok(h.scale < 0.9 && h.scale > 0.6, 'settled at ' + h.scale)
 })
 
+/** The same on a screen that ticks, with a card that has a queue and falls behind bit by bit. */
+function tick(g, seconds, cost, hz = 60) {
+  const beat = 1 / hz
+  let debt = 0,
+    late = 0,
+    seen = 0,
+    changes = 0,
+    k = 1
+  for (let t = 0; t < seconds;) {
+    // Not every picture is equally hard.
+    k = (k * 16807) % 2147483647
+    debt += cost(g.scale, t) * (0.9 + (0.2 * k) / 2147483647)
+    const beats = Math.max(1, Math.ceil(debt / beat - 1))
+    debt = Math.max(0, debt - beats * beat)
+    t += beats * beat
+    if (t > seconds / 2) {
+      seen++
+      if (beats * beat > 1 / 54) late++
+    }
+    if (g.frame(beats * beat)) changes++
+  }
+  return { late: late / seen, changes }
+}
+
+test('a picture that is late now and then is worth a little sharpness', () => {
+  for (const [ms, hz] of [
+    [18, 60],
+    [20, 60],
+    [18, 144],
+  ]) {
+    const g = new Governor()
+    const { late } = tick(g, 120, (s, t) => (t < 3 ? 0.005 : (ms / 1000) * s * s), hz)
+    assert.ok(late < 0.04, `${ms} ms at ${hz}: ${(late * 100).toFixed(0)}% late`)
+    assert.ok(g.scale >= 0.75, 'and still sharp: ' + g.scale)
+  }
+})
+
+test('but not if it makes no difference', () => {
+  const g = new Governor()
+  const { changes } = tick(g, 600, () => 0.0184)
+  assert.equal(g.scale, 1)
+  assert.ok(changes <= 12, changes + ' changes in ten minutes')
+})
+
 test('it does not keep trying what did not work', () => {
   const g = new Governor()
   const seen = drive(g, 600, (s) => (s > 0.8 ? 0.024 : 0.012))
