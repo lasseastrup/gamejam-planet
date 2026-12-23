@@ -18,6 +18,8 @@ self.onmessage = ({ data }: MessageEvent<Order>) => {
     world.turf.position.buffer,
     world.turf.normal.buffer,
     world.turf.colour.buffer,
+    world.grid.start.buffer,
+    world.grid.items.buffer,
   ]
   if (m.indices) transfer.push(m.indices.buffer)
   ;(self as unknown as Worker).postMessage(world, transfer)

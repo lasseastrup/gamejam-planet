@@ -4,6 +4,7 @@ import { FIRST_LIGHT, LOOP, Transport } from './core/clock'
 import { Bus, type Happenings } from './core/events'
 import { Governor } from './core/governor'
 import { readSave, writeSave, type Save } from './core/save'
+import { atOnce } from './core/slowly'
 import { clamp, ease, lerp, smooth } from './core/util'
 import { Album } from './play/album'
 import { effects } from './play/effects'
@@ -22,6 +23,7 @@ import { Stage } from './render/stage'
 import { Sun } from './render/sun'
 import { tierNames, tiers, type Tier, type TierName } from './render/tiers'
 import { cast, type PlanetId } from './world/cast'
+import type { WorldData } from './world/generate'
 import { loadWorld } from './world/load'
 
 /** Something that wants to be told about every frame. */
@@ -126,11 +128,12 @@ export class Game {
     return true
   }
 
-  /** Make a world and hang it up. */
-  async bring(id: PlanetId) {
+  /** Make a world and hang it up. `first` gets to see what it is made of before anybody lives there. */
+  async bring(id: PlanetId, first?: (data: WorldData) => Promise<unknown>) {
     const had = this.places.get(id)
     if (had) return had
     const data = await loadWorld(id, this.tier)
+    await first?.(data)
     const L = new Living(data, this.tier)
     const at = this.save.moved[id]
     if (at) L.position.set(...at)
@@ -151,13 +154,18 @@ export class Game {
   get place() {
     return this.rig.place
   }
-  /** Make the edges of everything. Nobody will need them for an hour. */
+  /** Make the edges of everything, a stitch at a time. They stay out of sight until it is time. */
+  readonly sewing = this.stitches()
+  private *stitches(): Generator<void> {
+    const p = new Pocket(this.stars)
+    yield* p.build(this.stage.scene.background as T.CubeTexture, this.tier)
+    this.stage.scene.add(p.group)
+    this.pocket = p
+  }
+  /** The edges of everything, with whatever is still missing done at once. */
   sew() {
-    if (!this.pocket) {
-      this.pocket = new Pocket(this.stage.scene.background as T.CubeTexture, this.stars, this.tier)
-      this.stage.scene.add(this.pocket.group)
-    }
-    return this.pocket
+    if (!this.pocket) atOnce(this.sewing)
+    return this.pocket!
   }
 
   // ---------------------------------------------------------------- getting about

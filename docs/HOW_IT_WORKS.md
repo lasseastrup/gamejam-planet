@@ -39,6 +39,13 @@ on the beat, ask it.
 Anything that happens in every frame goes by `dt`, so that a fast screen gets the same game as a slow one: `ease` for getting
 somewhere, `drip` for so many a second (`core/util.ts`).
 
+## Nobody should have to wait
+
+Whatever takes longer than a picture is made before anybody needs it, while they are still at the front door
+(`Company.beforehand`). The planets are made in a worker (`world/worker.ts`). Things that need the page itself are generators that
+yield now and then, and `slowly` runs those a few milliseconds at a time (`core/slowly.ts`). Whoever cannot wait gets the rest
+`atOnce`. The paint for anything carried into the scene is prepared in the background, seen or not (`Stage.prepare`).
+
 ## Quality
 
 `render/tiers.ts` has the five tiers. `render/guess.ts` picks one by the name of the graphics card, or by timing some sums if it will

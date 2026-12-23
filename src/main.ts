@@ -8,6 +8,7 @@ import './ui/panels.css'
 import './ui/old.css'
 import { Sound } from './audio/sound'
 import { before, home, newGame } from './core/save'
+import { pace } from './core/slowly'
 import { Game } from './game'
 import type { TierName } from './render/tiers'
 import { Company } from './story/company'
@@ -70,8 +71,12 @@ async function start() {
   c.furnish(g.places.get('bram')!)
   const controls = new Controls(g, d, c, ui)
   await Promise.race([stocked, new Promise((r) => setTimeout(r, 12000))])
-  // Draw a few frames behind the curtain, so shaders are warm.
+  // Draw a few frames behind the curtain, so shaders are warm. The little photo studio needs a moment as well.
   for (let i = 0; i < 3; i++) (g.step(1 / 60), g.draw(1 / 60)) // prettier-ignore
+  ui.studio.portrait('drill')
+  // Nothing moves at the front door the first time. After that it does, a little.
+  pace.rest = fresh ? 2 : 12
+  void c.beforehand()
 
   let on: Promise<void> | undefined
   /** Browsers would rather nobody made a noise until something has been touched. */
@@ -91,6 +96,7 @@ async function start() {
   const go = async () => {
     if (gone) return
     gone = true
+    pace.rest = 30
     // Without any loudspeakers this may never happen.
     await Promise.race([listen(), new Promise((r) => setTimeout(r, 1500))])
     if (fresh) {
@@ -102,8 +108,6 @@ async function start() {
     boot.classList.add('gone')
     setTimeout(() => boot.remove(), 900)
     canvas.focus({ preventScroll: true })
-    // Everybody else is made in the background, once things have settled down.
-    setTimeout(() => void c.summon(), fresh ? 9000 : 1200)
     if (!fresh) {
       await welcome?.leave()
       d.runner.run(story(d, c))

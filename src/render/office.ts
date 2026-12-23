@@ -1,8 +1,12 @@
 /** Head Office. All of it. */
 import * as T from 'three'
+import { atOnce } from '../core/slowly'
 import { hash, TAU } from '../core/util'
-import type { Living } from './living'
+import { sampleSurface, type SurfaceHit } from '../tinyplanet/planet/props'
+import { cast } from '../world/cast'
+import type { WorldData } from '../world/generate'
 import { fromLonLat } from '../world/sculpt'
+import type { Living } from './living'
 import { Kit, type XYZ } from './kit'
 import { inks, postcard } from './print'
 import { toyMaterial, type Toy } from './toy'
@@ -269,6 +273,40 @@ function switchboard(k: Kit) {
   }
 }
 
+/** All of it as one piece, a bit at a time. There is a good deal of paper. */
+export function* furniture({ id, terrain }: WorldData): Generator<void, T.BufferGeometry> {
+  const k = new Kit(17)
+  dressed(k, cast[id].face.eye)
+  yield
+  const hit: SurfaceHit = { radius: 1, height: 0, nx: 0, ny: 1, nz: 0 }
+  const stand = (lon: number, lat: number, size: number, turn: number, draw: () => void) => {
+    const n = new T.Vector3(...fromLonLat(lon, lat))
+    const r = sampleSurface(terrain.mesh, n.x, n.y, n.z, hit) ? hit.radius : 1
+    const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), n)
+    // Fronts towards whoever is in front of her.
+    const front = new T.Vector3(0, 0, 1).addScaledVector(n, -n.z).normalize()
+    const now = new T.Vector3(0, 0, 1).applyQuaternion(q)
+    const angle = Math.atan2(new T.Vector3().crossVectors(now, front).dot(n), now.dot(front))
+    q.premultiply(new T.Quaternion().setFromAxisAngle(n, angle + turn))
+    const e = new T.Euler().setFromQuaternion(q)
+    k.at(n.multiplyScalar(r - 0.015).toArray() as XYZ, [e.x, e.y, e.z], size, draw)
+  }
+  yield stand(-0.98, 0.62, 0.46, 0.35, () => desk(k))
+  yield stand(-0.66, 0.92, 0.5, 0.4, () => lamp(k))
+  yield stand(0.98, 0.72, 0.5, -0.4, () => cabinet(k, '#7fa08a', 0))
+  yield stand(1.24, 0.5, 0.5, -0.45, () => cabinet(k, '#8fa9bf', 2))
+  yield stand(1.5, 0.3, 0.5, -0.5, () => cabinet(k, '#c79a6a', 1))
+  yield stand(1.1, 0.24, 0.42, -0.2, () => pile(k, 34, 1))
+  yield stand(1.32, 0.04, 0.42, 0.1, () => pile(k, 22, 4))
+  yield stand(-1.28, 0.28, 0.5, 0.5, () => switchboard(k))
+  yield stand(-1.1, -0.18, 0.4, 0.2, () => pile(k, 27, 8))
+  for (let i = 0; i < 16; i++)
+    yield stand(1.9 + hash(i) * 2.4, -0.7 + hash(i + 9) * 1.5, 0.42, hash(i + 4) * 6, () =>
+      pile(k, 6 + Math.floor(hash(i + 2) * 40), i * 11),
+    )
+  return k.geometry()
+}
+
 export interface Card {
   caption: string
   /** Written down as text, or nothing at all. */
@@ -287,37 +325,11 @@ export class Office {
   constructor(
     readonly living: Living,
     private readonly tier: Tier,
+    furnished = atOnce(furniture(living.data)),
   ) {
     const u = living.view.uniforms
     this.toy = toyMaterial(u, tier.defines, { doubleSide: true, name: 'Office' })
-    const k = new Kit(17)
-    dressed(k, living.who.face.eye)
-    const stand = (lon: number, lat: number, size: number, turn: number, draw: () => void) => {
-      const n = new T.Vector3(...fromLonLat(lon, lat))
-      const r = living.radiusAt(n)
-      const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), n)
-      // Fronts towards whoever is in front of her.
-      const front = new T.Vector3(0, 0, 1).addScaledVector(n, -n.z).normalize()
-      const now = new T.Vector3(0, 0, 1).applyQuaternion(q)
-      const angle = Math.atan2(new T.Vector3().crossVectors(now, front).dot(n), now.dot(front))
-      q.premultiply(new T.Quaternion().setFromAxisAngle(n, angle + turn))
-      const e = new T.Euler().setFromQuaternion(q)
-      k.at(n.multiplyScalar(r - 0.015).toArray() as XYZ, [e.x, e.y, e.z], size, draw)
-    }
-    stand(-0.98, 0.62, 0.46, 0.35, () => desk(k))
-    stand(-0.66, 0.92, 0.5, 0.4, () => lamp(k))
-    stand(0.98, 0.72, 0.5, -0.4, () => cabinet(k, '#7fa08a', 0))
-    stand(1.24, 0.5, 0.5, -0.45, () => cabinet(k, '#8fa9bf', 2))
-    stand(1.5, 0.3, 0.5, -0.5, () => cabinet(k, '#c79a6a', 1))
-    stand(1.1, 0.24, 0.42, -0.2, () => pile(k, 34, 1))
-    stand(1.32, 0.04, 0.42, 0.1, () => pile(k, 22, 4))
-    stand(-1.28, 0.28, 0.5, 0.5, () => switchboard(k))
-    stand(-1.1, -0.18, 0.4, 0.2, () => pile(k, 27, 8))
-    for (let i = 0; i < 16; i++)
-      stand(1.9 + hash(i) * 2.4, -0.7 + hash(i + 9) * 1.5, 0.42, hash(i + 4) * 6, () =>
-        pile(k, 6 + Math.floor(hash(i + 2) * 40), i * 11),
-      )
-    this.group.add(new T.Mesh(k.geometry(), this.toy))
+    this.group.add(new T.Mesh(furnished, this.toy))
 
     // What the lamp does to the dark.
     this.glow = new T.Mesh(

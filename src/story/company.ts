@@ -1,18 +1,20 @@
 /** Everybody the story can call on, and how each world is found when you get there. */
 import { Flotsam } from '../play/flotsam'
 import { Folk } from '../play/folk'
+import { slowly } from '../core/slowly'
 import type { Game } from '../game'
 import { Life } from '../play/life'
 import type { Place } from '../play/place'
+import { stock } from '../play/models'
 import { Rain } from '../play/rain'
 import { Tide } from '../play/tide'
 import { Fleet } from '../render/fleet'
-import { Office, type Card } from '../render/office'
+import { furniture, Office, type Card } from '../render/office'
 import { Outside } from '../render/outside'
 import { Aurora } from '../render/aurora'
 import { Button } from '../render/button'
 import type { Old } from '../ui/old'
-import { Vector3 } from 'three'
+import { Vector3, type BufferGeometry } from 'three'
 import { cast, PLANETS } from '../world/cast'
 import { loadWorld } from '../world/load'
 import type { Director } from './director'
@@ -21,6 +23,7 @@ import { PROPER, wear } from './frost'
 import type { Row } from './line'
 import { Beep } from './beep'
 import { Manners } from './manners'
+import { cutting } from './title'
 
 const v = new Vector3(),
   w = new Vector3()
@@ -111,7 +114,7 @@ export class Company {
       if (flag('gifts')) this.life.stocked.add('rose')
     }
     if (p.id === 'mo') {
-      this.office = new Office(p.living, this.game.tier)
+      this.office = new Office(p.living, this.game.tier, this.premises)
       this.game.parts.add({ update: (_, time) => this.office.update(time) })
       p.living.view.root.visible = false
       p.hold = 0.42
@@ -192,11 +195,32 @@ export class Company {
     })())
   }
 
+  /** Everything in the office, ready to be carried in. */
+  private premises?: BufferGeometry
+  /**
+   * Make whatever takes a while, while somebody is still looking for the button. The other worlds are made off to one
+   * side; the rest goes a few milliseconds at a time. Later on there will be something to watch.
+   */
+  async beforehand() {
+    void this.summon()
+    const { game, d } = this
+    if (!game.save.chapter) await slowly(cutting())
+    await slowly(stock())
+    await slowly(game.sewing)
+    if (d.ui) await slowly(d.ui.studio.album())
+  }
+
   private coming: Promise<void> | null = null
   /** Make the rest of the neighbourhood while nobody is looking. */
   summon() {
     return (this.coming ??= (async () => {
-      for (const id of PLANETS) if (!this.game.places.has(id)) this.furnish(await this.game.bring(id))
+      for (const id of PLANETS)
+        if (!this.game.places.has(id))
+          this.furnish(
+            await this.game.bring(id, async (data) => {
+              if (id === 'mo') this.premises = await slowly(furniture(data))
+            }),
+          )
     })())
   }
 }

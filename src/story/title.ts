@@ -5,7 +5,7 @@ import { chordAt, nearest } from '../audio/theory'
 import { STEP } from '../core/clock'
 import { clamp, hash, smooth, TAU } from '../core/util'
 import type { Game } from '../game'
-import { line, scrap, warm, type Letter } from '../render/letters'
+import { line, scrap, snip, type Letter } from '../render/letters'
 import type { Beat } from './runner'
 
 const SHELLS = { A: 6, AA: 9, AAA: 14, AAAA: 20, AAAAA: 28 }
@@ -27,12 +27,13 @@ interface Flying extends Letter {
 const v = new T.Vector3(),
   w = new T.Vector3()
 
-/** Cut the letters out beforehand, one at a time, while nobody is looking. */
+/** Cut the letters out beforehand. */
+export function* cutting() {
+  for (const ch of new Set(LINES.join(''))) yield* snip(ch)
+}
+/** If somebody came in before that was done, then it is one snip at a time while they do the paperwork. */
 export function* scissors(): Beat {
-  for (const ch of new Set(LINES.join(''))) {
-    warm(ch)
-    yield 0.3
-  }
+  for (const _ of cutting()) yield 0.02
 }
 
 export class Title {

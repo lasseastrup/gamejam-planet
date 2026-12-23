@@ -4,6 +4,7 @@ import { hash, wrap } from '../core/util'
 import type { Save } from '../core/save'
 import type { Part } from '../game'
 import { burst } from '../play/effects'
+import type { Place } from '../play/place'
 import { h } from '../ui/dom'
 import { DAY, type Director } from './director'
 import { Evening } from './free'
@@ -56,6 +57,8 @@ export class Welcome implements Part {
   private before
   private band = false
   private off: (() => void) | null = null
+  /** Everybody else, waiting round the corner until the door is open. */
+  private readonly round = new Set<Place>()
   private readonly press = () => {
     this.idle = 0
     void this.listen().then(() => {
@@ -106,8 +109,14 @@ export class Welcome implements Part {
       if (g.song.leap) return
       g.parts.delete(this)
       p.hold = this.before.hold
+      for (const q of this.round) q.living.view.root.visible = true
       return this.off()
     }
+    for (const q of g.places.values())
+      if (q !== p && q.living.view.root.visible) {
+        q.living.view.root.visible = false
+        this.round.add(q)
+      }
     this.pose()
     // Whatever you are pointing at must be interesting.
     f.lookAt.copy(v.set(at.x, at.y, 0.5).unproject(cam).sub(cam.position).setLength(cam.position.distanceTo(p.position) * 0.55).add(cam.position)) // prettier-ignore

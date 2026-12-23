@@ -15,49 +15,57 @@ export const inks = () =>
     ),
   ).catch(() => {})
 
-function sheet(w: number, h: number, draw: (c: C) => void, colour = true) {
+function paper(w: number, h: number) {
   const e = document.createElement('canvas')
   e.width = w
   e.height = h
-  draw(e.getContext('2d')!)
-  const t = new T.CanvasTexture(e)
+  return e.getContext('2d')!
+}
+function sheet(w: number, h: number, draw: (c: C) => void, colour = true) {
+  const c = paper(w, h)
+  draw(c)
+  return print(c, colour)
+}
+function print(c: C, colour = true) {
+  const t = new T.CanvasTexture(c.canvas)
   t.colorSpace = colour ? T.SRGBColorSpace : T.NoColorSpace
   t.anisotropy = 8
   t.generateMipmaps = true
   t.minFilter = T.LinearMipmapLinearFilter
   return t
 }
+/** A swatch of thread that fits next to itself, for rows that shift 0.05, 0.1, 0.15 and so on for every step down. */
+function swatch(dark: string, slant: number) {
+  const s = paper(13, 130)
+  s.lineWidth = 2.2
+  for (const [from, thread, alpha] of [
+    [0.5, dark, 0.5],
+    [3.5, '#ffffff', 0.3],
+  ] as const) {
+    s.strokeStyle = thread
+    s.globalAlpha = alpha
+    for (let x = from - 130 * slant - 6.5; x < 20; x += 6.5) {
+      s.beginPath()
+      s.moveTo(x - 9 * slant, -9)
+      s.lineTo(x + 139 * slant, 139)
+      s.stroke()
+    }
+  }
+  return s.canvas
+}
 /** Anything drawn inside comes out as rows of thread. */
 function sewn(c: C, w: number, h: number, colour: string, dark: string, draw: (c: C) => void, slant = 0.35) {
-  const e = document.createElement('canvas')
-  e.width = w
-  e.height = h
-  const k = e.getContext('2d')!
+  const k = paper(w, h)
   k.fillStyle = k.strokeStyle = colour
   draw(k)
   k.globalCompositeOperation = 'source-atop'
-  k.strokeStyle = dark
-  k.lineWidth = 2.2
-  k.globalAlpha = 0.5
-  for (let x = -h; x < w + h; x += 6.5) {
-    k.beginPath()
-    k.moveTo(x, 0)
-    k.lineTo(x + h * slant, h)
-    k.stroke()
-  }
-  k.strokeStyle = '#ffffff'
-  k.globalAlpha = 0.3
-  for (let x = -h + 3; x < w + h; x += 6.5) {
-    k.beginPath()
-    k.moveTo(x, 0)
-    k.lineTo(x + h * slant, h)
-    k.stroke()
-  }
+  k.fillStyle = k.createPattern(swatch(dark, slant), 'repeat')!
+  k.fillRect(0, 0, w, h)
   c.save()
   c.shadowColor = 'rgba(60,20,20,.55)'
   c.shadowBlur = 7
   c.shadowOffsetY = 5
-  c.drawImage(e, 0, 0)
+  c.drawImage(k.canvas, 0, 0)
   c.restore()
 }
 const middle = (c: C, text: string, x: number, y: number, font: string, spacing = 0) => {
@@ -68,99 +76,103 @@ const middle = (c: C, text: string, x: number, y: number, font: string, spacing 
   c.fillText(text, x, y)
 }
 
-/** Sewn into the lining. */
-export const labelArt = () =>
-  sheet(2048, 1280, (c) => {
-    c.fillStyle = '#fbf3df'
-    c.fillRect(0, 0, 2048, 1280)
-    // Ribbon weave.
-    for (let y = 0; y < 1280; y += 5) {
-      c.fillStyle = y % 10 ? 'rgba(180,150,110,.09)' : 'rgba(255,255,255,.35)'
-      c.fillRect(0, y, 2048, 2.5)
-    }
-    const red = ['#d5402f', '#7d1a1a'] as const,
-      navy = ['#2b356f', '#121838'] as const
-    sewn(c, 2048, 1280, ...red, (k) => {
-      k.lineWidth = 15
-      k.strokeRect(58, 58, 2048 - 116, 1280 - 116)
-      middle(k, 'POCKET', 1024, 290, `400 350px ${LOUD}`, 14)
-      middle(k, 'INDUSTRIES', 1024, 566, `400 236px ${LOUD}`, 10)
-    })
-    sewn(
-      c,
-      2048,
-      1280,
-      ...navy,
-      (k) => {
-        middle(k, 'Fine Outerwear', 1024, 760, `600 104px ${ROUND}`, 4)
-        middle(k, 'Check pockets before washing', 1024, 1130, `600 80px ${ROUND}`, 2)
-        // Care instructions.
-        k.lineWidth = 13
-        k.lineCap = k.lineJoin = 'round'
-        const y = 944
-        const at = (i: number) => 1024 + (i - 2) * 250
-        const cross_ = (x: number) => {
-          k.beginPath()
-          k.moveTo(x - 74, y - 66)
-          k.lineTo(x + 74, y + 66)
-          k.moveTo(x + 74, y - 66)
-          k.lineTo(x - 74, y + 66)
-          k.stroke()
-        }
-        // Wash gently.
-        let x = at(0)
-        k.beginPath()
-        k.moveTo(x - 76, y - 34)
-        k.lineTo(x - 56, y + 52)
-        k.lineTo(x + 56, y + 52)
-        k.lineTo(x + 76, y - 34)
-        for (let i = 0; i <= 12; i++) k.lineTo(x + 76 - (152 * i) / 12, y - 34 + Math.sin(i * 1.05) * 12)
-        k.stroke()
-        middle(k, '♥', x, y + 12, `400 62px ${ROUND}`)
-        // No drills.
-        x = at(1)
-        k.fillRect(x - 40, y - 62, 80, 44)
-        k.beginPath()
-        k.moveTo(x - 27, y - 10)
-        k.lineTo(x + 27, y - 10)
-        k.lineTo(x, y + 62)
-        k.closePath()
-        k.fill()
-        cross_(x)
-        // Do not tumble.
-        x = at(2)
-        k.strokeRect(x - 58, y - 58, 116, 116)
-        k.beginPath()
-        k.arc(x, y, 38, 0, 7)
-        k.stroke()
-        cross_(x)
-        // Warm.
-        x = at(3)
-        k.beginPath()
-        k.arc(x, y, 32, 0, 7)
-        k.fill()
-        for (let i = 0; i < 9; i++) {
-          const a = (i / 9) * Math.PI * 2
-          k.beginPath()
-          k.moveTo(x + Math.cos(a) * 48, y + Math.sin(a) * 48)
-          k.lineTo(x + Math.cos(a) * 68, y + Math.sin(a) * 68)
-          k.stroke()
-        }
-        middle(k, 'S', at(4), y + 4, `400 150px ${LOUD}`)
-      },
-      0.6,
-    )
+/** Sewn into the lining, one colour of thread after the other. */
+export function* labelArt(): Generator<void, T.CanvasTexture> {
+  const c = paper(2048, 1280)
+  c.fillStyle = '#fbf3df'
+  c.fillRect(0, 0, 2048, 1280)
+  // Ribbon weave.
+  for (let y = 0; y < 1280; y += 5) {
+    c.fillStyle = y % 10 ? 'rgba(180,150,110,.09)' : 'rgba(255,255,255,.35)'
+    c.fillRect(0, y, 2048, 2.5)
+  }
+  yield
+  const red = ['#d5402f', '#7d1a1a'] as const,
+    navy = ['#2b356f', '#121838'] as const
+  sewn(c, 2048, 1280, ...red, (k) => {
+    k.lineWidth = 15
+    k.strokeRect(58, 58, 2048 - 116, 1280 - 116)
+    middle(k, 'POCKET', 1024, 290, `400 350px ${LOUD}`, 14)
+    middle(k, 'INDUSTRIES', 1024, 566, `400 236px ${LOUD}`, 10)
   })
+  yield
+  sewn(
+    c,
+    2048,
+    1280,
+    ...navy,
+    (k) => {
+      middle(k, 'Fine Outerwear', 1024, 760, `600 104px ${ROUND}`, 4)
+      middle(k, 'Check pockets before washing', 1024, 1130, `600 80px ${ROUND}`, 2)
+      // Care instructions.
+      k.lineWidth = 13
+      k.lineCap = k.lineJoin = 'round'
+      const y = 944
+      const at = (i: number) => 1024 + (i - 2) * 250
+      const cross_ = (x: number) => {
+        k.beginPath()
+        k.moveTo(x - 74, y - 66)
+        k.lineTo(x + 74, y + 66)
+        k.moveTo(x + 74, y - 66)
+        k.lineTo(x - 74, y + 66)
+        k.stroke()
+      }
+      // Wash gently.
+      let x = at(0)
+      k.beginPath()
+      k.moveTo(x - 76, y - 34)
+      k.lineTo(x - 56, y + 52)
+      k.lineTo(x + 56, y + 52)
+      k.lineTo(x + 76, y - 34)
+      for (let i = 0; i <= 12; i++) k.lineTo(x + 76 - (152 * i) / 12, y - 34 + Math.sin(i * 1.05) * 12)
+      k.stroke()
+      middle(k, '♥', x, y + 12, `400 62px ${ROUND}`)
+      // No drills.
+      x = at(1)
+      k.fillRect(x - 40, y - 62, 80, 44)
+      k.beginPath()
+      k.moveTo(x - 27, y - 10)
+      k.lineTo(x + 27, y - 10)
+      k.lineTo(x, y + 62)
+      k.closePath()
+      k.fill()
+      cross_(x)
+      // Do not tumble.
+      x = at(2)
+      k.strokeRect(x - 58, y - 58, 116, 116)
+      k.beginPath()
+      k.arc(x, y, 38, 0, 7)
+      k.stroke()
+      cross_(x)
+      // Warm.
+      x = at(3)
+      k.beginPath()
+      k.arc(x, y, 32, 0, 7)
+      k.fill()
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2
+        k.beginPath()
+        k.moveTo(x + Math.cos(a) * 48, y + Math.sin(a) * 48)
+        k.lineTo(x + Math.cos(a) * 68, y + Math.sin(a) * 68)
+        k.stroke()
+      }
+      middle(k, 'S', at(4), y + 4, `400 150px ${LOUD}`)
+    },
+    0.6,
+  )
+  return print(c)
+}
 
 /** Somebody small and round, from the side. Heights, not colours. */
 export const coinArt = () =>
   sheet(
     1024,
     1024,
-    (c) => {
-      c.fillStyle = '#404040'
+    (soft) => {
+      const c = paper(1024, 1024)
+      soft.fillStyle = c.fillStyle = '#404040'
+      soft.fillRect(0, 0, 1024, 1024)
       c.fillRect(0, 0, 1024, 1024)
-      c.filter = 'blur(3px)'
       c.strokeStyle = '#c8c8c8'
       c.lineWidth = 30
       c.beginPath()
@@ -212,6 +224,9 @@ export const coinArt = () =>
       c.stroke()
       c.fillStyle = '#f4f4f4'
       round(c, 'GOOD FOR ONE BISCUIT', 372, `400 82px ${LOUD}`)
+      // Worn smooth, all at once. Doing it for every dot takes a second.
+      soft.filter = 'blur(3px)'
+      soft.drawImage(c.canvas, 0, 0)
     },
     false,
   )

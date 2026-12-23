@@ -7,7 +7,12 @@ import {
   type PlanetParams,
 } from '../tinyplanet/planet/params.ts'
 import { getPreset } from '../tinyplanet/planet/presets.ts'
-import { placeProps, type PropPlacement } from '../tinyplanet/planet/props.ts'
+import {
+  packLocator,
+  placeProps,
+  type PackedLocator,
+  type PropPlacement,
+} from '../tinyplanet/planet/props.ts'
 import { cast, type CastMember, type HeadId } from './cast.ts'
 import { planting, sculptor } from './sculpt.ts'
 import { growTurf, type Turf } from './turf.ts'
@@ -19,6 +24,8 @@ export interface WorldData {
   props: PropPlacement
   heightScale: number
   turf: Turf
+  /** For finding the ground under your feet. */
+  grid: PackedLocator
   /** Climate of the skin before the world's own offsets, for eyelids and lips. */
   skin: { temp: number; moist: number }
 }
@@ -41,5 +48,15 @@ export function generateWorld(id: HeadId, frequency = 96, budget = 2600, grass =
   const terrain = generateTerrain(shape, false, frequency, sculptor(adjusted, params.seaLevel))
   const props = placeProps(terrain.mesh, params, budget, planting(who))
   const turf = growTurf(terrain.mesh, params, who, id === 'mo' ? 0 : grass)
-  return { id, params, terrain, props, turf, heightScale: effectiveHeightScale(shape), skin: adjusted.skin }
+  const grid = packLocator(terrain.mesh)
+  return {
+    id,
+    params,
+    terrain,
+    props,
+    turf,
+    grid,
+    heightScale: effectiveHeightScale(shape),
+    skin: adjusted.skin,
+  }
 }

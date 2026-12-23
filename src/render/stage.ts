@@ -470,6 +470,17 @@ export class Stage {
         uShock: { value: new T.Vector2(9, 0) }, uShockAt: { value: this.shockAt }, uVeil: { value: null }, uPile: { value: 1 },
       }, { vertexShader: FINAL_VERT }),
     } // prettier-ignore
+    // The sun may not come into the picture for a while. When it does, everything has to be there.
+    const spare = [
+      tier.ao ? [] : ['ao', 'aoBlur'],
+      tier.dof ? [] : ['dof'],
+      tier.shafts ? [] : ['mask', 'smear'],
+    ].flat()
+    for (const [k, m] of Object.entries(this.pass)) {
+      if (spare.includes(k)) continue
+      this.tri.material = m
+      this.renderer.compile(this.flat, this.ortho)
+    }
   }
 
   /** Give a world its air. */
@@ -596,6 +607,24 @@ export class Stage {
     return this.renderer.compileAsync(o, this.camera, this.scene)
   }
 
+  private known = new WeakSet<T.Material>()
+  private looked = -9
+  /** Whatever has been carried in since the last look gets its paint now, in the background, seen or not. */
+  private prepare(time: number) {
+    if (Math.abs(time - this.looked) < 0.4) return
+    this.looked = time
+    const fresh: T.Object3D[] = []
+    this.scene.traverse((o) => {
+      const m = (o as T.Mesh).material as T.Material | T.Material[] | undefined
+      if (!m) return
+      const all = [m].flat()
+      if (all.every((x) => this.known.has(x))) return
+      for (const x of all) this.known.add(x)
+      fresh.push(o)
+    })
+    for (const o of fresh) this.renderer.compile(o, this.camera, this.scene)
+  }
+
   /** Where a world position lands on screen, 0..1, z < 0 when behind the camera. */
   project(p: T.Vector3, target = new T.Vector3()) {
     target.copy(p).applyMatrix4(this.camera.matrixWorldInverse)
@@ -610,6 +639,7 @@ export class Stage {
       cam = this.camera,
       p = this.pass
     r.info.reset()
+    this.prepare(time)
     cam.updateMatrixWorld()
     r.setRenderTarget(this.target)
     r.setClearColor(0x000000, 1)

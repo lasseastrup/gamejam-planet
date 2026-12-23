@@ -1354,15 +1354,25 @@ export function geometryOf(id: string): T.BufferGeometry {
     w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z)
   const s = 1 / Math.max(h, w * 0.8)
   const lift = id === 'drill' ? 0 : -b.min.y
-  // Eyes and mouths carry their own centres along.
-  const face = g.getAttribute('aFace')
-  for (let i = 0; i < face.count; i++)
-    if (face.getW(i)) face.setXYZ(i, face.getX(i) * s, (face.getY(i) + lift) * s, face.getZ(i) * s)
-  g.translate(0, lift, 0).scale(s, s, s)
+  // Everything to size, with its feet on the ground. Eyes and mouths carry their own centres along.
+  const P = g.getAttribute('position').array,
+    F = g.getAttribute('aFace').array
+  const fit = (a: T.TypedArray, i: number) => {
+    a[i] *= s
+    a[i + 1] = (a[i + 1] + lift) * s
+    a[i + 2] *= s
+  }
+  for (let i = 0; i < P.length; i += 3) fit(P, i)
+  for (let i = 0; i < F.length; i += 4) if (F[i + 3]) fit(F, i)
   g.computeBoundingBox()
   g.computeBoundingSphere()
   cache.set(id, g)
   return g
+}
+
+/** Everything there is, one at a time, so that it is there when somebody thinks of it. */
+export function* stock() {
+  for (const id in draw) yield void geometryOf(id)
 }
 
 /** The crate in five pieces, each about its own middle; `at` is where it belongs and `out` which way it faces. */

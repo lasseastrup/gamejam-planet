@@ -12,6 +12,18 @@ export interface Look {
   soft?: number
 }
 
+/** The last few boxes that were made. Paper comes in piles, and every sheet is the same. */
+const boxes = new Map<string, T.BufferGeometry>()
+function rounded(size: XYZ, r: number) {
+  const key = [...size, r].join()
+  let g = boxes.get(key)
+  if (!g) {
+    if (boxes.size > 24) boxes.clear()
+    boxes.set(key, (g = new RoundedBoxGeometry(...size, 2, r)))
+  }
+  return g
+}
+
 export class Kit {
   private parts: T.BufferGeometry[] = []
   private stack: T.Matrix4[] = [new T.Matrix4()]
@@ -62,30 +74,56 @@ export class Kit {
     rot: XYZ = [0, 0, 0],
     look: Look = {},
   ) {
-    const g = geometry.index ? geometry.toNonIndexed() : geometry.clone()
-    for (const name of Object.keys(g.attributes))
-      if (name !== 'position' && name !== 'normal') g.deleteAttribute(name)
-    g.clearGroups()
     const m = new T.Matrix4().compose(
       new T.Vector3(...pos),
       new T.Quaternion().setFromEuler(new T.Euler(...rot)),
       new T.Vector3(1, 1, 1),
     )
     m.premultiply(this.stack[this.stack.length - 1])
-    g.applyMatrix4(m)
-    if (m.determinant() < 0) flip(g)
-    const n = g.getAttribute('position').count
-    const c = new T.Color(color)
-    const col = new Float32Array(n * 3)
-    const fx = new Float32Array(n * 4)
-    const l = { ...this.look, ...look }
+    // By hand, all in one go. A single object can be made of hundreds of these.
+    const P = geometry.getAttribute('position').array,
+      N = geometry.getAttribute('normal').array,
+      I = geometry.index?.array
+    const n = I ? I.length : P.length / 3
+    const at = new Float32Array(n * 3),
+      up = new Float32Array(n * 3),
+      col = new Float32Array(n * 3),
+      fx = new Float32Array(n * 4)
+    const e = m.elements,
+      q = new T.Matrix3().getNormalMatrix(m).elements
+    const { r, g: green, b } = new T.Color(color)
+    const { glow = 0, gloss = 0.12, sway = 0, soft = 0 } = { ...this.look, ...look }
     for (let i = 0; i < n; i++) {
-      c.toArray(col, i * 3)
-      fx[i * 4] = l.glow ?? 0
-      fx[i * 4 + 1] = l.gloss ?? 0.12
-      fx[i * 4 + 2] = l.sway ?? 0
-      fx[i * 4 + 3] = l.soft ?? 0
+      const j = (I ? I[i] : i) * 3,
+        o = i * 3
+      let x = P[j],
+        y = P[j + 1],
+        z = P[j + 2]
+      at[o] = e[0] * x + e[4] * y + e[8] * z + e[12]
+      at[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]
+      at[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]
+      x = N[j]
+      y = N[j + 1]
+      z = N[j + 2]
+      const nx = q[0] * x + q[3] * y + q[6] * z,
+        ny = q[1] * x + q[4] * y + q[7] * z,
+        nz = q[2] * x + q[5] * y + q[8] * z
+      const k = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1)
+      up[o] = nx * k
+      up[o + 1] = ny * k
+      up[o + 2] = nz * k
+      col[o] = r
+      col[o + 1] = green
+      col[o + 2] = b
+      fx[i * 4] = glow
+      fx[i * 4 + 1] = gloss
+      fx[i * 4 + 2] = sway
+      fx[i * 4 + 3] = soft
     }
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.BufferAttribute(at, 3))
+    g.setAttribute('normal', new T.BufferAttribute(up, 3))
+    if (m.determinant() < 0) flip(g)
     g.setAttribute('color', new T.BufferAttribute(col, 3))
     g.setAttribute('aFx', new T.BufferAttribute(fx, 4))
     g.setAttribute('aFace', new T.BufferAttribute(new Float32Array(n * 4), 4))
@@ -148,13 +186,7 @@ export class Kit {
   }
   box(color: T.ColorRepresentation, pos: XYZ, size: XYZ, round = 0.03, rot: XYZ = [0, 0, 0], look?: Look) {
     const r = Math.min(round, Math.min(...size) * 0.49)
-    return this.add(
-      r > 0 ? new RoundedBoxGeometry(...size, 2, r) : new T.BoxGeometry(...size),
-      color,
-      pos,
-      rot,
-      look,
-    )
+    return this.add(r > 0 ? rounded(size, r) : new T.BoxGeometry(...size), color, pos, rot, look)
   }
   ring(
     color: T.ColorRepresentation,

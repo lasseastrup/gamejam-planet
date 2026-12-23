@@ -114,9 +114,9 @@ const FACES: ReadonlyArray<readonly [axis: number, sign: number, u: number, v: n
  */
 class TriangleLocator {
   private readonly m: SurfaceMesh;
-  private readonly n: number;
-  private readonly start: Uint32Array;
-  private readonly items: Uint32Array;
+  readonly n: number;
+  readonly start: Uint32Array;
+  readonly items: Uint32Array;
   // Result of the last successful locate().
   ia = 0;
   ib = 0;
@@ -125,8 +125,14 @@ class TriangleLocator {
   wb = 0;
   wc = 0;
 
-  constructor(m: SurfaceMesh) {
+  constructor(m: SurfaceMesh, made?: PackedLocator) {
     this.m = m;
+    if (made) {
+      this.n = made.n;
+      this.start = made.start;
+      this.items = made.items;
+      return;
+    }
     const T = triangleCount(m);
     const n = (this.n = Math.max(2, Math.min(160, Math.round(Math.sqrt(T / 30)))));
     const cells = 6 * n * n;
@@ -240,6 +246,23 @@ function locatorFor(m: SurfaceMesh): TriangleLocator {
     locators.set(m.positions, loc);
   }
   return loc;
+}
+
+/** A finished triangle grid, to hand over to another thread together with its mesh. */
+export interface PackedLocator {
+  n: number;
+  start: Uint32Array;
+  items: Uint32Array;
+}
+
+export function packLocator(m: SurfaceMesh): PackedLocator {
+  const { n, start, items } = locatorFor(m);
+  return { n, start, items };
+}
+
+/** Use a grid that was made elsewhere. Making one takes a while, and somebody may be watching. */
+export function adoptLocator(m: SurfaceMesh, made: PackedLocator): void {
+  locators.set(m.positions, new TriangleLocator(m, made));
 }
 
 /** Where a ray from the planet centre meets the terrain mesh. */

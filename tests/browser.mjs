@@ -75,10 +75,7 @@ async function open({
     )
   await page.goto(url + `?dev&tier=${tier}&sky=256` + query)
   await ready(page)
-  if (worlds)
-    await page.evaluate(async (ids) => {
-      for (const id of ids) window.c.furnish(await window.g.bring(id))
-    }, everybody)
+  if (worlds) await page.evaluate(() => window.c.summon())
   return page
 }
 async function ready(page) {
@@ -293,21 +290,16 @@ async function panels() {
   await care.getByText('Care instructions').waitFor()
   await care.getByText('Bigger words').click()
   // The browser takes a moment to fill the screen, and the switch has to wait for it.
-  const fill = care.getByRole('switch', { name: 'Fill the screen' })
+  const fill = (checked) => care.getByRole('switch', { name: 'Fill the screen', checked })
   for (const [on, how] of [
-    ['true', () => fill.click()],
-    ['false', () => fill.click()],
-    ['true', () => page.keyboard.press('f')],
-    ['false', () => page.keyboard.press('f')],
+    [true, () => fill().click()],
+    [false, () => fill().click()],
+    [true, () => page.keyboard.press('f')],
+    [false, () => page.keyboard.press('f')],
   ]) {
     await how()
-    await page.waitForFunction(
-      (on) =>
-        String(!!document.fullscreenElement) === on &&
-        document.querySelector(`[role=switch][aria-checked="${on}"]`),
-      on,
-    )
-    assert.equal(await fill.getAttribute('aria-checked'), on)
+    await page.waitForFunction((on) => !!document.fullscreenElement === on, on)
+    await fill(on).waitFor()
   }
   await care.getByText('Calm').click()
   await care.getByText('Carry on').click()

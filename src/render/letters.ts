@@ -3,6 +3,7 @@
  * outlines are traced from the typeface, given an edge, and covered in fluff.
  */
 import * as T from 'three'
+import { atOnce } from '../core/slowly'
 import { NOISE_GLSL } from '../tinyplanet/render/shaders/noise'
 
 /** A square with one letter in it, in pixels: how big, and where the letter stands. */
@@ -220,11 +221,14 @@ interface Cut {
 }
 const LIFT = 0.052
 const drawer = new Map<string, Cut>()
-function cut(ch: string): Cut {
+/** One of them, a snip at a time. */
+export function* snip(ch: string): Generator<void, Cut> {
   const had = drawer.get(ch)
   if (had) return had
-  const plain = ink(ch),
-    wide = ink(ch, MARGIN)
+  const plain = ink(ch)
+  yield
+  const wide = ink(ch, MARGIN)
+  yield
   const outline = (a: Float32Array, step: number) => trace(a).map((l) => even(l, step))
   const stitches: Cut['stitches'] = []
   for (const l of trace(ink(ch, SEAM))) {
@@ -252,7 +256,17 @@ function cut(ch: string): Cut {
           if (k >= 0 && k < holes.length) holes[k] = Math.max(holes[k], 1 - Math.hypot(i, j) / 5)
         }
     }
-  const maps = [blur(plain.slice(), 13), blur(wide.slice(), 7), blur(holes, 2), blur(plain.slice(), 5)]
+  const maps: Float32Array[] = []
+  for (const [a, r] of [
+    [plain, 13],
+    [wide, 7],
+    [holes, 2],
+    [plain, 5],
+  ] as const) {
+    yield
+    maps.push(blur(a.slice(), r))
+  }
+  yield
   const px = new Uint8Array(MAP * MAP * 4),
     s = N / MAP
   for (let y = 0; y < MAP; y++)
@@ -263,15 +277,14 @@ function cut(ch: string): Cut {
   const puff = new T.DataTexture(px, MAP, MAP)
   puff.magFilter = puff.minFilter = T.LinearFilter
   puff.needsUpdate = true
-  const c: Cut = {
-    letter: sheet(outline(plain, 0.012), 0.075, 0.032).translate(0, 0, LIFT - 0.004),
-    backing: sheet(outline(wide, 0.016), LIFT, 0.02),
-    stitches,
-    puff,
-  }
+  yield
+  const letter = sheet(outline(plain, 0.012), 0.075, 0.032).translate(0, 0, LIFT - 0.004)
+  yield
+  const c: Cut = { letter, backing: sheet(outline(wide, 0.016), LIFT, 0.02), stitches, puff }
   drawer.set(ch, c)
   return c
 }
+const cut = (ch: string) => atOnce(snip(ch))
 
 const LIGHT = /* glsl */ `
 uniform vec3 uKey;
@@ -363,9 +376,6 @@ void main() {
   col += pow(max(dot(N, normalize(uKey + V)), 0.0), 28.0) * 0.35 * ply;
   gl_FragColor = vec4(col, 1.0);
 }`
-
-/** Get one ready. */
-export const warm = (ch: string) => void cut(ch)
 
 /** From up on the left, wherever you are standing. */
 const key = { value: new T.Vector3(-0.42, 0.62, 0.66).normalize() }

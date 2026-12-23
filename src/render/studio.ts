@@ -2,7 +2,8 @@
 import * as T from 'three'
 import { createSharedUniforms } from '../tinyplanet/render/PlanetView'
 import type { QualityDefines } from '../tinyplanet/render/quality'
-import { geometryOf } from '../play/models'
+import { items } from '../play/catalog'
+import { geometryOf, modelled } from '../play/models'
 import { toyMaterial, type Toy } from './toy'
 
 const plain: QualityDefines = {
@@ -65,6 +66,10 @@ export class Studio {
     this.camera.lookAt(c)
     this.renderer.render(this.scene, this.camera)
     return this.renderer.domElement
+  }
+  /** Everybody's portrait. */
+  *album() {
+    for (const id of Object.keys(items)) if (modelled(id)) yield void this.portrait(id)
   }
   /** Picture of a catalogue entry as a data address. */
   portrait(id: string) {

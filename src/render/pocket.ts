@@ -90,7 +90,7 @@ export function wall(dir: T.Vector3) {
   return (a + b) / 2
 }
 
-function clothGeometry(around: number, up: number) {
+function* clothGeometry(around: number, up: number): Generator<void, T.BufferGeometry> {
   const n = (around + 1) * (up + 1)
   const g = new T.BufferGeometry()
   const pos = new Float32Array(n * 3),
@@ -100,7 +100,8 @@ function clothGeometry(around: number, up: number) {
     uv = new Float32Array(n * 3)
   const e = 1e-3
   let k = 0
-  for (let j = 0; j <= up; j++)
+  for (let j = 0; j <= up; j++) {
+    yield
     for (let i = 0; i <= around; i++, k++) {
       const t = (j / up) ** 0.9,
         u = (i / around) * TAU
@@ -124,6 +125,7 @@ function clothGeometry(around: number, up: number) {
       uv[k * 3 + 1] = t
       uv[k * 3 + 2] = folds(u, t) / 9
     }
+  }
   const ix: number[] = []
   for (let j = 0; j < up; j++)
     for (let i = 0; i < around; i++) {
@@ -145,7 +147,7 @@ function clothGeometry(around: number, up: number) {
 // ---------------------------------------------------------------- things people keep in pockets
 
 /** A biscuit. Somebody has had a bite. */
-function biscuitGeometry(R: number, H: number) {
+function* biscuitGeometry(R: number, H: number): Generator<void, T.BufferGeometry> {
   const bite = new T.Vector2(R * 1.1, R * 0.12),
     bitten = R * 0.56
   const edge = (a: number) => {
@@ -172,7 +174,8 @@ function biscuitGeometry(R: number, H: number) {
   const dough = new T.Color('#d79a52'),
     brown = new T.Color('#9a5a26'),
     c = new T.Color()
-  for (const [i, [x, y]] of line.entries())
+  for (const [i, [x, y]] of line.entries()) {
+    if (i % 6 === 0) yield
     for (let j = 0; j <= N; j++) {
       const a = (j / N) * TAU,
         r = edge(a) * x
@@ -185,6 +188,8 @@ function biscuitGeometry(R: number, H: number) {
         ix.push(p, p - 1, p - N - 2, p, p - N - 2, p - N - 1)
       }
     }
+  }
+  yield
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(col, 3))
@@ -193,6 +198,7 @@ function biscuitGeometry(R: number, H: number) {
   plain(g, { soft: 0.3 })
   const k = new Kit(12)
   for (let i = 0; i < 38; i++) {
+    if (i % 4 === 0) yield
     const a = hash(i) * TAU,
       r = Math.sqrt(hash(i + 50)) * R * 0.86
     if (r > edge(a) * 0.93) continue
@@ -244,7 +250,7 @@ export function sheetGeometry(
   return plain(g, look)
 }
 
-function sweetGeometry() {
+function* sweetGeometry(): Generator<void, T.BufferGeometry> {
   const k = new Kit(8)
   const pink = '#ff5c93',
     cream = '#fff1dc'
@@ -274,7 +280,9 @@ function sweetGeometry() {
     k.add(g, colour, [0, 0, 0], [0, 0, 0], { gloss: 0.78, soft: 0.3 })
   }
   ball(pink, 0)
+  yield
   ball(cream, 1)
+  yield
   // Both ends, twisted.
   for (const s of [-1, 1]) {
     const pos: number[] = [],
@@ -413,18 +421,18 @@ export const labelDir = new T.Vector3(0.25, (0.3 + 0.42 * 0.25) / 0.86, -1).norm
 export class Pocket {
   readonly group = new T.Group()
   readonly light = createBigLight()
-  readonly cloth: T.Mesh<T.BufferGeometry, T.ShaderMaterial>
+  cloth!: T.Mesh<T.BufferGeometry, T.ShaderMaterial>
   readonly label = new T.Group()
-  readonly coin: T.Mesh
-  readonly biscuit: T.Mesh
-  readonly crumbs: T.InstancedMesh
-  readonly sweet: T.Mesh
-  readonly note: T.Mesh
-  readonly fluff: T.InstancedMesh
+  coin!: T.Mesh
+  biscuit!: T.Mesh
+  crumbs!: T.InstancedMesh
+  sweet!: T.Mesh
+  note!: T.Mesh
+  fluff!: T.InstancedMesh
   readonly seam = new T.Group()
   /** Sewn on, once. */
-  readonly yarn: Yarn
-  private motes: T.Points<T.BufferGeometry, T.ShaderMaterial>
+  yarn!: Yarn
+  private motes!: T.Points<T.BufferGeometry, T.ShaderMaterial>
   private wave = 0
   /** How far out the light may go, and how fast. */
   waveTo = 0
@@ -432,15 +440,14 @@ export class Pocket {
   open = 0
   openTo = 0
 
-  constructor(
-    sky: T.CubeTexture,
-    readonly stars: T.Points<T.BufferGeometry, T.ShaderMaterial>,
-    tier: Tier,
-  ) {
+  constructor(readonly stars: T.Points<T.BufferGeometry, T.ShaderMaterial>) {}
+
+  /** This takes a while, so it can be done in pieces. Nothing in here is any use before the last one. */
+  *build(sky: T.CubeTexture, tier: Tier): Generator<void> {
     const L = this.light
     const rich = { A: 0.45, AA: 0.7, AAA: 1, AAAA: 1.4, AAAAA: 2 }[tier.name]
     this.cloth = new T.Mesh(
-      clothGeometry(Math.round(260 * Math.sqrt(rich)), Math.round(150 * Math.sqrt(rich))),
+      yield* clothGeometry(Math.round(260 * Math.sqrt(rich)), Math.round(150 * Math.sqrt(rich))),
       new T.ShaderMaterial({
         name: 'Lining',
         uniforms: {
@@ -524,17 +531,20 @@ export class Pocket {
 
     // Where the two halves of the night are sewn together.
     const ribbon = bigMaterial(L, { kind: 'cloth', grain: 1.1, reveal: true, both: true, pale: 0.8 })
-    const band = this.band()
+    yield
+    const band = yield* this.band()
     this.seam.add(
       new T.Mesh(band.cloth, ribbon),
       new T.Mesh(band.thread, bigMaterial(L, { reveal: true, pale: 0.5 })),
     )
-    this.hangLabel()
+    yield* this.hangLabel()
 
     // Pins and needles: every star is a hole, and the holes are in the cloth.
+    const { stars } = this
     const at = stars.geometry.getAttribute('position'),
       cloth = new Float32Array(at.count * 3)
     for (let i = 0; i < at.count; i++) {
+      if (i % 200 === 0) yield
       va.fromBufferAttribute(at as T.BufferAttribute, i).normalize()
       va.multiplyScalar(wall(va) * 0.985).toArray(cloth, i * 3)
     }
@@ -542,24 +552,28 @@ export class Pocket {
 
     this.coin = new T.Mesh(new T.BufferGeometry(), undefined as unknown as T.Material)
     this.note = new T.Mesh(new T.BufferGeometry(), undefined as unknown as T.Material)
-    this.printed()
+    yield* this.printed()
     const baked = bigMaterial(L, { kind: 'biscuit', grain: 1.5 })
-    this.biscuit = new T.Mesh(biscuitGeometry(17, 5.4), baked)
+    this.biscuit = new T.Mesh(yield* biscuitGeometry(17, 5.4), baked)
+    yield
     this.biscuit.position.set(2, -37, -112)
     this.biscuit.rotation.set(-1.02, 0.32, 2.4)
     const crumb = new Kit(9)
     crumb.lump('#d79a52', [0, 0, 0], 1, [1, 0.8, 0.9], 0.24, {}, 2)
     this.crumbs = new T.InstancedMesh(crumb.geometry(), baked, Math.round(150 * rich))
     this.crumbs.frustumCulled = false
-    this.sweet = new T.Mesh(sweetGeometry(), bigMaterial(L, { both: true, pale: 0.45 }))
+    yield
+    this.sweet = new T.Mesh(yield* sweetGeometry(), bigMaterial(L, { both: true, pale: 0.45 }))
     this.sweet.position.set(38, -14, -122)
     this.sweet.rotation.set(0.4, 0.5, 0.35)
+    yield
     this.fluff = new T.InstancedMesh(fluffGeometry(), bigMaterial(L, { pale: 0.5 }), Math.round(2400 * rich))
     this.fluff.position.set(-31, -9, -117)
     const m = new T.Matrix4(),
       q = new T.Quaternion(),
       c = new T.Color()
     for (let i = 0; i < this.fluff.count; i++) {
+      if (i % 200 === 0) yield
       va.randomDirection().multiplyScalar(11 * Math.random() ** 0.8)
       q.random()
       m.compose(va, q, vb.setScalar(3 + Math.random() * 4.5))
@@ -568,8 +582,10 @@ export class Pocket {
       this.fluff.setColorAt(i, c)
     }
 
+    yield
     this.yarn = new Yarn(L, '#fff0c9', 0.34)
     this.yarn.mesh.visible = false
+    yield
     this.motes = dust(L, Math.round(2600 * rich))
     this.group.add(
       this.cloth,
@@ -592,13 +608,14 @@ export class Pocket {
     for (const o of [this.coin, this.biscuit, this.crumbs, this.sweet, this.note, this.fluff]) o.visible = on
   }
 
-  private band() {
+  private *band() {
     // Round the sky, square to its pole.
     const n = 360
     const a = new T.Vector3(1, 0, 0).addScaledVector(seamPole, -seamPole.x).normalize(),
       b = new T.Vector3().crossVectors(seamPole, a)
     const mid: T.Vector3[] = []
     for (let i = 0; i <= n; i++) {
+      if (i % 20 === 0) yield
       const u = (i / n) * TAU
       va.copy(a).multiplyScalar(Math.cos(u)).addScaledVector(b, Math.sin(u))
       const r = wall(va)
@@ -623,6 +640,7 @@ export class Pocket {
     const k = new Kit(31)
     let since = 0
     for (let i = 0; i <= n; i++) {
+      if (i % 20 === 0) yield
       const p = mid[i],
         t = va
           .copy(mid[Math.min(n, i + 1)])
@@ -665,10 +683,12 @@ export class Pocket {
     return { cloth: plain(g, { soft: 0.9 }), thread: k.geometry() }
   }
 
-  private hangLabel() {
+  private *hangLabel() {
     const W = 66,
       H = W * (1280 / 2048)
-    const art = labelArt()
+    yield
+    const art = yield* labelArt()
+    yield
     const mat = bigMaterial(this.light, {
       kind: 'paper',
       grain: 2.2,
@@ -702,12 +722,14 @@ export class Pocket {
   }
 
   /** These have writing on them, and the writing takes a moment to arrive. */
-  private printed() {
+  private *printed() {
+    yield
     const L = this.light
     const k = new Kit(2)
     const R = 15
     k.lathe('#e9a13b', [0, 0, 0], [[0, -0.9], [R * 0.9, -0.9], [R * 0.935, -1.35], [R * 0.985, -1.35], [R, -1.1], [R, 1.1], [R * 0.985, 1.35], [R * 0.935, 1.35], [R * 0.9, 0.9], [0, 0.9]], [Math.PI / 2, 0, 0], { gloss: 0.9 }, 160) // prettier-ignore
     for (let i = 0; i < 90; i++) {
+      if (i % 30 === 0) yield
       const a = (i / 90) * TAU
       k.box('#e9a13b', [Math.cos(a) * R, Math.sin(a) * R, 0], [0.36, 0.5, 2.1], 0.1, [0, 0, a], {
         gloss: 0.9,
@@ -718,6 +740,7 @@ export class Pocket {
     this.coin.rotation.set(0.12, 0.74, 0.3)
     const W = 50,
       H = W * (1800 / 1400)
+    yield
     this.note.geometry = sheetGeometry(W, H, 48, 60, (x, y, o) => {
       const crease = (q: number) => 1.6 * (1 - Math.min(1, Math.abs(q) / 9))
       o.set(x, y, 7 * ((x / W) * 2) ** 2 * 0.55 + 3.4 * Math.sin(y * 0.07 + 0.5) - crease(x) - crease(y) + 5 * smooth(0.2, 0.5, x / W) * smooth(0.2, 0.5, y / H))
@@ -726,11 +749,13 @@ export class Pocket {
     this.note.position.set(86, 4, -104)
     this.note.lookAt(10, 10, 0)
     this.note.rotateZ(0.12)
-    void inks().then(() => {
+    void inks().then(async () => {
+      const face = coinArt()
+      await new Promise((r) => setTimeout(r, 30))
       this.coin.material = bigMaterial(L, {
         kind: 'metal',
         grain: 1.1,
-        art: coinArt(),
+        art: face,
         at: [0, 0, R * 1.86, R * 1.86],
         back: true,
         pale: 0.42,

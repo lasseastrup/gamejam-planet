@@ -2,6 +2,7 @@
 import type { WorldData } from './generate'
 import type { HeadId } from './cast'
 import type { Tier } from '../render/tiers'
+import { adoptLocator } from '../tinyplanet/planet/props'
 
 let worker: Worker | null | undefined
 const waiting = new Map<HeadId, (w: WorldData | null) => void>()
@@ -44,7 +45,10 @@ export async function loadWorld(id: HeadId, tier: Tier): Promise<WorldData> {
       waiting.set(id, done)
       w.postMessage(order)
     })
-    if (made) return made
+    if (made) {
+      adoptLocator(made.terrain.mesh, made.grid)
+      return made
+    }
   }
   await new Promise((r) => setTimeout(r, 0))
   const { generateWorld } = await import('./generate')
