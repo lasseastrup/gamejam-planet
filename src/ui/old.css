@@ -107,6 +107,7 @@
   border: 1px solid var(--edge);
   border-radius: 22px;
   font: 550 17px var(--round);
+  white-space: nowrap;
   background: linear-gradient(150deg, #233661e8, #111b37eb 75%), #101c3edd;
   box-shadow:
     inset 0 2px 0 #ffffff0b,
@@ -273,6 +274,51 @@
 }
 #old .swatches button[aria-checked='true'] {
   border-color: var(--gold);
+}
+
+/* Held upright, in one hand. */
+@media (max-width: 620px) {
+  #old .location {
+    gap: 6px;
+    font-size: clamp(15px, 4.9vw, 19px);
+  }
+  #old .coins {
+    left: auto;
+    right: calc(var(--edgegap) + 100px);
+    transform: none;
+    font-size: 16px;
+  }
+  #old .badge {
+    gap: 14px;
+    padding: 14px;
+  }
+  #old .badge img {
+    width: 82px;
+    height: 82px;
+  }
+  #old .badge em {
+    right: 8px;
+    bottom: 8px;
+    padding: 1px 7px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 345px) {
+  #old .location > .bit:last-child {
+    display: none;
+  }
+  #old .dialog article {
+    padding-inline: 16px;
+  }
+  #old .badge b {
+    font-size: 17px;
+  }
+  #old .badge small {
+    font-size: 10px;
+  }
+  #old .badge em {
+    font-size: 13px;
+  }
 }
 
 /* The way in. */
