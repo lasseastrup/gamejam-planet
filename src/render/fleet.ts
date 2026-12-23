@@ -158,6 +158,10 @@ export class Fleet {
     uStrain: { value: 0 },
   }
 
+  /** Only the ones who have rehearsed. It is a quiet evening, and people live here. */
+  tidy() {
+    this.mesh.count = Math.min(this.count, RINGS)
+  }
   /** Rows and rows, on a floor that starts at `at` and runs along `along`. */
   constructor(light: BigLight, tier: Tier, at: T.Vector3, along: T.Vector3) {
     const n = (this.count = { A: 900, AA: 2400, AAA: 6000, AAAA: 12000, AAAAA: 24000 }[tier.name])

@@ -200,10 +200,11 @@ void main() {
   }
   base *= 0.965 + 0.07 * snoise(vL * 0.35 / uGrain * 0.12);
 #elif KIND == 2
-  // Baked: bumpy, browner at the edges.
-  float n1 = snoise(vL / uGrain), n2 = snoise(vL / uGrain * 3.1 + 4.0), n3 = snoise(vL / uGrain * 9.0);
-  float h = n1 * 0.6 + n2 * 0.28 + n3 * 0.12 * fine;
-  if (gloss < 0.3) { N = bent(N, h * uGrain * 0.5, 0.8); base *= 0.86 + 0.24 * h + 0.10 * n3 * fine; shade = 0.8 + 0.2 * smoothstep(-0.7, 0.2, h); }
+  // Baked: bumpy, browner at the edges. Crumbs too small to see are only a colour.
+  vec3 see = 1.0 - smoothstep(vec3(0.1), vec3(0.36), px * vec3(1.0, 3.1, 9.0));
+  float n0 = snoise(vL / uGrain * 0.27 + 9.0), n1 = snoise(vL / uGrain) * see.x, n2 = snoise(vL / uGrain * 3.1 + 4.0) * see.y, n3 = snoise(vL / uGrain * 9.0) * see.z;
+  float h = n0 * 0.9 * (1.0 - see.x) + n1 * 0.6 + n2 * 0.28 + n3 * 0.12;
+  if (gloss < 0.3) { N = bent(N, h * uGrain * mix(1.1, 0.5, see.x), 0.8); base *= 0.86 + 0.24 * h + 0.10 * n3; shade = 0.8 + 0.2 * smoothstep(-0.7, 0.2, h); }
 #elif KIND == 3
   // Struck metal that has been in a pocket for years.
   float wear = snoise(vL / uGrain * 0.35);

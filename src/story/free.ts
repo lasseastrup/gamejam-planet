@@ -1296,6 +1296,7 @@ export function* free(d: Director, c: Company): Beat {
   }
   yield together(d, c, (s) => {
     swirl(c)
+    c.fleet.tidy()
     const evening = new Evening(s)
     c.evening = evening
     c.onEvening?.(evening)
