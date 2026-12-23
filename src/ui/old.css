@@ -283,9 +283,10 @@
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 14px;
+  gap: 0.6em;
   background: radial-gradient(120% 90% at 50% 40%, #16265a, #0a1430 60%);
-  font: 600 23px var(--round);
+  /* As big as the screen deserves. */
+  font: 600 clamp(23px, 4.4vmin, 120px) var(--round);
   color: #fff9eb;
   transition: opacity 0.7s;
   text-align: center;
@@ -295,7 +296,7 @@
   pointer-events: none;
 }
 #boot img {
-  width: 128px;
+  width: 5.6em;
   animation: breathe 1s ease-in-out infinite alternate;
 }
 @keyframes breathe {
@@ -307,13 +308,13 @@
   margin: 0;
   color: #adbedf;
   font:
-    700 16px 'Nunito Variable',
+    700 0.7em 'Nunito Variable',
     sans-serif;
 }
 #boot .bar {
-  width: 220px;
-  height: 10px;
-  border-radius: 9px;
+  width: 9.6em;
+  height: 0.44em;
+  border-radius: 1em;
   overflow: hidden;
   background: #09132e;
   box-shadow:
@@ -324,20 +325,20 @@
   display: block;
   height: 100%;
   width: 0;
-  border-radius: 9px;
+  border-radius: 1em;
   background: linear-gradient(#8cf7ca, #33cd9f);
   transition: width 0.3s;
 }
 #boot:not(.front) .primary {
-  border-radius: 14px;
-  padding: 13px 30px;
-  font: 600 21px var(--round);
+  border-radius: 0.67em;
+  padding: 0.62em 1.43em;
+  font: 600 0.915em var(--round);
   color: #30251f;
   background: linear-gradient(#ffe286, #ffb531);
-  border: 1.5px solid #ffdc81;
+  border: 0.07em solid #ffdc81;
   box-shadow:
-    inset 0 -3px #c46b25,
-    0 3px #060e2a99;
+    inset 0 -0.14em #c46b25,
+    0 0.14em #060e2a99;
   transition: 0.15s;
 }
 #boot:not(.front) .primary:hover {

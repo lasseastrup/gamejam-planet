@@ -26,7 +26,7 @@ export class Mark extends T.Mesh<T.PlaneGeometry, T.ShaderMaterial> {
       uThick: { value: 0.085 + r * 0.016 },
     }
     super(
-      new T.PlaneGeometry(r * 2.6, r * 2.6).rotateX(-Math.PI / 2),
+      new T.PlaneGeometry(r * 3.4, r * 3.4).rotateX(-Math.PI / 2),
       new T.ShaderMaterial({
         name: 'Mark',
         uniforms: u,
@@ -46,6 +46,8 @@ export class Mark extends T.Mesh<T.PlaneGeometry, T.ShaderMaterial> {
             // Two plies, twisted.
             float ply = 0.62 + 0.38 * sin((along * 1.0 + off * 1.7) * 5.0 / uThick * 0.3);
             float glow = exp(-abs(off) * 2.2 / (0.3 + 0.1 * uR)) * (0.10 + 0.5 * uFull + 1.4 * uPulse);
+            // Gone before the edge of the paper.
+            glow *= smoothstep(uR * 1.68, uR * 1.2, r);
             float dent = smoothstep(uR, uR * 0.55, r) * (0.035 + 0.05 * uFull + 0.1 * uPulse) + smoothstep(uR * 0.72, uR, r) * step(r, uR) * 0.05;
             vec3 cold = vec3(0.80, 0.78, 1.0), gold = vec3(1.0, 0.76, 0.32), red = vec3(1.0, 0.36, 0.26);
             vec3 col = mix(mix(cold, gold, max(uFull, uPulse * 0.8)), red, uNo);

@@ -5,6 +5,7 @@ import type { Flotsam } from '../play/flotsam'
 import type { Place } from '../play/place'
 import type { Thing } from '../play/thing'
 import { geometryOf } from '../play/models'
+import { fling } from '../play/crate'
 import { burst } from '../play/effects'
 import { fromLonLat } from '../world/sculpt'
 import type { Old } from '../ui/old'
@@ -223,6 +224,9 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
     // It is always a drill.
     const at = crate.pos.clone()
     g.hand.lose()
+    fling(crate, (loud) =>
+      sound?.engine.play('wood', { gain: 0.3 * loud, rate: 0.5 + 0.3 * Math.random(), bus: 'effects' }),
+    )
     p.remove(crate)
     drill = p.spawn('drill', at.clone().normalize(), { awake: false })
     drill.solo = drill.mute = true
@@ -232,8 +236,8 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
     g.hand.take(drill, false)
     burst(p, at, {
       kind: ['puff', 'paper'],
-      n: 26,
-      colour: ['#d79a5e', '#a9713f', '#f3dcb5'],
+      n: 22,
+      colour: ['#d79a5e', '#f3dcb5', '#fff3dc'],
       size: 0.03,
       speed: 0.8,
       up: 0.5,

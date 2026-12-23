@@ -122,7 +122,8 @@ void main() {
   float deepT = 1.0 - exp(-dz * 7.0);
 #endif
   vec3 water = mix(uShallow, uDeep, deepT);
-  vec3 col = water * (sunLight * (0.3 + 0.7 * NdotL) + ambient + skyLight(up, up, sunDot) * 0.5);
+  vec3 sky = skyLight(up, up, sunDot);
+  vec3 col = water * (sunLight * (0.3 + 0.7 * NdotL) + ambient + sky * 0.5);
 
   // Fresnel reflection of the sky: paler towards the horizon, deeper overhead; the waves break
   // it up into ripples.
@@ -159,7 +160,8 @@ void main() {
       float foam = smoothstep(0.6, 0.95, bands * zone + fn * 0.2) * zone;
       foam = max(foam, smoothstep(0.75, 1.0, zone) * (0.6 + 0.4 * fn));
       foam *= uFoam;
-      col = mix(col, vec3(0.95) * (sunLight * (0.4 + 0.6 * NdotL) + ambient), foam);
+      // Lit by the sky as well, or it is a black line all night.
+      col = mix(col, vec3(0.95) * (sunLight * (0.4 + 0.6 * NdotL) + ambient + sky), foam);
       alpha = max(alpha, foam);
     }
   }
@@ -174,7 +176,7 @@ void main() {
   if (ice > 0.0) {
     float cracks = smoothstep(0.92, 1.0, 1.0 - abs(snoise(dir * 45.0)));
     vec3 iceAlb = mix(uIceColor, uIceColor * vec3(0.6, 0.78, 0.95), cracks * 0.6);
-    vec3 iceCol = iceAlb * (sunLight * (0.25 + 0.75 * max(dot(up, L), 0.0)) + ambient);
+    vec3 iceCol = iceAlb * (sunLight * (0.25 + 0.75 * max(dot(up, L), 0.0)) + ambient + sky);
     iceCol += sunLight * pow(NdotH, 80.0) * 0.25;
     col = mix(col, iceCol, ice);
     alpha = mix(alpha, 1.0, ice);

@@ -1364,5 +1364,48 @@ export function geometryOf(id: string): T.BufferGeometry {
   cache.set(id, g)
   return g
 }
+
+/** The crate in five pieces, each about its own middle; `at` is where it belongs and `out` which way it faces. */
+let boards: { geometry: T.BufferGeometry; at: T.Vector3; out: T.Vector3 }[] | null = null
+export function crateBoards() {
+  if (boards) return boards
+  const whole = geometryOf('crate').boundingBox!.max.x / 0.41
+  const made = (draw: (k: Kit) => void, at: [number, number, number], out: [number, number, number]) => {
+    const k = new Kit()
+    k.at([0, 0, 0], [0, Math.atan2(out[0], out[2]), 0], whole, () => draw(k))
+    return {
+      geometry: k.geometry(),
+      at: new T.Vector3(...at).multiplyScalar(whole),
+      out: new T.Vector3(...out),
+    }
+  }
+  const side = (k: Kit) => {
+    k.box(C.wood, [0, 0, 0], [0.76, 0.76, 0.05], 0.01)
+    for (const y of [-0.35, 0, 0.35]) k.box('#d79a5e', [0, y, 0.035], [0.82, 0.1, 0.04], 0.01)
+  }
+  boards = [
+    made(
+      (k) => {
+        side(k)
+        k.ball(C.red, [0, 0, 0.065], 0.13, [1, 1, 0.12], {}, 0.8)
+        k.ball(C.gold, [0, 0, 0.075], 0.085, [1, 1, 0.12], {}, 0.8)
+      },
+      [0, 0.4, 0.355],
+      [0, 0, 1],
+    ),
+    made(side, [0, 0.4, -0.355], [0, 0, -1]),
+    made(side, [0.355, 0.4, 0], [1, 0, 0]),
+    made(side, [-0.355, 0.4, 0], [-1, 0, 0]),
+    made(
+      (k) => {
+        k.box('#d79a5e', [0, 0.005, 0], [0.82, 0.05, 0.82], 0.01)
+        k.box(C.wood, [0, -0.03, 0], [0.76, 0.03, 0.76], 0.01)
+      },
+      [0, 0.785, 0],
+      [0, 0, 0],
+    ),
+  ]
+  return boards
+}
 export const modelled = (id: string) => id in draw
 export const missing = () => Object.keys(items).filter((id) => !(id in draw))

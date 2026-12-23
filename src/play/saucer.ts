@@ -256,7 +256,10 @@ export class Saucer {
             // A little blue from nowhere in particular, so that there is always an edge to it.
             vec3 around = mirrored(vP, R, vec3(0.07, 0.17, 0.26) * (0.5 + 0.5 * rv.y), uGround);
             float h = max(dot(N, normalize(uSunDir + V)), 0.0);
-            vec3 sun = uSunColor * (pow(h, 900.0) * 2.6 + pow(h, 90.0) * 0.05);
+            // A pinprick, so that it does not cover anybody's face; from far away it is as wide as a pixel.
+            float wide = length(fwidth(N));
+            float tight = 1.0 / (1.0 / 5200.0 + 0.5 * wide * wide);
+            vec3 sun = uSunColor * (pow(h, tight) * 7.0 * tight / 5200.0 + pow(h, 90.0) * 0.03);
             // Two panes of a window that is not there.
             vec2 w = abs(rv.xy - vec2(-0.47, 0.58)) - vec2(0.12, 0.085);
             float win = (1.0 - smoothstep(0.0, 0.03, max(w.x, w.y))) * smoothstep(0.006, 0.014, abs(rv.x + 0.47)) * step(0.0, rv.z + 0.6);
@@ -281,7 +284,7 @@ export class Saucer {
         name: 'Beam',
         uniforms: { uTime: this.light.uTime, uOn: { value: 0 }, uTint: { value: new T.Color(this.colour) } },
         vertexShader:
-          'varying vec3 vN; varying vec3 vP; varying float vY; varying float vA; void main(){ vY = -position.y; vA = atan(position.x, position.z); vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+          'varying vec3 vN; varying vec3 vP; varying float vY; varying float vA; void main(){ vY = -position.y; vA = uv.x * 6.2831853; vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
         fragmentShader: /* glsl */ `
           uniform float uTime, uOn; uniform vec3 uTint; varying vec3 vN; varying vec3 vP; varying float vY; varying float vA;
           void main() {
