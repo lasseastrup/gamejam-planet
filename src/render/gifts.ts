@@ -110,8 +110,8 @@ class Crayon {
 
 const W = 2048,
   H = 1600
-/** Everybody, holding hands. */
-function picture(colour: string) {
+/** Everybody, holding hands. It takes a while to do it this well, so it can be done a bit at a time. */
+function* picture(colour: string) {
   const e = document.createElement('canvas')
   e.width = W
   e.height = H
@@ -123,18 +123,22 @@ function picture(colour: string) {
   // The ground, which there is not any of.
   const hill: P2[] = Array.from({ length: 30 }, (_, i) => [30 + i * 69, 1270 + 16 * Math.sin(i * 0.8)])
   k.line(hill, '#3fa04a', 26)
+  yield
   for (let i = 0; i < 44; i++) k.line([[50 + i * 45, 1272], [44 + i * 45 + 14 * hash(i), 1234 - 16 * hash(i + 3)]], '#4fb356', 11) // prettier-ignore
   for (const [i, x] of [120, 700, 1210, 1475, 1770].entries()) {
     k.line([[x, 1262], [x + 4, 1178]], '#3fa04a', 10) // prettier-ignore
     for (let a = 0; a < 5; a++) k.dot(x + 4 + 21 * Math.cos(a * 1.257), 1168 + 21 * Math.sin(a * 1.257), 12, ['#ff6b8a', '#ffb02e', '#a06be0'][i % 3]) // prettier-ignore
     k.dot(x + 4, 1168, 10, '#ffe04a')
+    yield
   }
   // Her.
   for (let i = 0; i < 15; i++) {
     const a = (i / 15) * TAU + 0.1
     k.line([[1024 + 226 * Math.cos(a), 330 + 226 * Math.sin(a)], [1024 + (292 + 26 * (i % 2)) * Math.cos(a), 330 + (292 + 26 * (i % 2)) * Math.sin(a)]], '#ff9a1f', 21) // prettier-ignore
   }
+  yield
   k.fill(1024, 330, 194, '#ffd02e', -0.7, 14)
+  yield
   k.ring(1024, 330, 200, '#ff9a1f', 17)
   for (const s of [-1, 1]) {
     k.ring(1024 + s * 72, 316, 34, ink, 13, Math.PI * 1.05, Math.PI * 1.95)
@@ -163,6 +167,7 @@ function picture(colour: string) {
       m: P2 = [(a.x + a.r + b.x - b.r) / 2, Math.max(y0, y1) + 44]
     k.line([[a.x + a.r - 4, y0], m, [b.x - b.r * (b.name === 'ME' ? 0.6 : 1) + 4, y1]], ink, 12)
     k.dot(m[0], m[1], 13, ink)
+    yield
   }
   for (const [i, o] of row.entries()) {
     const y = top(o)
@@ -184,7 +189,9 @@ function picture(colour: string) {
         k.line([[o.x + s * o.r * 0.34, y + o.r * 0.94], [o.x + s * o.r * 0.38, 1248]], ink, 12) // prettier-ignore
         k.line([[o.x + s * o.r * 0.38, 1248], [o.x + s * o.r * 0.38 + s * 30, 1250]], ink, 14) // prettier-ignore
       }
+    yield
     k.fill(o.x, y, o.r * 0.95, o.c, -0.9 + 0.2 * (i % 3), 13)
+    yield
     k.ring(o.x, y, o.r, o.edge, 14)
     const eye = o.r * 0.34
     for (const s of [-1, 1]) {
@@ -217,8 +224,10 @@ function picture(colour: string) {
       k.ring(o.x, y - 6, 92, '#f0683a', 11, Math.PI * 1.08, Math.PI * 1.92)
       k.line([[o.x - 88, y - 8], [o.x - 74, y + 40], [o.x - 34, y + 50]], '#f0683a', 9) // prettier-ignore
     }
+    yield
     k.write(o.name, o.x + (o.name === 'ME' ? 6 : 0), 1372 + 18 * (i % 2), 92, o.name === 'ME' ? ink : o.edge)
   }
+  yield
   // You, on the way past.
   const [ux, uy] = [548, 420]
   k.dot(ux, uy - 62, 34, '#ffe2c4')
@@ -229,6 +238,7 @@ function picture(colour: string) {
   k.ring(ux, uy - 6, 108, ink, 10, 0, TAU * 1.03, 0.36)
   k.ring(ux, uy - 36, 66, '#7fb8e6', 9, Math.PI, TAU, 1.25)
   k.write('YOU', ux - 4, uy + 122, 92, ink, -0.04)
+  yield
   // And two more who asked to be in it.
   k.fill(384, 1216, 36, '#bfe8ee', -0.6, 9)
   k.ring(384, 1216, 40, '#5a9fb0', 9)
@@ -237,6 +247,7 @@ function picture(colour: string) {
   k.dot(100, 1172, 21, '#ffd21f')
   k.line([[118, 1172], [138, 1176]], '#ff7a1c', 12) // prettier-ignore
   k.dot(104, 1167, 4, ink)
+  yield
   k.write('EVERYBODY', 1024, 1536, 172, '#e0341f', -0.012)
   // Five of these, one at the top for luck.
   for (const [i, [x, y]] of ([[250, 220], [1490, 250], [1830, 380], [1660, 560], [330, 610]] as P2[]).entries()) {
@@ -246,6 +257,7 @@ function picture(colour: string) {
       pts.push([x + 52 * Math.cos(a), y + 52 * Math.sin(a)])
     }
     k.line(pts, ['#ffb02e', '#8f7fe0', '#4fb8d8'][i % 3], 11)
+    yield
   } // prettier-ignore
   const t = new T.CanvasTexture(e)
   t.colorSpace = T.SRGBColorSpace
@@ -279,14 +291,15 @@ const WIDE = 62,
 /** A spot in the picture, on the sheet. */
 const on = (x: number, y: number) => new T.Vector3((x / W - 0.5) * WIDE, (0.5 - y / H) * TALL, 1.2)
 /** The picture, and where it goes: up on the lining, where everybody can see it. */
-export function drawing(light: BigLight, colour: string) {
+export function* drawing(light: BigLight, colour: string) {
+  const art = yield* picture(colour)
   const mesh = new T.Mesh(
     sheetGeometry(WIDE, TALL, 48, 40, (x, y, o) => {
       // One pin, so the bottom corners have ideas of their own.
       const low = Math.max(0, 0.5 - y / TALL)
       o.set(x, y, 0.6 + 0.7 * Math.sin(x * 0.09 + 0.6) * low + 5.5 * low ** 2 * (x / WIDE) ** 2 * 4)
     }, '#fffdf3', { soft: 0.7 }),
-    bigMaterial(light, { kind: 'paper', grain: 1.1, art: picture(colour), at: [0, 0, WIDE, TALL], both: true, pale: 0.4 }),
+    bigMaterial(light, { kind: 'paper', grain: 1.1, art, at: [0, 0, WIDE, TALL], both: true, pale: 0.4 }),
   ) // prettier-ignore
   const dir = new T.Vector3(-56, 50, -104).normalize()
   mesh.position.copy(dir).multiplyScalar(wall(dir) * 0.93)

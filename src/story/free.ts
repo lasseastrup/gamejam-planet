@@ -1,6 +1,7 @@
 /** Nobody needs anything. This is where it stops being a story and is somewhere to be. */
 import * as T from 'three'
 import { FIRST_LIGHT } from '../core/clock'
+import { atOnce } from '../core/slowly'
 import { clamp, ease, lerp, mod, smooth, TAU, wrap } from '../core/util'
 import type { Singer } from '../audio/theory'
 import type { Style } from '../audio/score'
@@ -224,7 +225,7 @@ export class Evening {
     }
     if (d.flag('plaster')) stickPlaster(s.P('bram'))
     if (d.flag('duck')) float(s.P('lagoon'), d.sound).grow.set(1)
-    if (d.flag('picture')) g.sew().group.add(drawing(g.sew().light, g.save.colour).mesh)
+    if (d.flag('picture')) g.sew().group.add(atOnce(drawing(g.sew().light, g.save.colour)).mesh)
     if (d.flag('gold')) g.saucer.gild()
     g.power = 3
     g.grand = 0

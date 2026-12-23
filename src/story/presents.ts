@@ -17,7 +17,7 @@ import { firework, fountain } from './finale'
 import { STAGE, turn, turned, type Evening } from './free'
 import { Beyond } from './outside'
 import { Parade } from './parade'
-import { over, type Beat } from './runner'
+import { bits, over, type Beat } from './runner'
 import { around, facing, pose } from './shots'
 
 const Y = new T.Vector3(0, 1, 0)
@@ -638,7 +638,9 @@ function* fourth(e: Evening): Beat {
 function* fifth(e: Evening): Beat {
   const { d, s } = e,
     a = d.sound?.engine
-  const { mesh, spots } = drawing(d.game.sew().light, d.game.save.colour)
+  let art!: { mesh: T.Mesh; spots: T.Vector3[] }
+  yield bits(drawing(d.game.sew().light, d.game.save.colour), (made) => (art = made))
+  const { mesh, spots } = art
   yield visit(e, function* (q) {
     const { gi, crane } = q
     d.game.sew().group.add(mesh)

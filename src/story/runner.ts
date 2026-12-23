@@ -87,6 +87,19 @@ export const race = (...beats: Doing[]): Wait => {
     return true
   }
 }
+/** Something big to make: a few milliseconds of it in every frame. */
+export const bits =
+  <R>(job: Iterator<unknown, R>, then: (made: R) => void): Wait =>
+  () => {
+    const until = performance.now() + 4
+    do {
+      const r = job.next()
+      if (!r.done) continue
+      then(r.value)
+      return true
+    } while (performance.now() < until)
+    return false
+  }
 /** Call something every frame for a while, with 0..1. */
 export const over = (s: number, f: (k: number, dt: number) => void): Wait => {
   let t = 0

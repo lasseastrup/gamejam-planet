@@ -45,6 +45,7 @@ const zero: Expression = {
   lid: 0, lidL: 0, lidR: 0, low: 0, tilt: 0, brow: 0, browL: 0, browR: 0, browTilt: 0,
   smile: 0.12, open: 0, wide: 0, skew: 0, blush: 0.25, pupil: 0, nose: 0, tash: 0,
 } // prettier-ignore
+const features = Object.keys(zero) as Key[]
 
 /** Named moods. `lid` is relative to the character's own resting openness. */
 export const moods = {
@@ -347,7 +348,35 @@ const tmpM = new T.Matrix4(),
   tmpQ2 = new T.Quaternion(),
   tmpA = new T.Vector3(),
   tmpB = new T.Vector3(),
-  tmpC = new T.Vector3()
+  tmpC = new T.Vector3(),
+  lean_ = new T.Vector3()
+/** Straight out from the middle, there. */
+const towards = (v: T.Vector3, lon: number, lat: number) => {
+  const c = Math.cos(lat)
+  return v.set(Math.sin(lon) * c, Math.sin(lat), Math.cos(lon) * c)
+}
+// ---------------------------------------------------------------- how a mouth is made
+/** Points along each lip, round it, and down behind it. */
+const SEG = 40,
+  SIDES = 10,
+  RINGS = 7
+/** The mouth, once round: x, y, z, and how thick the lip is there. */
+const rim = new Float64Array(SEG * 2 * 4)
+const round = Float64Array.from({ length: (SIDES + 1) * 2 }, (_, i) => {
+  const a = ((i >> 1) / SIDES) * Math.PI * 2
+  return i % 2 ? Math.sin(a) : Math.cos(a)
+})
+/** On the way in: how far, how much closer together, how deep, and how much of that already counts. */
+const inwards = Array.from({ length: RINGS + 1 }, (_, j) => {
+  const s = j / RINGS
+  return [s, 1 - 0.96 * s ** 2.6, 0.17 * Math.sin((Math.min(1, s * 1.05) * Math.PI) / 2), smooth(0, 0.15, s)]
+})
+/** Whether any of these is different from last time; and remember them. */
+const moved = (was: number[], ...now: number[]) => {
+  if (now.every((x, i) => Math.abs(x - was[i]) < 1e-6)) return false
+  now.forEach((x, i) => (was[i] = x))
+  return true
+}
 
 class Eye {
   readonly root = new T.Group()
@@ -405,6 +434,11 @@ export class Face {
   extra: Partial<Expression> = {}
   /** Something standing on it, whatever the mood. */
   private load: Partial<Expression> = {}
+  /** What all of it comes to at the moment. */
+  private readonly now: Expression = { ...zero }
+  /** What the mouth and the brows were last shaped by. Most of the time nobody moves a muscle. */
+  private readonly mouthed = [NaN]
+  private readonly browed = [NaN]
 
   constructor(
     who: CastMember,
@@ -418,7 +452,7 @@ export class Face {
     this.who = who
     this.view = view
     this.seed = who.home[0] * 0.37 + who.scale * 11
-    for (const k of Object.keys(zero) as Key[]) this.springs[k] = new Spring(zero[k], 150, 0.72)
+    for (const k of features) this.springs[k] = new Spring(zero[k], 150, 0.72)
     this.skin = 1 + (sea + who.face.land) * heightScale
     this.ground = groundMap(mesh, this.skin)
     this.group.name = 'Face'
@@ -554,12 +588,10 @@ export class Face {
     }
   }
 
-  private static SEG = 40
-  private static SIDES = 10
   private buildMouth(data: [number, number, number, number], quality: QualityDefines) {
     const f = this.who.face.mouth
-    const seg = Face.SEG * 2,
-      sides = Face.SIDES
+    const seg = SEG * 2,
+      sides = SIDES
     const n = (seg + 1) * (sides + 1)
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3))
@@ -603,7 +635,7 @@ export class Face {
     this.inside = toyMaterial(this.view.uniforms, quality, { inside: true, doubleSide: true, name: 'Mouth' })
     this.inside.uniforms.uLift.value = 0.9
     // The cave behind the lips.
-    const rings = 7
+    const rings = RINGS
     const cn = (seg + 1) * (rings + 1)
     const cg = new T.BufferGeometry()
     cg.setAttribute('position', new T.BufferAttribute(new Float32Array(cn * 3), 3))
@@ -675,7 +707,7 @@ export class Face {
   }
   snap(mood: Mood) {
     this.express(mood)
-    for (const k of Object.keys(zero) as Key[]) this.springs[k].set(this.target[k])
+    for (const k of features) this.springs[k].set(this.target[k])
   }
   /** How far open her mouth is just now. */
   get mouth() {
@@ -687,7 +719,7 @@ export class Face {
   }
   private retarget() {
     const m: Partial<Expression> = moods[this.mood]
-    for (const k of Object.keys(zero) as Key[]) {
+    for (const k of features) {
       let v = (m[k] ?? zero[k]) + (this.extra[k] ?? 0) + (this.load[k] ?? 0)
       if (k === 'lid') v += this.who.face.eye.rest
       this.target[k] = v
@@ -753,8 +785,8 @@ export class Face {
   /** `pov`: world position of whatever is looking at the face (for the lens effect). */
   update(dt: number, time: number) {
     const s = this.springs
-    const e = {} as Expression
-    for (const k of Object.keys(zero) as Key[]) e[k] = s[k].step(dt)
+    const e = this.now
+    for (const k of features) e[k] = s[k].step(dt)
     this.star.step(dt)
     const [o, w] = this.lipShape()
     this.talkOpen.to = o
@@ -788,8 +820,7 @@ export class Face {
     }
 
     this.updateEyes(e, shut, dt, time)
-    this.updateMouth(e, talk, wide)
-    this.updateHair(e, talk, time)
+    this.updateHair(e, talk, time, this.updateMouth(e, talk, wide))
     const tu = this.view.terrainMat.uniforms
     tu.uBlush.value.x = clamp(e.blush) * 0.75
     tu.uNose.value.z = e.nose
@@ -842,6 +873,7 @@ export class Face {
     }
   }
 
+  /** Shape it, unless it already is. */
   private updateMouth(e: Expression, talk: number, wide: number) {
     const f = this.who.face.mouth
     const m = this.view.terrainMat.uniforms.uMouth.value as T.Vector4
@@ -853,22 +885,21 @@ export class Face {
     const gape = Math.min(0.36, open * f.w * 0.92)
     m.set(f.y, half, gape * 0.36, gape * 0.64)
     m2.set(clamp(e.smile, -1, 1) * 0.095, 1, e.skew, 0.36)
+    if (!moved(this.mouthed, half, gape, m2.x, m2.z, open)) return false
 
-    const seg = Face.SEG,
-      total = seg * 2,
-      sides = Face.SIDES
+    const seg = SEG,
+      total = seg * 2
     const pos = this.lips.geometry.getAttribute('position') as T.BufferAttribute
     const nor = this.lips.geometry.getAttribute('normal') as T.BufferAttribute
     const cp = this.cave.geometry.getAttribute('position') as T.BufferAttribute
     const cn = this.cave.geometry.getAttribute('normal') as T.BufferAttribute
-    const rings = cp.count / (total + 1) - 1
     const edge = (t: number, upper: boolean) => {
       const g = Math.max(1 - t * t, 0) ** 0.62
       return m.x + m2.x * (t * t - 0.3) + (upper ? m.z : -m.w) * g
     }
     const plump = f.tint ? 1.25 : 1
-    const at = (i: number, outV: T.Vector3) => {
-      // 0..seg along the top from left to right, then back along the bottom.
+    // Once round: 0..seg along the top from left to right, then back along the bottom.
+    for (let i = 0; i < total; i++) {
       const top = i <= seg
       const u = top ? i / seg : 2 - i / seg
       // Bunch points up at the corners.
@@ -883,8 +914,10 @@ export class Face {
       const lat = edge(t, top) + (top ? 1 : -1) * thick * 0.62 * (0.25 + 0.75 * th)
       const r = this.ground(lon, lat) + 0.003
       const c = Math.cos(lat)
-      outV.set(Math.sin(lon) * c * r, Math.sin(lat) * r, Math.cos(lon) * c * r)
-      return thick
+      rim[i * 4] = Math.sin(lon) * c * r
+      rim[i * 4 + 1] = Math.sin(lat) * r
+      rim[i * 4 + 2] = Math.cos(lon) * c * r
+      rim[i * 4 + 3] = thick
     }
     const mid = tmpC.set(0, 0, 0)
     const cLat = (edge(0, true) + edge(0, false)) / 2
@@ -892,51 +925,48 @@ export class Face {
       const r = this.skin - 0.15
       mid.set(Math.sin(m2.z) * Math.cos(cLat) * r, Math.sin(cLat) * r, Math.cos(m2.z) * Math.cos(cLat) * r)
     }
-    const p0 = new T.Vector3(),
-      p1 = new T.Vector3(),
-      p2 = new T.Vector3()
-    for (let i = 0; i <= total; i++) {
-      const k = i === total ? 0 : i
-      at(k === 0 ? total - 1 : k - 1, p0)
-      at(k === total - 1 ? 0 : k + 1, p2)
-      const thick = at(k, p1)
-      const tan = tmpA.subVectors(p2, p0).normalize()
-      const nrm = tmpB.copy(p1).normalize()
+    const pa = pos.array,
+      na = nor.array,
+      ca = cp.array,
+      ia = cn.array
+    for (let i = 0, q = 0, o = 0; i <= total; i++) {
+      const k = (i % total) * 4,
+        before = ((i + total - 1) % total) * 4,
+        after = ((i + 1) % total) * 4
+      const x = rim[k],
+        y = rim[k + 1],
+        z = rim[k + 2],
+        thick = rim[k + 3],
+        h = thick * (f.tint ? 1.15 : 0.95)
+      const tan = tmpA
+        .set(rim[after] - rim[before], rim[after + 1] - rim[before + 1], rim[after + 2] - rim[before + 2])
+        .normalize()
+      const nrm = tmpB.set(x, y, z).normalize()
       const side = tmpV.crossVectors(tan, nrm).normalize()
-      for (let j = 0; j <= sides; j++) {
-        const a = (j / sides) * Math.PI * 2
-        const ca = Math.cos(a),
-          sa = Math.sin(a)
-        const h = thick * (f.tint ? 1.15 : 0.95)
-        const q = i * (sides + 1) + j
-        pos.setXYZ(
-          q,
-          p1.x + side.x * ca * thick + nrm.x * sa * h,
-          p1.y + side.y * ca * thick + nrm.y * sa * h,
-          p1.z + side.z * ca * thick + nrm.z * sa * h,
-        )
-        nor.setXYZ(q, side.x * ca + nrm.x * sa, side.y * ca + nrm.y * sa, side.z * ca + nrm.z * sa)
+      for (let j = 0; j <= SIDES; j++, q += 3) {
+        const c = round[j * 2],
+          s = round[j * 2 + 1]
+        pa[q] = x + side.x * c * thick + nrm.x * s * h
+        pa[q + 1] = y + side.y * c * thick + nrm.y * s * h
+        pa[q + 2] = z + side.z * c * thick + nrm.z * s * h
+        na[q] = side.x * c + nrm.x * s
+        na[q + 1] = side.y * c + nrm.y * s
+        na[q + 2] = side.z * c + nrm.z * s
       }
-      for (let j = 0; j <= rings; j++) {
-        const q = i * (rings + 1) + j
-        const s1 = j / rings
-        const shrink = 1.0 - 0.96 * s1 ** 2.6
-        const depth = 0.17 * Math.sin((Math.min(1, s1 * 1.05) * Math.PI) / 2)
+      for (let j = 0; j <= RINGS; j++, o += 3) {
+        const [s1, shrink, depth, sink] = inwards[j]
         // Sink towards the middle of the planet and close in.
-        const px = lerp(mid.x, p1.x, shrink),
-          py = lerp(mid.y, p1.y, shrink),
-          pz = lerp(mid.z, p1.z, shrink)
-        const l = Math.hypot(px, py, pz)
-        const want = lerp(l, this.skin - 0.012 - depth, smooth(0, 0.15, s1))
-        const g = want / l
-        cp.setXYZ(q, px * g, py * g, pz * g)
-        const inw = 0.6
-        cn.setXYZ(
-          q,
-          nrm.x * (1 - s1 * 0.2) + (mid.x - p1.x) * inw,
-          nrm.y + (mid.y - p1.y) * inw,
-          nrm.z + (mid.z - p1.z) * inw,
-        )
+        const px = lerp(mid.x, x, shrink),
+          py = lerp(mid.y, y, shrink),
+          pz = lerp(mid.z, z, shrink)
+        const l = Math.sqrt(px * px + py * py + pz * pz)
+        const g = lerp(l, this.skin - 0.012 - depth, sink) / l
+        ca[o] = px * g
+        ca[o + 1] = py * g
+        ca[o + 2] = pz * g
+        ia[o] = nrm.x * (1 - s1 * 0.2) + (mid.x - x) * 0.6
+        ia[o + 1] = nrm.y + (mid.y - y) * 0.6
+        ia[o + 2] = nrm.z + (mid.z - z) * 0.6
       }
     }
     pos.needsUpdate = nor.needsUpdate = cp.needsUpdate = cn.needsUpdate = true
@@ -976,6 +1006,7 @@ export class Face {
         tooth.visible = top - low > 0.02
       })
     } else for (const t of this.teeth) t.visible = false
+    return true
   }
 
   private place(
@@ -988,7 +1019,7 @@ export class Face {
     scale: number,
     spin: number,
   ) {
-    const dir = tmpV.set(...fromLonLat(lon, lat))
+    const dir = towards(tmpV, lon, lat)
     const r = this.ground(lon, lat) + lift
     tmpC.copy(dir).multiplyScalar(r)
     const axis = lean ? tmpB.copy(lean).normalize() : dir
@@ -997,27 +1028,25 @@ export class Face {
     mesh.setMatrixAt(i, tmpM.compose(tmpC, tmpQ.multiply(tmpQ2), tmpS.setScalar(scale)))
   }
 
-  private updateHair(e: Expression, talk: number, time: number) {
+  private updateHair(e: Expression, talk: number, time: number, spoke: boolean) {
     const f = this.who.face
     const b = f.brow
     let k = 0
-    for (const side of [-1, 1]) {
-      const raise = (e.brow + (side < 0 ? e.browL : e.browR)) * 0.075 + talk * 0.012
-      for (let i = 0; i < b.n; i++) {
-        const u = (i / (b.n - 1)) * 2 - 1 // -1 at the nose, 1 at the temple
-        const lon = side * (f.eye.x + u * b.w)
-        const lat = b.y + raise + b.arc * (1 - u * u) - u * e.browTilt * 0.062
-        const s = b.size * (0.72 + 0.42 * Math.sqrt(Math.max(0, 1 - ((u + 0.15) / 1.25) ** 2)))
-        const d = tmpA.set(...fromLonLat(lon, lat))
-        const lean = tmpS
-          .copy(d)
-          .add(tmpB.set(side * 0.22 * (u + 0.2), 0.18, 0.12))
-          .clone()
-        this.place(this.brows, k, lon, lat, -s * 0.12, lean, s, k * 2.1)
-        k++
+    if (moved(this.browed, e.brow, e.browL, e.browR, e.browTilt, talk)) {
+      for (const side of [-1, 1]) {
+        const raise = (e.brow + (side < 0 ? e.browL : e.browR)) * 0.075 + talk * 0.012
+        for (let i = 0; i < b.n; i++) {
+          const u = (i / (b.n - 1)) * 2 - 1 // -1 at the nose, 1 at the temple
+          const lon = side * (f.eye.x + u * b.w)
+          const lat = b.y + raise + b.arc * (1 - u * u) - u * e.browTilt * 0.062
+          const s = b.size * (0.72 + 0.42 * Math.sqrt(Math.max(0, 1 - ((u + 0.15) / 1.25) ** 2)))
+          const lean = towards(lean_, lon, lat).add(tmpB.set(side * 0.22 * (u + 0.2), 0.18, 0.12))
+          this.place(this.brows, k, lon, lat, -s * 0.12, lean, s, k * 2.1)
+          k++
+        }
       }
+      this.brows.instanceMatrix.needsUpdate = true
     }
-    this.brows.instanceMatrix.needsUpdate = true
 
     const m = f.tash
     if (m && this.tash) {
@@ -1037,11 +1066,9 @@ export class Face {
           const [lat, swell] = this.warp(lon0, lat0)
           const lon = lon0 * (1 + 0.05 * e.wide)
           const s = m.size * (1.1 - 0.42 * at ** 2) * (row ? 0.86 : 1) * (1 + 0.06 * Math.sin(i * 7.7))
-          const d = tmpA.set(...fromLonLat(lon, lat))
           // Combed: out and down from the middle, lifting when he laughs or sings.
           const flutter = 0.04 * Math.sin(time * 5 + i * 1.3) * (0.3 + talk)
-          const lean = new T.Vector3()
-            .copy(d)
+          const lean = towards(lean_, lon, lat)
             .multiplyScalar(0.72 + row * 0.35)
             .add(
               tmpB.set(
@@ -1056,16 +1083,14 @@ export class Face {
       this.tash.instanceMatrix.needsUpdate = true
     }
     const h = f.beard
-    if (h && this.beard) {
+    if (h && this.beard && spoke) {
       for (let i = 0; i < h.n; i++) {
         const t = (i / (h.n - 1)) * 2 - 1
         const at = Math.abs(t)
         const lon0 = t * 0.52
         const lat0 = f.mouth.y - 0.13 - 0.1 * (1 - at * at) + 0.22 * at ** 3
         const [lat, swell] = this.warp(lon0, lat0)
-        const d = tmpA.set(...fromLonLat(lon0, lat))
-        const lean = new T.Vector3()
-          .copy(d)
+        const lean = towards(lean_, lon0, lat)
           .multiplyScalar(0.55)
           .add(tmpB.set(t * 0.2, -1, 0.1))
         const s = h.size * (1.25 - 0.75 * at ** 1.3) * (0.82 + 0.3 * Math.abs(Math.sin(i * 5.3)))

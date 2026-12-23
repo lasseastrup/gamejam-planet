@@ -44,7 +44,21 @@ somewhere, `drip` for so many a second (`core/util.ts`).
 Whatever takes longer than a picture is made before anybody needs it, while they are still at the front door
 (`Company.beforehand`). The planets are made in a worker (`world/worker.ts`). Things that need the page itself are generators that
 yield now and then, and `slowly` runs those a few milliseconds at a time (`core/slowly.ts`). Whoever cannot wait gets the rest
-`atOnce`. The paint for anything carried into the scene is prepared in the background, seen or not (`Stage.prepare`).
+`atOnce`. Inside a scene, `bits` does the same between two pictures (`story/runner.ts`).
+
+A graphics card only takes something in when it first has to draw it, and then everything stops for a moment. So the paint is
+prepared in the background, seen or not (`Stage.prepare`), and whatever turns up later is drawn once beforehand, very small, in a
+corner where nobody looks (`Stage.introduce`).
+
+Being there early costs memory, so anything built from parts shares its corners instead of being a heap of loose triangles
+(`render/kit.ts`).
+
+## A lot of anything
+
+One shape in many places is one `InstancedMesh`. When there are thousands of them, each gets one of four versions of itself in
+every picture, depending on how many pixels it is across, and those out of sight get none (`Neighbours.look` in
+`render/outside.ts`). The further ones go into the haze, which has to be exactly the colour of the sky behind it, by day and by
+night: both ask the same few lines (`MORNING_GLSL` in `render/big.ts`).
 
 ## Quality
 
