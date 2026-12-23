@@ -197,29 +197,42 @@ void main() {
   gl_FragColor = vec4(vec3(w > 0.0 ? s / w : 1.0), 1.0);
 }`
 
-/** Bokeh: a golden-angle spiral that keeps sharp things from bleeding into the blur. */
+/**
+ * Bokeh: a golden-angle spiral. Something blurred spreads over whatever is behind it, which shows through its edges, and
+ * nothing sharp gets smeared. The alpha says how much of this to use instead of the sharp picture.
+ */
 const DOF = /* glsl */ `
 ${DEPTH_GLSL}
 uniform sampler2D uMap; uniform vec2 uTexel; uniform vec3 uFocus; varying vec2 vUv;
 float coc(float z) {
   float c = abs(1.0 / uFocus.x - 1.0 / z) * uFocus.x * uFocus.y;
-  return clamp((c - 0.06 * uFocus.y) * uFocus.z, 0.0, uFocus.z);
+  c = clamp((c - 0.06 * uFocus.y) * uFocus.z, 0.0, uFocus.z);
+  // A star stays a point until it is well out of focus.
+  return z > uClip.y * 0.9 ? max(c - 0.25 * uFocus.z, 0.0) / 0.75 : c;
 }
 void main() {
   float z = eyeDepth(vUv), size = coc(z);
-  vec3 sum = texture2D(uMap, vUv).rgb; float tot = 1.0, r = 1.0;
   float a0 = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 0.8;
-  for (int i = 0; i < 56; i++) {
-    float a = float(i) * 2.39996323 + a0;
+  // Its own circle is filled in closely, or one star comes out as three. Outside that, only something nearer counts.
+  float most = uFocus.z * uFocus.z, own = size * size, taps = float(DOF_TAPS);
+  float fine = clamp(own / (0.45 * taps), 0.2, most / taps);
+  float wide = (most - own) / max(taps - own / fine, 1.0);
+  float w = own > fine ? fine : wide, q = min(w, 1.0);
+  vec4 sum = vec4(texture2D(uMap, vUv).rgb, 0.0) * w; float tot = w;
+  for (int i = 0; i < DOF_TAPS; i++) {
+    float r = sqrt(q), a = float(i) * 2.39996323 + a0;
     if (r > uFocus.z) break;
+    w = q < own ? fine : wide;
     vec2 uv = vUv + vec2(cos(a), sin(a)) * uTexel * r;
-    vec3 c = min(texture2D(uMap, uv).rgb, vec3(16.0));
+    vec4 c = vec4(min(texture2D(uMap, uv).rgb, vec3(16.0)), 0.0);
     float zs = eyeDepth(uv), s = coc(zs);
-    if (zs > z) s = clamp(s, 0.0, size * 2.0);
-    float m = smoothstep(r - 0.6, r + 0.6, s);
-    sum += mix(sum / tot, c, m); tot += 1.0; r += 1.25 / r;
+    if (zs > z) s = clamp(s, size, size * 2.0);
+    else c.a = smoothstep(0.5, 2.0, s - size);
+    sum += mix(sum / tot, c, smoothstep(r - 0.6, r + 0.6, s)) * w;
+    tot += w; q += w;
   }
-  gl_FragColor = vec4(sum / tot, size / uFocus.z);
+  sum /= tot;
+  gl_FragColor = vec4(sum.rgb, max(size / uFocus.z, min(sum.a * 0.6, 0.2)));
 }`
 
 /**
@@ -444,7 +457,7 @@ export class Stage {
       smear: mk(SHAFT_BLUR, { ...map(), uSun: { value: new T.Vector2() }, uSpan: { value: 1 } }),
       ao: mk(AO, { ...depth, uTexel: { value: new T.Vector2() }, uProj: { value: new T.Vector4() }, uRadius: { value: 0.05 } }, { defines: { AO_TAPS: Math.max(4, tier.ao) } }),
       aoBlur: mk(AO_BLUR, { ...depth, ...map() }),
-      dof: mk(DOF, { ...depth, ...map(), uFocus: { value: new T.Vector3(3, 0, 14) } }),
+      dof: mk(DOF, { ...depth, ...map(), uFocus: { value: new T.Vector3(3, 0, 14) } }, { defines: { DOF_TAPS: Math.max(8, tier.dof) } }),
       final: mk(FINAL, {
         ...depth, uMap: { value: null }, uBloom: { value: null }, uShafts: { value: null }, uSoft: { value: null }, uAO: { value: null },
         uBloomAmount: { value: 0.6 }, uShaftAmount: { value: 0.5 }, uSoftOn: { value: 0 }, uAoOn: { value: 0 }, uTime: { value: 0 },
@@ -492,7 +505,8 @@ export class Stage {
   setTier(tier: Tier) {
     this.tier = tier
     this.pass.ao.defines.AO_TAPS = Math.max(4, tier.ao)
-    this.pass.ao.needsUpdate = true
+    this.pass.dof.defines.DOF_TAPS = Math.max(8, tier.dof)
+    this.pass.ao.needsUpdate = this.pass.dof.needsUpdate = true
     for (const a of this.airs) {
       Object.assign(a.mesh.material.defines, tier.defines, {
         SUN_SHADOWS: 0,
@@ -684,7 +698,8 @@ export class Stage {
     if (dof) {
       p.dof.uniforms.uMap.value = picture.texture
       p.dof.uniforms.uTexel.value.set(1 / this.soft.width, 1 / this.soft.height)
-      p.dof.uniforms.uFocus.value.set(this.focus, this.aperture, clamp(this.soft.height / 54, 5, 13))
+      const most = clamp(this.soft.height / 54, 5, Math.sqrt(2.5 * this.tier.dof))
+      p.dof.uniforms.uFocus.value.set(this.focus, this.aperture, most)
       this.draw(p.dof, this.soft)
     }
 

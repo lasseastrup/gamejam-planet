@@ -38,17 +38,21 @@ void main() {
   col += rose * pow(max(gas * gas2, 0.0), 3.0) * 1.3;
   col *= 1.0 - dust * 0.86;
 
-  // Star dust, thickest along the band.
+  // Star dust, thickest along the band. Each speck may hang over into the boxes next door, or some would have a bite taken out.
   float crowd = 0.10 + river * 0.9;
   for (int i = 0; i < 3; i++) {
     float f = 90.0 + float(i) * 95.0;
-    vec3 c = floor(d * f);
-    float r = h13(c + float(i) * 13.0);
-    if (r > 1.0 - 0.055 * crowd) {
-      vec3 o = (vec3(h13(c + 1.7), h13(c + 4.1), h13(c + 8.3)) + c) / f;
-      float l = length(cross(d, normalize(o))) * f;
+    vec3 p = d * f, corner = floor(p - 0.5);
+    for (int j = 0; j < 8; j++) {
+      vec3 c = corner + vec3(j & 1, (j >> 1) & 1, j >> 2);
+      float r = h13(c + float(i) * 13.0) - 1.0 + 0.12 * crowd;
+      if (r < 0.0) continue;
+      vec3 o = c + vec3(h13(c + 1.7), h13(c + 4.1), h13(c + 8.3));
+      if (abs(length(o) - f) > 0.35) continue;
+      float l = length(cross(p, normalize(o)));
       float m = pow(h13(c + 6.6), 5.0);
-      col += mix(vec3(0.65, 0.78, 1.0), vec3(1.0, 0.86, 0.66), h13(c + 2.9)) * exp(-l * l * 26.0) * (0.10 + 1.1 * m) * (1.0 - dust * 0.8);
+      col += mix(vec3(0.65, 0.78, 1.0), vec3(1.0, 0.86, 0.66), h13(c + 2.9)) * exp(-l * l * 78.0 / (1.0 + float(i)))
+        * (0.10 + 1.1 * m) * (2.0 - 0.5 * float(i)) * (1.0 - dust * 0.8) * smoothstep(0.0, 0.004, r);
     }
   }
   gl_FragColor = vec4(col, 1.0);
