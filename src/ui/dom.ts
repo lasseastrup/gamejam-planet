@@ -67,11 +67,17 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 }
 /** Is that the whole screen? */
 export const filled = () => !!document.fullscreenElement
-/** Browsers take a moment over this, some will not hear of it, and Esc undoes it without asking. */
-export function fill(on = !filled()) {
+/** Browsers take a moment over this, and some will not hear of it. */
+export async function fill(on = !filled()) {
   if (!document.fullscreenEnabled) return
-  const done = on ? document.documentElement.requestFullscreen() : document.exitFullscreen()
-  void done.catch(() => {})
+  try {
+    if (!on) return await document.exitFullscreen()
+    await document.documentElement.requestFullscreen()
+    // Esc closes a book here. It should not throw the whole room out as well, unless somebody leans on it.
+    await (navigator as { keyboard?: { lock?(keys: string[]): Promise<void> } }).keyboard?.lock?.(['Escape'])
+  } catch {
+    // Then not.
+  }
 }
 /** Start a CSS animation again from the top. */
 export function again(e: HTMLElement, cls: string) {

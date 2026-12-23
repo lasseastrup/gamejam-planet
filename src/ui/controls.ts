@@ -112,7 +112,7 @@ export class Controls {
   act(a: Action) {
     const { g, d, desk } = this
     const open = desk.now
-    if (a === 'fill') return fill()
+    if (a === 'fill') return void fill()
     if (a === 'options' && open) return desk.close()
     if (open === this.camera && !g.paused) {
       if (a === 'skip') return this.camera.snap()

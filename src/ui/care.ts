@@ -79,7 +79,7 @@ export class Care implements Sheet {
   /** The switch follows the screen, whoever changed it. */
   private fill() {
     if (!document.fullscreenEnabled) return null
-    const e = this.toggle('Fill the screen', 'F does that too.', filled, fill)
+    const e = this.toggle('Fill the screen', 'F does that too.', filled, (on) => void fill(on))
     document.onfullscreenchange = () => e.setAttribute('aria-checked', String(filled()))
     return e
   }

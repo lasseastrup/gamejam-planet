@@ -14,6 +14,8 @@ const keys: Record<string, Action> = {
   KeyF: 'fill',
   KeyH: 'hint',
 }
+/** A letter goes by what is printed on the key, wherever that is. Anything else goes by where it is. */
+const named = (e: KeyboardEvent) => (/^[a-z]$/i.test(e.key) ? 'Key' + e.key.toUpperCase() : e.code)
 
 const nothing: ReadonlySet<string> = new Set()
 
@@ -146,10 +148,11 @@ export class Input {
       const onButton = t?.matches?.('button,a,[role=button]')
       if (onButton && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Tab')) return
       if (e.code === 'Space') this.space = true
-      if (!e.repeat && keys[e.code]) {
+      const does = keys[named(e)]
+      if (!e.repeat && does) {
         if (e.code === 'Tab' && !this.enabled) return
         e.preventDefault()
-        this.onAction(keys[e.code])
+        this.onAction(does)
       }
       if (/^(Arrow|Key[WASDQE]|Equal|Minus)/.test(e.code)) {
         this.held.add(e.code)
