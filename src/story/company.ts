@@ -212,6 +212,8 @@ export class Company {
       const o = await this.scenery()
       await slowly(o.dress(g.save.colour ?? g.saucer.colour))
       g.stage.scene.add(o.group, o.home.view.root)
+      g.stage.posing.add(o.others.look)
+      await g.stage.introduce(o.giant.group)
       await g.stage.warm(o.group)
       await g.stage.warm(o.home.view.root)
       g.stage.addAir(o.home.view)
@@ -260,14 +262,24 @@ export class Company {
         const frozen = toyMaterial(bram.living.view.uniforms, tier.defines, { doubleSide: true, ghost: true })
         yield paints.add(new Mesh(bubbleGeometry, frozen), lamp(bram))
         yield paints.add(new Ice(frost.living.view, tier.defines))
-        const { mesh, beams } = c.crew()
-        yield
-        // These may have been called for already. Look, but leave them where they are.
-        const ready = late ? [late.her.view.root, ...late.button.parts] : []
-        for (const o of [paints, mesh, beams, ...ready]) yield void stage.warm(o)
+        yield c.crew()
       })(this),
     )
-    await this.scenery()
+    const { mesh, beams } = this.crew()
+    const set = await this.scenery()
+    for (const o of [
+      paints,
+      places.get('mo')!.living.view.root,
+      this.game.sew().group,
+      mesh,
+      beams,
+      ...(late ? [late.her.view.root, ...late.button.parts] : []),
+      set.group,
+      set.home.view.root,
+    ]) {
+      await stage.introduce(o)
+      await breathe()
+    }
   }
 
   private coming: Promise<void> | null = null

@@ -59,11 +59,8 @@ export class Morning {
             vec3 light = mix(vec3(1.02, 0.90, 0.84), vec3(1.34, 1.12, 0.82), pow(s, 2.0));
             col = mix(col, mix(shade, light, lit) + vec3(1.0, 0.7, 0.4) * pow(s, 7.0) * (1.0 - c) * 0.6, c);
           }
-          // It gets dark a long way out, and bluer.
-          float l = dot(col, vec3(0.3, 0.5, 0.2));
-          vec3 night = mix(vec3(0.050, 0.022, 0.150), vec3(0.008, 0.012, 0.062), smoothstep(-0.15, 0.5, y));
-          night += vec3(0.30, 0.085, 0.12) * exp(-pow((y + 0.10) * 5.0, 2.0)) * (0.22 + 0.78 * pow(s, 1.5));
-          col = mix(night * (0.45 + 1.1 * l * l), col, smoothstep(0.1, 1.0, uBright));
+          // It gets dark a long way out.
+          col = evening(d, uSunAt, col, uBright);
           // It goes all the way round, if you know where to look.
           if (uSeam > 0.001) {
             float b = dot(d, uPole);
@@ -104,16 +101,19 @@ const LAMP: XYZ = [0.155, 1.57, 0.08]
 /** How tall one pilot unit is, over there. */
 const TALL = 0.3
 
-/** Somebody, asleep, with somebody on top of them, holding something up. */
-function* neighbour(i: number, near: boolean): Generator<void, T.BufferGeometry> {
+/** Somebody, asleep, with somebody on top of them, holding something up. From close by to very far off. */
+function* neighbour(i: number, how: number): Generator<void, T.BufferGeometry> {
+  const near = how === 0,
+    speck = how === 3,
+    pick = <V>(...of: [V, V, V, V]) => of[how]
   const k = new Kit(400 + i)
   const kind = i % 10
   const ground = ['#7fd04c', '#2f95ea', '#f3b45a', '#f4f8ff', '#ff8fb8', '#7a5fd0', '#ffe05a', '#53c9b0', '#ff8660', '#b6e06a'][kind]
   const other = ['#3fa0ea', '#9ce05a', '#d9853c', '#a9d2f4', '#e8558a', '#4a3aa0', '#eab93c', '#fff0c0', '#ffd34d', '#6fb04c'][kind]
   const coat = ['#ff5a3c', '#2fb3a3', '#ffb52e', '#7a5cf0', '#ff6f9f', '#3f8fe0', '#58b15a', '#e0483a', '#f08a2c', '#4f62c9'][(i * 7 + 3) % 10]
-  const fine = near ? 1 : 0.5
+  const fine = pick(1, 0.5, 0.34, 0.25)
   const soft = { soft: 0.75, gloss: 0.03 }
-  k.ball(ground, [0, 0, 0], 1, [1, 1, 1], soft, near ? 4 : 1.8)
+  k.ball(ground, [0, 0, 0], 1, [1, 1, 1], soft, pick(4, 2, 1.4, 0.8))
   yield
   const dir = (j: number, clear: number) => {
     // Not in their face, and not where somebody is standing.
@@ -123,7 +123,7 @@ function* neighbour(i: number, near: boolean): Generator<void, T.BufferGeometry>
     }
     return va
   }
-  // Seas and meadows: slices of slightly larger balls.
+  // Seas and meadows: what sticks out of slightly smaller balls.
   for (let j = 0; j < 8; j++) {
     const wide = 0.26 + 0.36 * hash(i * 5 + j)
     let a = 0.05,
@@ -134,8 +134,18 @@ function* neighbour(i: number, near: boolean): Generator<void, T.BufferGeometry>
       if (Math.acos(Math.min(1, (1 + c * c - r * r) / (2 * c))) < wide) a = r
       else b = r
     }
-    dir(j, 0.6).multiplyScalar(1.03 - a)
-    k.ball(other, va.toArray() as XYZ, a, [1, 1, 1], { soft: 0.7, gloss: kind < 2 ? 0.35 : 0.03 }, near ? 3 : 1.4)
+    // As far as the coast, and no further. The rougher the ground, the higher above it.
+    const c = 1.03 - a,
+      coast = Math.atan2(Math.sin(wide), Math.cos(wide) - c),
+      up = pick(1.001, 1.004, 1.013, 1.04)
+    const e = new T.Euler().setFromQuaternion(qa.setFromUnitVectors(Y, dir(j, 0.6)))
+    k.add(
+      new T.SphereGeometry(a * up, pick(48, 24, 16, 8), pick(8, 4, 3, 1), 0, TAU, 0, coast),
+      other,
+      va.multiplyScalar(c * up).toArray() as XYZ,
+      [e.x, e.y, e.z],
+      { soft: 0.7, gloss: kind < 2 ? 0.35 : 0.03 },
+    )
     yield
   }
   const stand = (d: T.Vector3, scale: number, draw: () => void) => {
@@ -143,42 +153,46 @@ function* neighbour(i: number, near: boolean): Generator<void, T.BufferGeometry>
     const e = new T.Euler().setFromQuaternion(qa)
     k.at(d.clone().multiplyScalar(0.99).toArray() as XYZ, [e.x, e.y, e.z], scale, draw)
   }
-  const n = near ? 44 : 16
-  for (let j = 0; j < n; j++) {
+  const sides = pick(9, 7, 5, 4)
+  for (let j = 0; j < 44; j++) {
     if (j % 8 === 7) yield
     const s = 0.17 + 0.13 * hash(i + j * 1.7)
     stand(dir(j + 50, 0.78), s, () => {
       const c = (i + j) % 3
-      if (kind === 5) k.cone(['#cbb8ff', '#7ff0ff', '#ff9de0'][c], [0, 0.4, 0], 0.22, 0.95, [0, 0, 0], { gloss: 0.8, glow: 0.2 }, 6)
+      if (speck) {
+        // Something or other.
+        const what = [c ? '#ffab3a' : '#3f9f52', c ? '#5fc04c' : '#3f9f52', '#57ad5c', '#ffffff', c ? '#ffe0ec' : '#3f9f52', ['#cbb8ff', '#7ff0ff', '#ff9de0'][c], '#eab93c', ['#3f9f52', '#8ad45a', '#ffab3a'][c], ['#3f9f52', '#fff1d8', '#d9543f'][c], ['#3f9f52', '#8ad45a', '#ffab3a'][c]][kind]
+        if (kind !== 6) k.add(new T.ConeGeometry(0.3, 0.95, 3, 1, true), what, [0, 0.45, 0], [0, 0, 0], soft)
+      } else if (kind === 5) k.cone(['#cbb8ff', '#7ff0ff', '#ff9de0'][c], [0, 0.4, 0], 0.22, 0.95, [0, 0, 0], { gloss: 0.8, glow: 0.2 }, pick(6, 6, 4, 4))
       else if (kind === 2) {
-        k.tube('#57ad5c', [0, 0.35, 0], 0.13, 0.75, 0.13, [0, 0, 0], soft, 8)
+        k.tube('#57ad5c', [0, 0.35, 0], 0.13, 0.75, 0.13, [0, 0, 0], soft, pick(8, 6, 4, 4))
         k.ball('#57ad5c', [0, 0.73, 0], 0.13, [1, 1, 1], soft, 0.5 * fine)
-        k.rope('#57ad5c', [[0, 0.3, 0], [0.26, 0.34, 0], [0.28, 0.62, 0]], 0.08, 0.08, soft, 6, 6)
+        k.rope('#57ad5c', [[0, 0.3, 0], [0.26, 0.34, 0], [0.28, 0.62, 0]], 0.08, 0.08, soft, pick(6, 4, 2, 2), pick(6, 5, 3, 3))
       } else if (kind === 6) k.ball('#eab93c', [0, -0.12, 0], 0.42, [1, 0.5, 1], soft, 0.8 * fine)
       else if (kind === 8 && c) {
-        k.box('#fff1d8', [0, 0.25, 0], [0.5, 0.5, 0.5], 0.02)
+        k.box('#fff1d8', [0, 0.25, 0], [0.5, 0.5, 0.5], near ? 0.02 : 0)
         k.add(new T.ConeGeometry(0.46, 0.4, 4), ['#d9543f', '#4f7fc9'][c - 1], [0, 0.68, 0], [0, Math.PI / 4, 0])
         k.box('#ffd95c', [0, 0.25, 0.26], [0.16, 0.18, 0.02], 0, [0, 0, 0], { glow: 0.7 })
       } else if (kind === 3 || c === 0) {
-        k.tube('#8a5a3c', [0, 0.12, 0], 0.07, 0.3, 0.06, [0, 0, 0], {}, 6)
+        k.tube('#8a5a3c', [0, 0.12, 0], 0.07, 0.3, 0.06, [0, 0, 0], {}, pick(6, 5, 3, 3))
         const leaf = kind === 3 ? '#5fa08a' : '#3f9f52'
-        k.cone(leaf, [0, 0.45, 0], 0.33, 0.6, [0, 0, 0], soft, 9)
-        k.cone(kind === 3 ? '#ffffff' : leaf, [0, 0.78, 0], 0.24, 0.5, [0, 0, 0], soft, 9)
+        k.cone(leaf, [0, 0.45, 0], 0.33, 0.6, [0, 0, 0], soft, sides)
+        k.cone(kind === 3 ? '#ffffff' : leaf, [0, 0.78, 0], 0.24, 0.5, [0, 0, 0], soft, sides)
       } else {
-        k.tube('#8a5a3c', [0, 0.16, 0], 0.06, 0.4, 0.05, [0, 0, 0], {}, 6)
+        k.tube('#8a5a3c', [0, 0.16, 0], 0.06, 0.4, 0.05, [0, 0, 0], {}, pick(6, 5, 3, 3))
         k.ball(kind === 4 ? '#ffe0ec' : ['#5fc04c', '#8ad45a', '#ffab3a'][(i + j) % 3], [0, 0.58, 0], 0.31, [1, 1.05, 1], soft, 0.6 * fine)
       }
     })
   }
   if (kind === 2 || kind === 7)
     for (const [r, t, c] of [[1.5, 0.05, '#ffe9b0'], [1.66, 0.075, '#ffae62'], [1.83, 0.035, '#fff0cf']] as const)
-      k.add(new T.TorusGeometry(r, t, 8, near ? 120 : 48).scale(1, 1, 0.24), c, [0, 0, 0], [Math.PI / 2 - 0.32, 0.18, 0], { soft: 0.5 })
+      k.add(new T.TorusGeometry(r, t, pick(8, 6, 4, 3), pick(120, 64, 40, 24)).scale(1, 1, 0.24), c, [0, 0, 0], [Math.PI / 2 - 0.32, 0.18, 0], { soft: 0.5 })
 
   yield
   // A face. There is always a face.
-  const tag = (g: T.BufferGeometry, c: XYZ, how: number) => {
+  const tag = (g: T.BufferGeometry, c: XYZ, part: number) => {
     const f = g.getAttribute('aFace')
-    for (let q = 0; q < f.count; q++) f.setXYZW(q, ...c, how)
+    for (let q = 0; q < f.count; q++) f.setXYZW(q, ...c, part)
   }
   const spot = (x: number, y: number, draw: (c: XYZ) => void) => {
     const z = Math.sqrt(1 - x * x - y * y)
@@ -188,30 +202,45 @@ function* neighbour(i: number, near: boolean): Generator<void, T.BufferGeometry>
   }
   for (const s of [-1, 1]) {
     spot(s * 0.3, 0.12, (c) => {
-      tag(k.ball('#fffdf5', [0, 0, 0.02], 0.2, [0.92, 1.1, 0.42], { gloss: 0.5 }, near ? 2.4 : 1.1), c, 1)
-      tag(k.ball('#241a30', [-s * 0.02, -0.01, 0.085], 0.108, [1, 1.1, 0.36], { gloss: 0.9 }, near ? 2 : 0.9), c, 1)
-      tag(k.ball('#ffffff', [-s * 0.02 - 0.035, 0.045, 0.12], 0.032, [1, 1, 0.4], { glow: 0.4 }, near ? 1 : 0.5), c, 1)
-      tag(k.rope('#3a2440', [[-0.15, 0.03, 0.0], [-0.08, -0.045, 0.022], [0, -0.07, 0.028], [0.08, -0.045, 0.022], [0.15, 0.03, 0.0]], 0.022, 0.022, { soft: 0.4 }, near ? 18 : 8, 6), c, 5)
+      tag(k.ball('#fffdf5', [0, 0, 0.02], 0.2, [0.92, 1.1, 0.42], { gloss: 0.5 }, pick(2.4, 1.1, 0.7, 0.4)), c, 1)
+      tag(k.ball('#241a30', [-s * 0.02, -0.01, 0.085], 0.108, [1, 1.1, 0.36], { gloss: 0.9 }, pick(2, 0.9, 0.55, 0.35)), c, 1)
+      if (!speck) tag(k.ball('#ffffff', [-s * 0.02 - 0.035, 0.045, 0.12], 0.032, [1, 1, 0.4], { glow: 0.4 }, pick(1, 0.5, 0.3, 0.3)), c, 1)
+      tag(k.rope('#3a2440', [[-0.15, 0.03, 0.0], [-0.08, -0.045, 0.022], [0, -0.07, 0.028], [0.08, -0.045, 0.022], [0.15, 0.03, 0.0]], 0.022, 0.022, { soft: 0.4 }, pick(18, 8, 6, 4), pick(6, 6, 4, 3)), c, 5)
     })
-    spot(s * 0.52, -0.14, () => k.ball(kind === 4 ? '#ff5f8f' : '#ff9a94', [0, 0, 0], 0.09, [1.2, 0.8, 0.3], { soft: 1 }, near ? 1.4 : 0.7))
+    if (!speck) spot(s * 0.52, -0.14, () => k.ball(kind === 4 ? '#ff5f8f' : '#ff9a94', [0, 0, 0], 0.09, [1.2, 0.8, 0.3], { soft: 1 }, pick(1.4, 0.7, 0.45, 0.4)))
   }
-  spot(0, -0.2, (c) => tag(k.ball('#7a2030', [0, 0, 0], 0.075, [1.2, 1, 0.4], { gloss: 0.2 }, near ? 1.6 : 0.8), c, 2))
+  spot(0, -0.2, (c) => tag(k.ball('#7a2030', [0, 0, 0], 0.075, [1.2, 1, 0.4], { gloss: 0.2 }, pick(1.6, 0.8, 0.5, 0.35)), c, 2))
 
   yield
   // Somebody.
   k.at([0, 0.975, 0], [0, 0.25 * (hash(i) - 0.5), 0], TALL, () => {
-    drawPilot(k, coat, { detail: near ? 1 : 0.5, arms: false })
-    k.rope(coat, [[-0.2, 0.42, 0.02], [-0.36, 0.3, 0.06], [-0.33, 0.17, 0.16]], 0.085, 0.07, soft, 6, 8)
-    k.ball('#ffe9cf', [-0.325, 0.135, 0.19], 0.066, [1, 1, 1], soft, 0.6)
-    k.rope(coat, [[0.2, 0.42, 0.02], [0.44, 0.62, 0.1], [0.5, 1.2, 0.24]], 0.085, 0.07, soft, 8, 8)
-    k.ball('#ffe9cf', [0.51, 1.27, 0.26], 0.078, [1.2, 0.8, 1.2], soft, 0.7)
+    if (speck) {
+      k.cone(coat, [0, 0.3, 0], 0.34, 0.75, [0, 0, 0], soft, 5)
+      k.ball('#ffe9cf', [0, 0.73, 0.02], 0.255, [1, 1, 1], { soft: 0.7 }, 0.3)
+      k.cone(coat, [0.44, 0.85, 0.16], 0.1, 0.95, [0.2, 0, -0.3], soft, 3)
+      return
+    }
+    if (how < 2) drawPilot(k, coat, { detail: fine, arms: false })
+    else {
+      // All that is left of it, from over there.
+      k.lathe(coat, [0, 0, 0], [[0, 0], [0.345, 0.03], [0.33, 0.2], [0.235, 0.47], [0, 0.54]], [0, 0, 0], soft, 9)
+      k.add(new T.TorusGeometry(0.165, 0.055, 4, 9), coat, [0, 0.52, 0], [Math.PI / 2 - 0.1, 0, 0], soft)
+      k.ball('#ffe9cf', [0, 0.73, 0.02], 0.255, [1.04, 0.96, 0.98], { soft: 0.7 }, 0.6)
+      for (const s of [-1, 1]) k.ball('#17131f', [s * 0.1, 0.745, 0.262], 0.038, [1, 1.25, 0.65], {}, 0.3)
+      k.rope('#1d2440', [[0, 0.94, 0], [0.01, 1.04, 0], [0.05, 1.12, 0.01]], 0.018, 0.016, {}, 2, 3)
+      k.ball(coat, [0.055, 1.15, 0.01], 0.05, [1, 1, 1], { gloss: 0.7, glow: 0.15 }, 0.35)
+    }
+    k.rope(coat, [[-0.2, 0.42, 0.02], [-0.36, 0.3, 0.06], [-0.33, 0.17, 0.16]], 0.085, 0.07, soft, pick(6, 5, 3, 3), pick(8, 6, 4, 4))
+    k.ball('#ffe9cf', [-0.325, 0.135, 0.19], 0.066, [1, 1, 1], soft, 0.6 * fine)
+    k.rope(coat, [[0.2, 0.42, 0.02], [0.44, 0.62, 0.1], [0.5, 1.2, 0.24]], 0.085, 0.07, soft, pick(8, 6, 4, 4), pick(8, 6, 4, 4))
+    k.ball('#ffe9cf', [0.51, 1.27, 0.26], 0.078, [1.2, 0.8, 1.2], soft, 0.7 * fine)
   })
   yield
   // And this is what everybody has got.
-  k.ball('#ffb04a', [LAMP[0], LAMP[1] - 0.085, LAMP[2]], 0.05, [1, 1, 1], { glow: 1 }, 0.9)
-  for (let j = 0; j < 6; j++) {
+  k.ball('#ffb04a', [LAMP[0], LAMP[1] - 0.085, LAMP[2]], 0.05, [1, 1, 1], { glow: 1 }, pick(0.9, 0.7, 0.4, 0.3))
+  for (let j = 0; j < 6 && !speck; j++) {
     const a = (j / 6) * TAU + i
-    k.ball(['#7fd46a', '#59b4f0', '#f0a04a', '#ffffff', '#ff7fa8', '#d9d0c8'][j], [LAMP[0] + Math.cos(a) * 0.105, LAMP[1] - 0.085 + Math.sin(a) * 0.028, LAMP[2] + Math.sin(a) * 0.105], 0.017, [1, 1, 1], { glow: 0.35 }, 0.5)
+    k.ball(['#7fd46a', '#59b4f0', '#f0a04a', '#ffffff', '#ff7fa8', '#d9d0c8'][j], [LAMP[0] + Math.cos(a) * 0.105, LAMP[1] - 0.085 + Math.sin(a) * 0.028, LAMP[2] + Math.sin(a) * 0.105], 0.017, [1, 1, 1], { glow: 0.35 }, pick(0.5, 0.4, 0.3, 0.3))
   }
   yield
   return k.geometry()
@@ -223,17 +252,25 @@ export interface Spot {
   spin: number
   lean: number
 }
+const KINDS = 10
+/** How large anybody has to be, in pixels from the middle to the edge, before they are drawn any better. */
+const SIZES = [130, 34, 13]
+const seen = new T.Frustum()
 /** Everybody else, as far as anybody can see. */
 export class Neighbours {
   readonly group = new T.Group()
   readonly spots: Spot[]
-  private readonly from: T.Vector3
   private materials: ReturnType<typeof bigMaterial>[] = []
   readonly lamps: T.Points<T.BufferGeometry, T.ShaderMaterial>
+  /** Of every kind one crowd for each way of drawing them, and who that is at the moment. */
+  private crowds: T.InstancedMesh[] = []
+  private readonly where: Float32Array
+  private readonly wakes: Float32Array
 
   constructor(light: ReturnType<typeof createBigLight>, spots: Spot[], from: T.Vector3) {
     this.spots = spots
-    this.from = from
+    this.where = new Float32Array(spots.length * 16)
+    this.wakes = new Float32Array(spots.length)
     const m = bigMaterial(light, { haze: 620000, pale: 0.9 })
     m.uniforms.uObj.value.y = -1
     this.materials.push(m)
@@ -243,6 +280,10 @@ export class Neighbours {
       va.set(...LAMP)
         .applyMatrix4(this.matrix(s))
         .toArray(at, i * 3)
+      m4.toArray(this.where, i * 16)
+      // It starts next door, and it gets faster.
+      const d = s.at.distanceTo(from)
+      this.wakes[i] = Math.min(d / 260000, 0.77 + Math.max(0, d - 200000) / 660000) + 0.12 * hash(i)
       seed[i * 2] = hash(i + 0.5)
       seed[i * 2 + 1] = s.r
     }
@@ -263,8 +304,8 @@ export class Neighbours {
             gl_PointSize = clamp(want, 0.02 * uPx, 0.5 * uPx);
             vA = 2.2 * uOn * (0.8 + 0.2 * sin(uTime * (1.5 + seed.x) + seed.x * 60.0)) * mix(0.55, 1.0, smoothstep(2.0, 24.0, want)) * smoothstep(620000.0, 90000.0, -mv.z);
             // It goes round like a song.
-            float ring = length(position) - uRing;
-            float hit = exp(-ring * ring / 5.0e8);
+            float ring = (length(position) - uRing) / (22000.0 + 0.06 * max(uRing, 0.0));
+            float hit = exp(-ring * ring);
             vA *= 1.0 + 2.6 * hit;
             gl_PointSize *= 1.0 + 0.7 * hit;
           }`,
@@ -275,7 +316,7 @@ export class Neighbours {
             if (r > 1.0) discard;
             float star = exp(-abs(q.x) * 14.0) * exp(-abs(q.y) * 3.0) + exp(-abs(q.y) * 14.0) * exp(-abs(q.x) * 3.0);
             float a = (0.55 / (0.07 + r * r * 9.0) * 0.14 + star * 0.8 + exp(-r * r * 90.0) * 3.0) * (1.0 - r) * vA;
-            gl_FragColor = vec4(vec3(1.0, 0.70, 0.30) * a * 1.5, a * 0.5);
+            gl_FragColor = vec4(vec3(1.0, 0.70, 0.30) * a * 1.5, min(a * 0.5, 1.0));
           }`,
         transparent: true,
         depthWrite: false,
@@ -288,27 +329,51 @@ export class Neighbours {
     this.group.add(this.lamps)
   }
   *build(): Generator<void> {
-    const { spots, from } = this,
-      kinds = 10
-    // The closest are looked at the hardest.
-    const order = spots.map((s, i) => ({ s, i, d: s.at.distanceTo(from) / s.r })).sort((a, b) => a.d - b.d)
-    const close = Math.min(40, Math.round(spots.length * 0.12))
-    for (const near of [true, false])
-      for (let kind = 0; kind < kinds; kind++) {
-        const mine = order.filter((o, j) => j < close === near && o.i % kinds === kind)
-        if (!mine.length) continue
-        const g = yield* neighbour(kind, near)
-        const mesh = new T.InstancedMesh(g, this.materials[0], mine.length)
-        const wake = new Float32Array(mine.length)
-        for (const [j, o] of mine.entries()) {
-          mesh.setMatrixAt(j, this.matrix(o.s))
-          wake[j] = o.s.at.distanceTo(from) / 260000 + 0.12 * hash(o.i)
-        }
-        g.setAttribute('aWake', new T.InstancedBufferAttribute(wake, 1))
+    const most = Math.ceil(this.spots.length / KINDS)
+    for (let how = 0; how <= SIZES.length; how++)
+      for (let kind = 0; kind < KINDS; kind++) {
+        const g = yield* neighbour(kind, how)
+        const mesh = new T.InstancedMesh(g, this.materials[0], most)
+        g.setAttribute('aWake', new T.InstancedBufferAttribute(new Float32Array(most), 1))
+        for (const a of [mesh.instanceMatrix, g.getAttribute('aWake')])
+          (a as T.BufferAttribute).setUsage(T.DynamicDrawUsage)
+        mesh.count = 0
         mesh.frustumCulled = false
+        this.crowds.push(mesh)
         this.group.add(mesh)
         yield
       }
+  }
+  /** Just before the picture is taken: who is in it, and how closely is anybody going to look at them? */
+  readonly look = (cam: T.PerspectiveCamera, height: number) => {
+    if (!this.group.visible) return
+    const { where, wakes, crowds, spots } = this,
+      { x, y, z } = cam.position
+    const zoom = (cam.projectionMatrix.elements[5] * height) / 2
+    seen.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
+    for (const m of crowds) m.count = 0
+    everybody: for (let i = 0; i < spots.length; i++) {
+      const { at, r } = spots[i]
+      for (const { normal: n, constant } of seen.planes)
+        if (n.x * at.x + n.y * at.y + n.z * at.z + constant < -1.95 * r) continue everybody
+      const wide = (zoom * r) / Math.max(Math.hypot(at.x - x, at.y - y, at.z - z) - r, r * 0.2)
+      let how = 0
+      while (wide < SIZES[how]) how++
+      const m = crowds[how * KINDS + (i % KINDS)],
+        to = m.instanceMatrix.array,
+        n = m.count++
+      for (let q = 0; q < 16; q++) to[n * 16 + q] = where[i * 16 + q]
+      m.geometry.attributes.aWake.array[n] = wakes[i]
+    }
+    for (const m of crowds) {
+      m.visible = m.count > 0
+      if (!m.visible) continue
+      for (const a of [m.instanceMatrix, m.geometry.attributes.aWake as T.BufferAttribute]) {
+        a.clearUpdateRanges()
+        a.addUpdateRange(0, m.count * a.itemSize)
+        a.needsUpdate = true
+      }
+    }
   }
   private matrix(s: Spot) {
     qa.setFromAxisAngle(vb.set(0, 0, 1), s.lean)
@@ -413,7 +478,7 @@ export class Outside {
     yield
     blob(PARKED, 0.19)
     yield
-    const spots = this.places(tier)
+    const spots = yield* this.places(tier)
     yield
     this.others = new Neighbours(L, spots, new T.Vector3(0, 0, 9000))
     this.others.group.visible = false
@@ -463,27 +528,40 @@ export class Outside {
   }
 
   /** Where everybody lives: round and round, like cream in coffee. */
-  private places(tier: Tier) {
-    const n = { A: 280, AA: 420, AAA: 700, AAAA: 1050, AAAAA: 1500 }[tier.name]
+  private *places(tier: Tier): Generator<void, Spot[]> {
+    const near = { A: 280, AA: 420, AAA: 700, AAAA: 1050, AAAAA: 1500 }[tier.name],
+      all = near + { A: 200, AA: 500, AAA: 1300, AAAA: 2600, AAAAA: 4500 }[tier.name]
     const list: Spot[] = []
-    for (let i = 0; list.length < n && i < n * 40; i++) {
-      const u = hash(i + 0.13),
-        out = 17000 + 185000 * u ** 1.25
+    // Who else lives round here? Nobody wants to look round in the whole world for that.
+    const block = 18200,
+      blocks = new Map<string, Spot[]>()
+    const round = (p: T.Vector3, f: (key: string) => boolean) => {
+      const [x, y, z] = [p.x, p.y, p.z].map((q) => Math.floor(q / block))
+      for (let i = 0; i < 27; i++)
+        if (f([x + (i % 3) - 1, y + (Math.floor(i / 3) % 3) - 1, z + Math.floor(i / 9) - 1].join()))
+          return true
+      return false
+    }
+    for (let i = 0; list.length < all && i < all * 40; i++) {
+      if (i % 200 === 199) yield
+      const far = list.length >= near,
+        u = hash(i + 0.13),
+        out = far ? 200000 + 330000 * u : 17000 + 185000 * u ** 1.25
       const arm = Math.floor(hash(i + 0.7) * 3)
-      const a = arm * (TAU / 3) + Math.log(out / 9000) * 1.55 + (hash(i + 0.31) - 0.5) * (0.5 + 0.9 * u)
+      const a =
+        arm * (TAU / 3) + Math.log(out / 9000) * 1.55 + (hash(i + 0.31) - 0.5) * (far ? 1.7 : 0.5 + 0.9 * u)
       const r = 2600 + 3800 * hash(i + 0.9) ** 2
       const at = new T.Vector3(
         Math.sin(a) * out,
-        (hash(i + 0.57) - 0.5) * (9000 + out * 0.24),
+        (hash(i + 0.57) - 0.5) * (9000 + Math.min(out, 200000) * 0.24),
         Math.cos(a) * out,
       )
-      if (list.some((s) => s.at.distanceTo(at) < (s.r + r) * 1.35 + 900)) continue
-      list.push({
-        at,
-        r,
-        spin: (hash(i + 0.21) - 0.5) * 1.5 - a * 0 + Math.PI * 0,
-        lean: (hash(i + 0.44) - 0.5) * 0.5,
-      })
+      if (round(at, (k) => !!blocks.get(k)?.some((s) => s.at.distanceTo(at) < (s.r + r) * 1.35 + 900)))
+        continue
+      const spot = { at, r, spin: (hash(i + 0.21) - 0.5) * 1.5, lean: (hash(i + 0.44) - 0.5) * 0.5 }
+      list.push(spot)
+      const key = [at.x, at.y, at.z].map((q) => Math.floor(q / block)).join()
+      blocks.set(key, [...(blocks.get(key) ?? []), spot])
     }
     return list
   }

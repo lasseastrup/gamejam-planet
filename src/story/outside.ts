@@ -663,9 +663,10 @@ export function* outside(s: Stage): Beat {
     yield d.bar(14)
     // Once for every time somebody sings a word of it.
     const ring = o.others.lamps.material.uniforms.uRing
-    d.runner.run(over(BAR * 1.05, (k) => (ring.value = 250000 * k)))
+    const round = () => over(BAR * 1.05, (k) => (ring.value = 250000 * k + 400000 * k ** 4))
+    d.runner.run(round())
     yield d.bar(15)
-    d.runner.run(over(BAR * 1.05, (k) => (ring.value = 250000 * k)))
+    d.runner.run(round())
     yield d.bar(15.9)
     d.choir.together = false
     d.music('space', 0.25)

@@ -408,6 +408,8 @@ export class Stage {
   private ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private airScene = new T.Scene()
   private airs: Air[] = []
+  /** Whoever wants to know, just before a picture is taken, where from and how large. */
+  readonly posing = new Set<(cam: T.PerspectiveCamera, height: number) => void>()
   private pass: Record<
     'copy' | 'down' | 'up' | 'mask' | 'smear' | 'ao' | 'aoBlur' | 'dof' | 'final',
     T.ShaderMaterial
@@ -606,6 +608,54 @@ export class Stage {
   warm(o: T.Object3D) {
     return this.renderer.compileAsync(o, this.camera, this.scene)
   }
+  /**
+   * And then draw it once in a corner, whatever is hidden included, so that the card has all of it by the time there is
+   * something to see: carrying a world over there takes longer than drawing it. One of each will do, and not all of
+   * them at once.
+   */
+  async introduce(o: T.Object3D) {
+    await this.warm(o)
+    const all: T.Object3D[] = [],
+      queue: { x: T.Object3D; heavy: number }[] = []
+    o.traverse((x) => {
+      all.push(x)
+      const g = (x as T.Mesh).geometry
+      if (!g) return
+      let heavy = g.index?.array.byteLength ?? 0
+      for (const a of Object.values(g.attributes)) heavy += a.array.byteLength
+      queue.push({ x, heavy })
+    })
+    const corner = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: this.target.samples })
+    while (queue.length) {
+      const some = new Set<T.Object3D>()
+      for (let sum = 0; queue.length && sum < 3e6;) {
+        const { x, heavy } = queue.shift()!
+        some.add(x)
+        sum += heavy
+      }
+      const undo = all.map((x) => {
+        const { visible, frustumCulled } = x,
+          { mask } = x.layers,
+          { count } = x as T.InstancedMesh
+        x.visible = true
+        x.frustumCulled = false
+        x.layers.mask = some.has(x) ? this.camera.layers.mask : 0
+        if (count !== undefined) (x as T.InstancedMesh).count = 1
+        return () => {
+          x.visible = visible
+          x.frustumCulled = frustumCulled
+          x.layers.mask = mask
+          if (count !== undefined) (x as T.InstancedMesh).count = count
+        }
+      })
+      this.renderer.setRenderTarget(corner)
+      this.renderer.render(o, this.camera)
+      this.renderer.setRenderTarget(null)
+      for (const f of undo) f()
+      await new Promise((r) => setTimeout(r, 30))
+    }
+    corner.dispose()
+  }
 
   private known = new WeakSet<T.Material>()
   private looked = -9
@@ -641,6 +691,7 @@ export class Stage {
     r.info.reset()
     this.prepare(time)
     cam.updateMatrixWorld()
+    for (const f of this.posing) f(cam, this.height)
     r.setRenderTarget(this.target)
     r.setClearColor(0x000000, 1)
     r.clear()

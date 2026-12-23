@@ -135,6 +135,13 @@ vec3 morning(vec3 d, vec3 sunAt) {
   col = mix(col, rose, smoothstep(0.0, -0.24, y));
   col = mix(col, deep, smoothstep(-0.12, -0.70, y));
   return col + vec3(1.0, 0.76, 0.42) * (pow(s, 6.0) * 0.38 + pow(s, 60.0) * 0.7);
+}
+// The same place with the light going: darker, and bluer.
+vec3 evening(vec3 d, vec3 sunAt, vec3 col, float bright) {
+  float l = dot(col, vec3(0.3, 0.5, 0.2)), y = d.y;
+  vec3 night = mix(vec3(0.050, 0.022, 0.150), vec3(0.008, 0.012, 0.062), smoothstep(-0.15, 0.5, y));
+  night += vec3(0.30, 0.085, 0.12) * exp(-pow((y + 0.10) * 5.0, 2.0)) * (0.22 + 0.78 * pow(max(dot(d, sunAt), 0.0), 1.5));
+  return mix(night * (0.45 + 1.1 * l * l), col, smoothstep(0.1, 1.0, bright));
 }`
 
 const VERT = /* glsl */ `
@@ -278,8 +285,9 @@ void main() {
   col += vec3(1.0, 0.72, 0.36) * exp(-(uWave - length(vW)) * 0.16) * 1.6 * smoothstep(0.0, 1.0, uWave);
 #endif
 #ifdef CROWD
-  // The further, the more morning in between.
-  col = mix(col, mix(vec3(0.040, 0.020, 0.105), morning(-V, uKey), smoothstep(0.1, 1.0, uBright)), 1.0 - exp(-length(cameraPosition - vW) / uHaze));
+  // The further, the more morning in between, until that is all there is.
+  float off = length(cameraPosition - vW) / uHaze;
+  col = mix(col, evening(-V, uKey, morning(-V, uKey), uBright), 1.0 - exp(-off - 2.2 * off * off * off));
 #endif
   gl_FragColor = vec4(mix(vec3(0.0035, 0.004, 0.011), col, uHush), 1.0);
 }`
