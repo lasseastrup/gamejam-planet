@@ -101,7 +101,7 @@ export class Engine {
       air = eq('highshelf', 2900, 5)
     // What the wall lets through before it has noticed.
     const spare = c.createGain()
-    spare.gain.value = 0.93
+    spare.gain.value = 0.88
     this.out.connect(floor).connect(glue).connect(trim).connect(wall).connect(spare).connect(c.destination)
     if (c instanceof AudioContext) {
       const a = c.createAnalyser()

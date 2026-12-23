@@ -15,14 +15,32 @@ export class Flotsam implements Part {
   constructor(readonly game: Game) {
     game.parts.push(this)
   }
-  throw(g: T.BufferGeometry, at: T.Vector3, vel: T.Vector3, o: { size: number; spin?: number; drag?: number; life?: number; turn?: T.Quaternion }) {
+  throw(
+    g: T.BufferGeometry,
+    at: T.Vector3,
+    vel: T.Vector3,
+    o: { size: number; spin?: number; drag?: number; life?: number; turn?: T.Quaternion },
+  ) {
     const game = this.game
-    const m = new T.Mesh(g, toyMaterial(game.place.living.view.uniforms, { ...game.tier.defines, SUN_SHADOWS: 0 }, { doubleSide: true }))
+    const m = new T.Mesh(
+      g,
+      toyMaterial(
+        game.place.living.view.uniforms,
+        { ...game.tier.defines, SUN_SHADOWS: 0 },
+        { doubleSide: true },
+      ),
+    )
     m.position.copy(at)
     m.scale.setScalar(o.size)
     if (o.turn) m.quaternion.copy(o.turn)
     game.stage.scene.add(m)
-    const b: Bit = { mesh: m, vel: vel.clone(), spin: new T.Vector3().randomDirection().multiplyScalar(o.spin ?? 4), drag: o.drag ?? 0, life: o.life ?? 1e9 }
+    const b: Bit = {
+      mesh: m,
+      vel: vel.clone(),
+      spin: new T.Vector3().randomDirection().multiplyScalar(o.spin ?? 4),
+      drag: o.drag ?? 0,
+      life: o.life ?? 1e9,
+    }
     this.bits.push(b)
     return b
   }

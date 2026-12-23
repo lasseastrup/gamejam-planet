@@ -5,7 +5,25 @@ import { clamp, ease } from '../core/util'
 import type { Place } from './place'
 import { Thing } from './thing'
 
-const homes: Record<string, number> = { cottage: 1, village: 3, town: 4, tower: 1, tearoom: 1, damphouse: 1, knitwear: 1, dairy: 1, windmill: 1, bakery: 1, observatory: 1, saloon: 2, igloo: 1, lighthouse: 1, theatre: 2, treehouse: 1, castle: 1 }
+const homes: Record<string, number> = {
+  cottage: 1,
+  village: 3,
+  town: 4,
+  tower: 1,
+  tearoom: 1,
+  damphouse: 1,
+  knitwear: 1,
+  dairy: 1,
+  windmill: 1,
+  bakery: 1,
+  observatory: 1,
+  saloon: 2,
+  igloo: 1,
+  lighthouse: 1,
+  theatre: 2,
+  treehouse: 1,
+  castle: 1,
+}
 const v = new T.Vector3(),
   w = new T.Vector3(),
   q = new T.Quaternion()
@@ -64,7 +82,10 @@ export class Folk implements Part {
       if (gap < 0.012) {
         wait = 1.2 + Math.random() * 5
         for (let i = 0; i < 6; i++) {
-          goal.copy(home).add(w.randomDirection().multiplyScalar(0.05 + Math.random() * 0.15)).normalize()
+          goal
+            .copy(home)
+            .add(w.randomDirection().multiplyScalar(0.05 + Math.random() * 0.15))
+            .normalize()
           if (!p.wet(goal) && !p.facePart(goal, 1.1)) break
           goal.copy(home)
         }
@@ -76,13 +97,22 @@ export class Folk implements Part {
       stride += dt * 11
       t.pos.copy(t.dir).multiplyScalar(p.floor(t.dir) + Math.abs(Math.sin(stride)) * 0.006)
       t.leanZ.to = Math.sin(stride) * 0.12
-      t.yaw += (clamp(Math.sign(w.crossVectors(t.dir, p.gaze).dot(v.copy(goal).sub(t.dir))) * -0.7, -0.7, 0.7) - t.yaw) * ease(5, dt)
+      t.yaw +=
+        (clamp(Math.sign(w.crossVectors(t.dir, p.gaze).dot(v.copy(goal).sub(t.dir))) * -0.7, -0.7, 0.7) -
+          t.yaw) *
+        ease(5, dt)
     }
   }
   update() {
     // They wave when you are near.
     const h = this.game.hand.hover
-    if (h.kind === 'thing' && this.all.includes(h.thing) && h.thing.state === 'ground' && Math.abs(h.thing.lift.x) < 0.02) h.thing.lift.kick(1.2)
+    if (
+      h.kind === 'thing' &&
+      this.all.includes(h.thing) &&
+      h.thing.state === 'ground' &&
+      Math.abs(h.thing.lift.x) < 0.02
+    )
+      h.thing.lift.kick(1.2)
   }
   /** After loading: one household per home, as before. */
   settle(p: Place) {

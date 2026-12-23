@@ -27,7 +27,17 @@ export interface Scenery {
   index: number
   dir: T.Vector3
 }
-const becomes: Record<PropKind, string> = { conifer: 'pine', broadleaf: 'tree', jungle: 'tree', palm: 'palm', cactus: 'cactus', bush: 'bush', rock: 'rock', house: 'cottage', tower: 'tower' }
+const becomes: Record<PropKind, string> = {
+  conifer: 'pine',
+  broadleaf: 'tree',
+  jungle: 'tree',
+  palm: 'palm',
+  cactus: 'cactus',
+  bush: 'bush',
+  rock: 'rock',
+  house: 'cottage',
+  tower: 'tower',
+}
 
 export class Place {
   readonly id
@@ -80,7 +90,8 @@ export class Place {
     const [lon, lat] = lonLat(dir.x, dir.y, dir.z)
     const f = this.living.who.face
     const eye = f.eye.r * grow
-    for (const s of [-1, 1]) if (Math.hypot((lon - s * f.eye.x) * Math.cos(lat), lat - f.eye.y) < eye) return s < 0 ? 'eyeL' : 'eyeR'
+    for (const s of [-1, 1])
+      if (Math.hypot((lon - s * f.eye.x) * Math.cos(lat), lat - f.eye.y) < eye) return s < 0 ? 'eyeL' : 'eyeR'
     if (Math.hypot(lon / f.nose.wide, lat - f.nose.y) < f.nose.r * 0.95 * grow) return 'nose'
     if (Math.abs(lon) < f.mouth.w * grow && Math.abs(lat - f.mouth.y) < 0.085 * grow) return 'mouth'
     if (Math.hypot(lon / f.plate.w, (lat - f.plate.y) / f.plate.h) < 0.86) return 'skin'
@@ -99,7 +110,12 @@ export class Place {
     for (let i = 0; i < 90; i++) {
       const r = i * 0.018,
         a = i * 2.4
-      d.set(...fromLonLat(lon + (Math.cos(a) * r) / Math.max(0.3, Math.cos(lat)), clamp(lat + Math.sin(a) * r, -1.5, 1.5)))
+      d.set(
+        ...fromLonLat(
+          lon + (Math.cos(a) * r) / Math.max(0.3, Math.cos(lat)),
+          clamp(lat + Math.sin(a) * r, -1.5, 1.5),
+        ),
+      )
       if (!this.wet(d) && !(avoidFace && this.facePart(d, 1.15)) && !this.nearest(d, 0.07)) return d
     }
     return d.set(...fromLonLat(lon, lat))
@@ -120,7 +136,11 @@ export class Place {
 
   // ---------------------------------------------------------------- things
 
-  spawn(id: string, dir: T.Vector3, o: { awake?: boolean; drop?: number; geometry?: T.BufferGeometry; mods?: Mod[]; own?: number } = {}) {
+  spawn(
+    id: string,
+    dir: T.Vector3,
+    o: { awake?: boolean; drop?: number; geometry?: T.BufferGeometry; mods?: Mod[]; own?: number } = {},
+  ) {
     const t = new Thing(id, this, o.geometry)
     this.things.push(t)
     t.awake = o.awake ?? false
@@ -212,7 +232,12 @@ export class Place {
     }
   }
   fillIn(t: Thing) {
-    for (const [kind, i] of t.standingOn) if (!this.taken.has(kind + i) && !this.things.some((o) => o !== t && o.standingOn.some((q) => q[0] === kind && q[1] === i))) this.living.view.setPropScale(kind, i, 1)
+    for (const [kind, i] of t.standingOn)
+      if (
+        !this.taken.has(kind + i) &&
+        !this.things.some((o) => o !== t && o.standingOn.some((q) => q[0] === kind && q[1] === i))
+      )
+        this.living.view.setPropScale(kind, i, 1)
     t.standingOn.length = 0
   }
   /** Quietly remove scenery round a spot. */
@@ -220,7 +245,12 @@ export class Place {
     for (const set of this.living.data.props.sets)
       for (let i = 0; i < set.count; i++) {
         const p = set.positions
-        if (va.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]).normalize().distanceTo(dir) < radius) {
+        if (
+          va
+            .set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2])
+            .normalize()
+            .distanceTo(dir) < radius
+        ) {
           this.taken.add(set.kind + i)
           this.living.view.setPropScale(set.kind, i, 0)
         }
@@ -235,11 +265,21 @@ export class Place {
   keep(): Kept[] {
     const n = (v: number) => Math.round(v * 1e4) / 1e4
     return this.things
-      .filter((t) => t.awake && t.item && !t.solo && (t.state === 'ground' || t.state === 'orbit' || t.state === 'held'))
+      .filter(
+        (t) =>
+          t.awake && t.item && !t.solo && (t.state === 'ground' || t.state === 'orbit' || t.state === 'held'),
+      )
       .map((t) => {
         const k: Kept = { id: t.id, at: [n(t.dir.x), n(t.dir.y), n(t.dir.z)] }
         if (t.mods.size) k.mods = [...t.mods]
-        if (t.ring) k.ring = [t.ring.radius, t.ring.bars, t.ring.slot, ...t.ring.u.toArray().map(n), ...t.ring.v.toArray().map(n)]
+        if (t.ring)
+          k.ring = [
+            t.ring.radius,
+            t.ring.bars,
+            t.ring.slot,
+            ...t.ring.u.toArray().map(n),
+            ...t.ring.v.toArray().map(n),
+          ]
         return k
       })
   }
@@ -256,7 +296,11 @@ export class Place {
       if (!k.ring) continue
       const [radius, bars, slot, ...uv] = k.ring
       const key = uv.join()
-      if (!rings.has(key)) rings.set(key, { u: new T.Vector3(uv[0], uv[1], uv[2]).normalize(), v: new T.Vector3(uv[3], uv[4], uv[5]).normalize() })
+      if (!rings.has(key))
+        rings.set(key, {
+          u: new T.Vector3(uv[0], uv[1], uv[2]).normalize(),
+          v: new T.Vector3(uv[3], uv[4], uv[5]).normalize(),
+        })
       t.ring = { radius, bars, slot, ...rings.get(key)! }
       t.state = 'orbit'
     }
@@ -283,13 +327,18 @@ export class Place {
     const p = va.copy(pos).normalize()
     for (const o of this.things) {
       if (!o.ring || o.ring.radius !== radius) continue
-      if (Math.abs(vb.crossVectors(o.ring.u, o.ring.v).dot(p)) < 0.42) return { u: o.ring.u, v: o.ring.v, radius, bars }
+      if (Math.abs(vb.crossVectors(o.ring.u, o.ring.v).dot(p)) < 0.42)
+        return { u: o.ring.u, v: o.ring.v, radius, bars }
     }
     const e = vb.copy(this.eye).normalize()
     e.addScaledVector(p, -e.dot(p)).normalize()
     const w = vc.crossVectors(e, p)
     if (Math.abs(w.y) > 0.35 ? w.y < 0 : w.x < 0) w.negate()
-    const u = new T.Vector3().copy(e).multiplyScalar(Math.cos(0.42)).addScaledVector(w, -Math.sin(0.42)).normalize()
+    const u = new T.Vector3()
+      .copy(e)
+      .multiplyScalar(Math.cos(0.42))
+      .addScaledVector(w, -Math.sin(0.42))
+      .normalize()
     const v = p.clone()
     const right = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), e)
     if (Math.abs(right.dot(v)) > 0.4 ? right.dot(v) < 0 : v.y < 0) v.negate()
@@ -304,9 +353,14 @@ export class Place {
     const now = this.game.song.position / STEP
     // Take the nearest empty eighth.
     const want = mod(Math.round(now - (angle / TAU) * laps), laps)
-    const busy = new Set(this.things.filter((o) => o !== t && o.ring?.radius === radius && o.ring.u === u).map((o) => o.ring!.slot))
+    const busy = new Set(
+      this.things
+        .filter((o) => o !== t && o.ring?.radius === radius && o.ring.u === u)
+        .map((o) => o.ring!.slot),
+    )
     let slot = want
-    for (let i = 0; i < laps && busy.has(slot); i++) slot = mod(want + (i % 2 ? -1 : 1) * Math.ceil((i + 1) / 2), laps)
+    for (let i = 0; i < laps && busy.has(slot); i++)
+      slot = mod(want + (i % 2 ? -1 : 1) * Math.ceil((i + 1) / 2), laps)
     t.ring = { radius, bars, slot, u, v }
     t.state = 'orbit'
     t.vel.set(0, 0, 0)
@@ -362,7 +416,9 @@ export class Place {
     t.squash.kick(clamp(speed * 5, 2, 9))
     this.tune(t)
     // Neighbours feel the thump.
-    for (const o of this.things) if (o !== t && o.state === 'ground' && o.dir.distanceTo(t.dir) < 0.3) o.lift.kick(0.35 * Math.min(1, speed))
+    for (const o of this.things)
+      if (o !== t && o.state === 'ground' && o.dir.distanceTo(t.dir) < 0.3)
+        o.lift.kick(0.35 * Math.min(1, speed))
     g.emit('land', { thing: t, speed, water })
   }
 
@@ -388,7 +444,8 @@ export class Place {
     const made = combine(a.id, b.id)
     if (made) return made
     // The one product worth improving.
-    if (a.id !== b.id && [a.id, b.id].every((k) => k === 'hat' || k === 'big')) return (a.id === 'hat' ? a : b).mods.has('big') ? null : 'big'
+    if (a.id !== b.id && [a.id, b.id].every((k) => k === 'hat' || k === 'big'))
+      return (a.id === 'hat' ? a : b).mods.has('big') ? null : 'big'
     const gift = giver(a.id) ?? giver(b.id)
     if (!gift) return null
     const to = giver(a.id) ? b : a
@@ -415,7 +472,8 @@ export class Place {
       return t
     }
     if (!this.wouldMix(a, b)) return null
-    const [gift, to] = b.id === 'hat' && a.id !== 'big' ? [b, a] : b.id === 'big' ? [b, a] : giver(a.id) ? [a, b] : [b, a]
+    const [gift, to] =
+      b.id === 'hat' && a.id !== 'big' ? [b, a] : b.id === 'big' ? [b, a] : giver(a.id) ? [a, b] : [b, a]
     const m = giver(gift.id)!
     if (!to.give(m)) return null
     to.awake = true
@@ -442,7 +500,10 @@ export class Place {
     this.eye.copy(g.stage.camera.position)
     this.living.ground.worldToLocal(this.eye)
     this.gaze.copy(this.eye).normalize()
-    this.above.set(0, 1, 0).applyQuaternion(g.stage.camera.quaternion).applyQuaternion(qa.setFromRotationMatrix(this.living.ground.matrixWorld).invert())
+    this.above
+      .set(0, 1, 0)
+      .applyQuaternion(g.stage.camera.quaternion)
+      .applyQuaternion(qa.setFromRotationMatrix(this.living.ground.matrixWorld).invert())
 
     const song = g.song.position
     for (const t of [...this.things]) {
@@ -471,14 +532,17 @@ export class Place {
         if (t.pos.length() > 1.5 && t.vel.dot(t.dir) > 0 && !t.solo) this.intoOrbit(t)
       } else if (t.state === 'orbit' && t.ring) {
         const a = this.lapAngle(t, song)
-        va.copy(t.ring.u).multiplyScalar(Math.cos(a)).addScaledVector(t.ring.v, Math.sin(a)).multiplyScalar(t.ring.radius)
+        va.copy(t.ring.u)
+          .multiplyScalar(Math.cos(a))
+          .addScaledVector(t.ring.v, Math.sin(a))
+          .multiplyScalar(t.ring.radius)
         t.pos.lerp(va, ease(9, dt))
         t.dir.copy(t.pos).normalize()
         t.up.copy(t.dir)
         t.leanX.to = 0
         t.leanZ.to = 0
-      }
-      else if (this.restless && t.state === 'ground') t.pos.copy(t.dir).multiplyScalar(this.floor(t.dir) + t.floats)
+      } else if (this.restless && t.state === 'ground')
+        t.pos.copy(t.dir).multiplyScalar(this.floor(t.dir) + t.floats)
       if (t.state !== 'gone') t.update(dt, time)
     }
     this.sparks.update(dt)
@@ -511,7 +575,9 @@ export class Place {
     if (Number.isNaN(this.lapScheduled) || Math.abs(this.lapScheduled - beat) > 4) this.lapScheduled = beat
     const to = beat + ahead / STEP
     for (let s = Math.floor(this.lapScheduled) + 1; s <= to; s++)
-      for (const t of this.things) if (t.state === 'orbit' && t.ring && !t.mute && mod(s - t.ring.slot, t.ring.bars * 8) === 0) this.cue(t, s * STEP, 'lap')
+      for (const t of this.things)
+        if (t.state === 'orbit' && t.ring && !t.mute && mod(s - t.ring.slot, t.ring.bars * 8) === 0)
+          this.cue(t, s * STEP, 'lap')
     this.lapScheduled = Math.max(this.lapScheduled, to)
 
     for (let i = this.queue.length - 1; i >= 0; i--) {
@@ -539,7 +605,8 @@ export class Place {
 }
 
 /** Does carrying this change other things? */
-export const giver = (id: string): Mod | null => (id === 'thunder' ? 'electric' : id in products ? (id as Mod) : null)
+export const giver = (id: string): Mod | null =>
+  id === 'thunder' ? 'electric' : id in products ? (id as Mod) : null
 export const bald = (dir: T.Vector3) => {
   const [lon, lat] = lonLat(dir.x, dir.y, dir.z)
   return Math.hypot(wrap(lon - baldSpot[0]) * Math.cos(lat), lat - baldSpot[1]) / baldSpot[2]

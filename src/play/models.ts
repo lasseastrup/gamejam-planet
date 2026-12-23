@@ -499,9 +499,15 @@ const crown = (k: Kit, pos: XYZ, s: number, rot: XYZ = [0, 0, 0]) =>
 
 const heartLine: [number, number][] = Array.from({ length: 28 }, (_, i) => {
   const t = (i / 28) * Math.PI * 2
-  return [0.021 * 16 * Math.sin(t) ** 3, 0.021 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))]
+  return [
+    0.021 * 16 * Math.sin(t) ** 3,
+    0.021 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)),
+  ]
 })
-const heart = (k: Kit, pos: XYZ, s: number, tint: string = C.rose) => k.at(pos, [0, 0, 0], s, () => k.plate(tint, heartLine, 0.16, [0, 0, 0], [0, 0, 0], { gloss: 0.6, glow: 0.12 }))
+const heart = (k: Kit, pos: XYZ, s: number, tint: string = C.rose) =>
+  k.at(pos, [0, 0, 0], s, () =>
+    k.plate(tint, heartLine, 0.16, [0, 0, 0], [0, 0, 0], { gloss: 0.6, glow: 0.12 }),
+  )
 
 const shades = (k: Kit, pos: XYZ, s: number, lens: string) =>
   k.at(pos, [0, 0, 0], s, () => {

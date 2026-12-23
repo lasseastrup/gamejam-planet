@@ -41,7 +41,8 @@ export class Rain implements Part {
           lon = ((x + 0.5) / W - 0.5) * Math.PI * 2
         this.dirs.push(new T.Vector3(...fromLonLat(lon, lat)))
         const f = place.living.who.face.plate
-        const wobble = 0.05 * Math.sin(lon * 9 + 2) * Math.sin(lat * 11) + 0.03 * Math.sin(lon * 23 + lat * 17)
+        const wobble =
+          0.05 * Math.sin(lon * 9 + 2) * Math.sin(lat * 11) + 0.03 * Math.sin(lon * 23 + lat * 17)
         const k = smooth(0.94, 1.1, Math.hypot(lon / f.w, (lat - f.y) / f.h) + wobble)
         this.grows.push(k)
         this.weigh.push(Math.cos(lat) * k)
@@ -103,8 +104,19 @@ export class Rain implements Part {
         if (i > 6) break
         w.randomDirection()
         w.addScaledVector(t.dir, -w.dot(t.dir)).multiplyScalar(r * 0.62 * Math.sqrt(Math.random()) + 0.001)
-        v.copy(t.pos).add(w).addScaledVector(t.dir, t.size * 0.1)
-        p.sparks.emit({ at: v, vel: w.copy(t.dir).multiplyScalar(-0.5), kind: 'drop', colour: '#bfeaff', size: 0.012, life: 0.42, weight: 1.6, drag: 0 })
+        v.copy(t.pos)
+          .add(w)
+          .addScaledVector(t.dir, t.size * 0.1)
+        p.sparks.emit({
+          at: v,
+          vel: w.copy(t.dir).multiplyScalar(-0.5),
+          kind: 'drop',
+          colour: '#bfeaff',
+          size: 0.012,
+          life: 0.42,
+          weight: 1.6,
+          drag: 0,
+        })
       }
       if (Math.random() < dt * 5 * big && this.at(t.dir) > 0.6) this.bloom(t.dir, r)
     }
@@ -139,7 +151,9 @@ export class Rain implements Part {
   private bloom(dir: T.Vector3, r: number) {
     if (this.flowers > 34) return
     const p = this.place
-    v.copy(dir).add(w.randomDirection().multiplyScalar(r * 0.8)).normalize()
+    v.copy(dir)
+      .add(w.randomDirection().multiplyScalar(r * 0.8))
+      .normalize()
     if (this.at(v) < 0.7 || p.facePart(v, 1.1) || p.nearest(v, 0.075) || p.wet(v)) return
     const t = p.spawn(Math.random() < 0.7 ? 'flower' : 'bloom', v)
     t.grow.x = 0.01
@@ -166,7 +180,8 @@ export class Rain implements Part {
       for (let x = 0; x < W; x += 24) {
         const n = alphabet.indexOf(s[i++] ?? 'A')
         for (let k = 0; k < 6; k++)
-          if (n & (1 << k)) for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) this.wet[(y + a) * W + x + k * 4 + b] = 1
+          if (n & (1 << k))
+            for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) this.wet[(y + a) * W + x + k * 4 + b] = 1
       }
     this.dirty = true
   }

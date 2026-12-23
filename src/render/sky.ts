@@ -126,7 +126,13 @@ export function starField(radius: number, count: number) {
   g.setAttribute('mag', new T.BufferAttribute(mag, 2))
   g.setAttribute('color', new T.BufferAttribute(col, 3))
   const m = new T.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uPx: { value: 1 }, uOn: { value: 1 }, uStick: { value: 0 }, uOpen: { value: 0 } },
+    uniforms: {
+      uTime: { value: 0 },
+      uPx: { value: 1 },
+      uOn: { value: 1 },
+      uStick: { value: 0 },
+      uOpen: { value: 0 },
+    },
     vertexShader: /* glsl */ `
       attribute vec2 mag; attribute vec3 color; attribute vec3 cloth; uniform float uTime, uPx, uOn, uStick, uOpen; varying vec3 vC; varying float vM;
       void main() {

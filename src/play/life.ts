@@ -15,7 +15,10 @@ const v = new T.Vector3(),
   Y = new T.Vector3(0, 1, 0)
 
 /** Who turns out what, how often, and how many may lie about. */
-const makers: Record<string, { mod: Mod; every: number }> = { knitwear: { mod: 'hat', every: 9 }, royalhive: { mod: 'big', every: 11 } }
+const makers: Record<string, { mod: Mod; every: number }> = {
+  knitwear: { mod: 'hat', every: 9 },
+  royalhive: { mod: 'big', every: 11 },
+}
 const native: Partial<Record<PlanetId, { id: string; most: number; every: number }>> = {
   lagoon: { id: 'bubble', most: 3, every: 7 },
   frost: { id: 'ice', most: 3, every: 9 },
@@ -56,7 +59,16 @@ export class Life implements Part {
   smash(t: Thing) {
     t.takeOff('ice')
     t.awake = true
-    burst(t.place, t.pos, { kind: ['flake', 'sparkle', 'paper'], n: 30, colour: ['#dff6ff', '#bfe9ff', '#ffffff'], size: 0.028, speed: 0.9, up: 0.5, weight: 2.2, spin: 9 })
+    burst(t.place, t.pos, {
+      kind: ['flake', 'sparkle', 'paper'],
+      n: 30,
+      colour: ['#dff6ff', '#bfe9ff', '#ffffff'],
+      size: 0.028,
+      speed: 0.9,
+      up: 0.5,
+      weight: 2.2,
+      spin: 9,
+    })
     t.lift.kick(3)
     this.game.emit('smash', { thing: t })
   }
@@ -97,7 +109,17 @@ export class Life implements Part {
       if (t.state === 'ground') {
         const k = smooth(0.6, 2.6, clock)
         t.leanZ.x = Math.sin(clock * 60) * 0.05 * k
-        if (Math.random() < k) burst(t.place, t.pos, { kind: 'puff', n: 1, colour: ['#fff6e2', '#e9d9b6'], size: 0.035, speed: 0.3, up: 0.04, weight: 0, drag: 3 })
+        if (Math.random() < k)
+          burst(t.place, t.pos, {
+            kind: 'puff',
+            n: 1,
+            colour: ['#fff6e2', '#e9d9b6'],
+            size: 0.035,
+            speed: 0.3,
+            up: 0.04,
+            weight: 0,
+            drag: 3,
+          })
         if (Math.floor(clock) > said && said < 3) g.emit('count', { thing: t, left: 3 - said++ })
         if (clock > 3) {
           t.state = 'air'
@@ -108,7 +130,17 @@ export class Life implements Part {
         return
       }
       t.vel.addScaledVector(t.dir, 5.4 * dt)
-      burst(t.place, v.copy(t.pos).addScaledVector(t.dir, -0.01), { kind: ['glow', 'puff', 'star'], n: 2, colour: ['#ffd05a', '#fff1d8', '#ff8a4a'], size: 0.034, speed: 0.12, up: -0.5, weight: 0, drag: 1.5, power: 1.6 })
+      burst(t.place, v.copy(t.pos).addScaledVector(t.dir, -0.01), {
+        kind: ['glow', 'puff', 'star'],
+        n: 2,
+        colour: ['#ffd05a', '#fff1d8', '#ff8a4a'],
+        size: 0.034,
+        speed: 0.12,
+        up: -0.5,
+        weight: 0,
+        drag: 1.5,
+        power: 1.6,
+      })
     }
   }
 
@@ -209,10 +241,27 @@ export class Life implements Part {
       if (id === 'bubble') {
         t.pos.copy(t.dir).multiplyScalar(p.floor(t.dir) - 0.02)
         t.behave = (dt) => {
-          if (t.state === 'ground') t.pos.lerp(w.copy(t.dir).multiplyScalar(p.floor(t.dir) + t.floats), ease(1.1, dt))
+          if (t.state === 'ground')
+            t.pos.lerp(w.copy(t.dir).multiplyScalar(p.floor(t.dir) + t.floats), ease(1.1, dt))
         }
-        burst(p, t.pos, { kind: 'drop', n: 8, colour: ['#dffcff', '#8ff0ff'], size: 0.013, speed: 0.2, up: 0.4, weight: 2 })
-      } else burst(p, t.pos, { kind: id === 'ice' ? 'flake' : 'petal', n: 7, colour: id === 'ice' ? '#e8f8ff' : '#ff8fc0', size: 0.02, speed: 0.3, up: 0.3 })
+        burst(p, t.pos, {
+          kind: 'drop',
+          n: 8,
+          colour: ['#dffcff', '#8ff0ff'],
+          size: 0.013,
+          speed: 0.2,
+          up: 0.4,
+          weight: 2,
+        })
+      } else
+        burst(p, t.pos, {
+          kind: id === 'ice' ? 'flake' : 'petal',
+          n: 7,
+          colour: id === 'ice' ? '#e8f8ff' : '#ff8fc0',
+          size: 0.02,
+          speed: 0.3,
+          up: 0.3,
+        })
       this.game.emit('sprout', { thing: t })
       return t
     }
@@ -277,18 +326,73 @@ export class Life implements Part {
         for (const c of b.children) ((c as T.Mesh).material as T.ShaderMaterial).uniforms.uOn.value = on
       }
       if (t.id === 'campfire' && Math.random() < dt * 9)
-        p.sparks.emit({ at: v.copy(t.pos).addScaledVector(t.dir, t.size * 0.5), vel: w.copy(t.dir).multiplyScalar(0.2).add(tiny()), kind: 'glow', colour: Math.random() < 0.5 ? '#ffb347' : '#ff7a3c', size: 0.008, life: 1.1, power: 2.4, drag: 0.6 })
+        p.sparks.emit({
+          at: v.copy(t.pos).addScaledVector(t.dir, t.size * 0.5),
+          vel: w.copy(t.dir).multiplyScalar(0.2).add(tiny()),
+          kind: 'glow',
+          colour: Math.random() < 0.5 ? '#ffb347' : '#ff7a3c',
+          size: 0.008,
+          life: 1.1,
+          power: 2.4,
+          drag: 0.6,
+        })
       if (t.id === 'hive' || t.id === 'royalhive') {
-        if (Math.random() < dt * 2.4) p.sparks.emit({ at: v.copy(t.pos).addScaledVector(t.dir, t.size * 0.6), vel: w.copy(t.dir).multiplyScalar(0.05).add(tiny(0.3)), kind: 'glow', colour: '#ffd84a', size: 0.007, life: 1.5, drag: 0.9 })
+        if (Math.random() < dt * 2.4)
+          p.sparks.emit({
+            at: v.copy(t.pos).addScaledVector(t.dir, t.size * 0.6),
+            vel: w.copy(t.dir).multiplyScalar(0.05).add(tiny(0.3)),
+            kind: 'glow',
+            colour: '#ffd84a',
+            size: 0.007,
+            life: 1.5,
+            drag: 0.9,
+          })
       }
       if (t.id === 'disco' && t.awake) {
         t.yaw += dt * 1.6
-        if (Math.random() < dt * 7) p.sparks.emit({ at: v.copy(t.pos).addScaledVector(t.dir, t.size * 0.6), vel: w.randomDirection().multiplyScalar(0.7), kind: 'sparkle', colour: party[Math.floor(Math.random() * 6)], size: 0.024, life: 0.7, power: 1.8, drag: 1.4 })
+        if (Math.random() < dt * 7)
+          p.sparks.emit({
+            at: v.copy(t.pos).addScaledVector(t.dir, t.size * 0.6),
+            vel: w.randomDirection().multiplyScalar(0.7),
+            kind: 'sparkle',
+            colour: party[Math.floor(Math.random() * 6)],
+            size: 0.024,
+            life: 0.7,
+            power: 1.8,
+            drag: 1.4,
+          })
       }
-      if (t.id === 'crystal' && Math.random() < dt * 2) p.sparks.emit({ at: v.copy(t.pos).addScaledVector(t.dir, t.size * (0.3 + Math.random() * 0.7)), vel: tiny(0.05), kind: 'sparkle', colour: '#d9b8ff', size: 0.018, life: 0.8, power: 1.6 })
+      if (t.id === 'crystal' && Math.random() < dt * 2)
+        p.sparks.emit({
+          at: v.copy(t.pos).addScaledVector(t.dir, t.size * (0.3 + Math.random() * 0.7)),
+          vel: tiny(0.05),
+          kind: 'sparkle',
+          colour: '#d9b8ff',
+          size: 0.018,
+          life: 0.8,
+          power: 1.6,
+        })
       if (t.id === 'frog' && t.awake && t.state === 'ground' && Math.random() < dt * 0.25) t.lift.kick(4.5)
-      if (t.mods.has('rose') && Math.random() < dt * 0.9) p.sparks.emit({ at: v.copy(t.pos).addScaledVector(t.dir, t.size), vel: w.copy(t.dir).multiplyScalar(0.14).add(tiny(0.04)), kind: 'heart', colour: '#ff6d9c', size: 0.024, life: 1.3, drag: 0.8 })
-      if (t.mods.has('electric') && Math.random() < dt * 5) p.sparks.emit({ at: v.copy(t.pos).addScaledVector(t.dir, t.size * Math.random()), vel: tiny(0.5), kind: 'sparkle', colour: '#aef4ff', size: 0.02, life: 0.25, power: 2.2 })
+      if (t.mods.has('rose') && Math.random() < dt * 0.9)
+        p.sparks.emit({
+          at: v.copy(t.pos).addScaledVector(t.dir, t.size),
+          vel: w.copy(t.dir).multiplyScalar(0.14).add(tiny(0.04)),
+          kind: 'heart',
+          colour: '#ff6d9c',
+          size: 0.024,
+          life: 1.3,
+          drag: 0.8,
+        })
+      if (t.mods.has('electric') && Math.random() < dt * 5)
+        p.sparks.emit({
+          at: v.copy(t.pos).addScaledVector(t.dir, t.size * Math.random()),
+          vel: tiny(0.5),
+          kind: 'sparkle',
+          colour: '#aef4ff',
+          size: 0.02,
+          life: 0.25,
+          power: 2.2,
+        })
     }
     for (const [t, b] of this.beams)
       if (t.state === 'gone') {
@@ -305,12 +409,16 @@ const tiny = (k = 0.1) => small.randomDirection().multiplyScalar(k)
 function lamp(p: Place) {
   const g = new T.Group()
   for (const s of [1, -1]) {
-    const c = new T.CylinderGeometry(0.62, 0.05, 4.6, 24, 1, true).translate(0, 2.3, 0).rotateX((Math.PI / 2) * s)
+    const c = new T.CylinderGeometry(0.62, 0.05, 4.6, 24, 1, true)
+      .translate(0, 2.3, 0)
+      .rotateX((Math.PI / 2) * s)
     const m = new T.ShaderMaterial({
       name: 'Lamp',
       uniforms: { uOn: { value: 0 }, uTime: p.living.view.uniforms.uTime },
-      vertexShader: 'varying float vZ; varying vec3 vN; varying vec3 vP; void main(){ vZ = abs(position.z) / 4.6; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: 'uniform float uOn; varying float vZ; varying vec3 vN; varying vec3 vP; void main(){ float f = pow(abs(dot(normalize(vN), normalize(cameraPosition - vP))), 1.5); float a = f * pow(1.0 - vZ, 1.7) * uOn * 0.6; gl_FragColor = vec4(vec3(1.0, 0.87, 0.55) * a, a * 0.2); }',
+      vertexShader:
+        'varying float vZ; varying vec3 vN; varying vec3 vP; void main(){ vZ = abs(position.z) / 4.6; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader:
+        'uniform float uOn; varying float vZ; varying vec3 vN; varying vec3 vP; void main(){ float f = pow(abs(dot(normalize(vN), normalize(cameraPosition - vP))), 1.5); float a = f * pow(1.0 - vZ, 1.7) * uOn * 0.6; gl_FragColor = vec4(vec3(1.0, 0.87, 0.55) * a, a * 0.2); }',
       transparent: true,
       depthWrite: false,
       side: T.DoubleSide,

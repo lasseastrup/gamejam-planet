@@ -3,3 +3,5 @@ src/classic/tinyplanet
 dist
 node_modules
 package-lock.json
+src/audio/*.json
+src/story/voice.json
