@@ -248,6 +248,18 @@ async function panels() {
   const care = page.locator('#desk')
   await care.getByText('Care instructions').waitFor()
   await care.getByText('Bigger words').click()
+  // The browser takes a moment to fill the screen, and the switch has to wait for it.
+  const fill = care.getByRole('switch', { name: 'Fill the screen' })
+  for (const on of ['true', 'false']) {
+    await fill.click()
+    await page.waitForFunction(
+      (on) =>
+        String(!!document.fullscreenElement) === on &&
+        document.querySelector(`[role=switch][aria-checked="${on}"]`),
+      on,
+    )
+    assert.equal(await fill.getAttribute('aria-checked'), on)
+  }
   await care.getByText('Calm').click()
   await care.getByText('Carry on').click()
   await steps(page, 2)

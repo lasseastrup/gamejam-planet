@@ -74,6 +74,18 @@ export class Care implements Sheet {
     return e
   }
 
+  /** Browsers take a moment over this, and Esc does it without asking. */
+  private fill() {
+    if (!document.fullscreenEnabled) return null
+    const is = () => !!document.fullscreenElement
+    const e = this.toggle('Fill the screen', '', is, (on) => {
+      const done = on ? document.documentElement.requestFullscreen() : document.exitFullscreen()
+      void done.catch(() => {})
+    })
+    document.onfullscreenchange = () => e.setAttribute('aria-checked', String(is()))
+    return e
+  }
+
   private draw() {
     const g = this.ui.game,
       o = g.save.options
@@ -98,7 +110,6 @@ export class Care implements Sheet {
         h('button', { role: 'radio', 'data-t': t, onclick: () => pick(t) }, t === 'auto' ? 'Auto' : t),
       ),
     )
-    const full = document.documentElement
     this.root.replaceChildren(
       ...([
         h('i', { class: 'stitches' }),
@@ -113,7 +124,7 @@ export class Care implements Sheet {
             this.toggle('Words', 'Everything that is said, written down.', () => o.subtitles, (on) => (o.subtitles = on)),
             this.toggle('Bigger words', 'For across the room.', () => o.big, (on) => (o.big = on)),
             this.toggle('Calm', 'Less shaking, fewer flashes.', () => o.calm, (on) => (o.calm = on)),
-            full.requestFullscreen ? this.toggle('Fill the screen', '', () => !!document.fullscreenElement, (on) => void (on ? full.requestFullscreen() : document.exitFullscreen())?.catch(() => {})) : null,
+            this.fill(),
           ),
         ),
         h('dl', { class: 'keys' }, ...keys.map(([k, does]) => h('div', null, h('dt', null, k), h('dd', null, does)))),
