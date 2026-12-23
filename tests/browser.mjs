@@ -52,6 +52,7 @@ async function open({
   width = 960,
   height = 540,
   worlds = false,
+  keeps = true,
 } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, acceptDownloads: true })
   const page = await context.newPage()
@@ -62,8 +63,15 @@ async function open({
   })
   if (save)
     await page.addInitScript(
-      ([k, s]) => localStorage.getItem(k) ?? localStorage.setItem(k, JSON.stringify(s)),
-      [KEY, save],
+      ([k, s, keeps]) => {
+        if (keeps) return localStorage.getItem(k) ?? localStorage.setItem(k, JSON.stringify(s))
+        const get = () => {
+          throw new DOMException('Not in here.', 'SecurityError')
+        }
+        Object.defineProperty(window, 'localStorage', { get })
+        window.name ||= k + JSON.stringify(s)
+      },
+      [KEY, save, keeps],
     )
   await page.goto(url + `?dev&tier=${tier}&sky=256` + query)
   await ready(page)
@@ -426,9 +434,10 @@ async function hole() {
   console.log('Through the hole and back passed')
 }
 
-/** A graphics card gives up in the middle of everything. */
-async function dark() {
-  const page = await open({ save: evening({ found: ['sheep', 'cow'] }), tier: 'AA', width: 480, height: 270 })
+/** A graphics card gives up in the middle of everything, in a browser that keeps things and in one that will not. */
+async function dark(keeps = true) {
+  const save = evening({ found: ['sheep', 'cow'] })
+  const page = await open({ save, tier: 'AA', width: 480, height: 270, keeps })
   await page.evaluate(() => {
     window.before = true
     window.g.stage.renderer.getContext().getExtension('WEBGL_lose_context').loseContext()
@@ -436,12 +445,14 @@ async function dark() {
   await page.locator('#boot', { hasText: 'light switch' }).waitFor()
   await page.waitForFunction(() => !window.before && window.ready, null, { timeout: 90000 })
   // Nothing is lost, and it will go a bit easier on it from now on.
-  const kept = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY)
+  const kept = keeps ? await saved(page) : await page.evaluate(() => window.g.save)
   assert.equal(kept.rated, 'A')
   assert.equal(kept.chapter, 'free')
   assert.deepEqual(kept.found, ['sheep', 'cow'])
   await page.click('#go')
   await page.context().close()
+  if (keeps) return dark(false)
+  console.log('Losing the graphics card, and carrying on without a fuss, passed')
 }
 
 /** Somebody who does as they are asked, and not a moment sooner. */

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { before, home, newGame, readSave, writeSave } from '../src/core/save.ts'
+import { before, home, newGame, readSave, SHELF, writeSave } from '../src/core/save.ts'
 
 const KEY = 'pocket-industries-2'
 const shelf = (start = {}) => {
@@ -9,6 +9,7 @@ const shelf = (start = {}) => {
     getItem: (k) => m.get(k) ?? null,
     setItem: (k, v) => void m.set(k, String(v)),
   }
+  globalThis.name = ''
   return m
 }
 
@@ -31,6 +32,56 @@ test('it does not mind rubbish, or an empty shelf, or no shelf at all', () => {
   delete globalThis.localStorage
   assert.equal(readSave().v, 2)
   assert.equal(writeSave(readSave()), false)
+})
+
+test('a browser that keeps nothing still knows where it was when the page is turned', () => {
+  shelf()
+  delete globalThis.localStorage
+  const s = readSave()
+  s.chapter = 'rose'
+  assert.equal(writeSave(s), false)
+  assert.deepEqual(readSave(), s)
+  // And if it changes its mind, that is the place to look from then on.
+  const m = shelf()
+  s.chapter = 'line'
+  assert.ok(writeSave(s))
+  assert.equal(globalThis.name, '')
+  assert.equal(JSON.parse(m.get(KEY)).chapter, 'line')
+  assert.equal(readSave().chapter, 'line')
+})
+
+test('when there is no room left, the pictures go first, and the player’s own go last', () => {
+  // Like a real one: anybody can see what is in it, and at some point it is full.
+  const all = {}
+  const heavy = () => Object.entries(all).reduce((n, [k, v]) => n + k.length + v.length, 0)
+  const does = {
+    getItem: (k) => all[k] ?? null,
+    removeItem: (k) => void delete all[k],
+    setItem: (k, v) => {
+      const was = all[k]
+      all[k] = String(v)
+      if (heavy() <= 4700) return
+      if (was === undefined) delete all[k]
+      else all[k] = was
+      throw new Error('QuotaExceededError')
+    },
+  }
+  globalThis.localStorage = new Proxy(all, { get: (_, k) => does[k] })
+  globalThis.name = ''
+  for (const id of ['a7', 'mine1', 'n4', 'w5']) localStorage.setItem(SHELF + id, 'x'.repeat(1100))
+  localStorage.setItem('somebody else’s', 'y')
+  const s = readSave()
+  s.chapter = 'rose'
+  assert.ok(writeSave(s))
+  assert.deepEqual(readSave(), s)
+  assert.deepEqual(Object.keys(all).filter((k) => k.startsWith(SHELF)).map((k) => k.slice(SHELF.length)), ['mine1', 'n4', 'w5']) // prettier-ignore
+  s.things = { bram: [{ id: 'x'.repeat(3500), at: [0, 1, 0] }] }
+  assert.ok(writeSave(s))
+  assert.deepEqual(Object.keys(all).filter((k) => k.startsWith(SHELF)).map((k) => k.slice(SHELF.length)), []) // prettier-ignore
+  assert.equal(all['somebody else’s'], 'y')
+  s.things.bram[0].id = 'x'.repeat(6000)
+  assert.equal(writeSave(s), false)
+  assert.deepEqual(readSave(), s)
 })
 
 test('settings that did not exist yet get sensible values', () => {

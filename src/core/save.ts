@@ -50,6 +50,8 @@ export interface Save {
   until?: string
 }
 const KEY = 'pocket-industries-2'
+/** Pictures are heavy, so each has a place of its own, next to everything else. */
+export const SHELF = KEY + '-album-'
 const blank = (): Save => ({
   v: 2,
   colour: '#ff5a3c',
@@ -64,10 +66,14 @@ const blank = (): Save => ({
   played: 0,
 })
 
+/** Some browsers keep nothing at all. What is written on the tab at least survives the page being turned. */
+const tab = globalThis as { name?: string }
+const onTab = () => (tab.name?.startsWith(KEY + '{') ? tab.name.slice(KEY.length) : null)
+
 export function readSave(): Save {
   const fresh = blank()
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Save | null
+    const s = JSON.parse(onTab() ?? localStorage.getItem(KEY) ?? 'null') as Save | null
     if (s?.v !== 2) return fresh
     const all = { ...fresh, ...s, options: { ...fresh.options, ...s.options } }
     // They saw it through to the end, and then went to bed.
@@ -77,12 +83,27 @@ export function readSave(): Save {
   }
 }
 export function writeSave(s: Save) {
+  const all = JSON.stringify(s)
   try {
-    localStorage.setItem(KEY, JSON.stringify(s))
-    return true
+    for (;;)
+      try {
+        localStorage.setItem(KEY, all)
+        if (onTab()) tab.name = ''
+        return true
+      } catch (full) {
+        if (!makeRoom()) throw full
+      }
   } catch {
+    tab.name = KEY + all
     return false
   }
+}
+/** Knowing how everybody is doing is worth more than a picture of it. The player's own go last. */
+function makeRoom() {
+  const all = Object.keys(localStorage).filter((k) => k.startsWith(SHELF))
+  const least = all.find((k) => !k.startsWith(SHELF + 'mine')) ?? all[0]
+  if (least) localStorage.removeItem(least)
+  return !!least
 }
 /** Start again, but keep the volume where it was. */
 export function newGame(old: Save): Save {

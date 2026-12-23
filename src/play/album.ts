@@ -1,4 +1,5 @@
 /** Somebody has been keeping pictures. */
+import { SHELF } from '../core/save'
 import type { Game } from '../game'
 import { moments } from '../story/moments'
 
@@ -10,8 +11,6 @@ export interface Snap {
   /** The player's own go after whatever had just happened. */
   after?: number
 }
-/** They are heavy, so each has a place of its own, and nothing is lifted that has not changed. */
-const SHELF = 'pocket-industries-2-album-'
 const W = 800,
   H = 500
 /** How many of the player's own. Any more and a browser might refuse to remember them. */
@@ -38,21 +37,21 @@ function shelf(): Snap[] {
 
 const written = (c: HTMLCanvasElement) =>
   new Promise<string>((done, lost) => {
-    const as = (type: string) =>
+    const as = (type: string, quality: number) =>
       c.toBlob(
         (b) => {
           if (!b) return lost()
-          // Some browsers have never heard of it, and quietly hand over something enormous.
-          if (b.type !== type) return as('image/jpeg')
+          // Some browsers have never heard of it, and quietly hand over something enormous. They have less room, too.
+          if (b.type !== type) return as('image/jpeg', 0.72)
           const r = new FileReader()
           r.onload = () => done(r.result as string)
           r.onerror = lost
           r.readAsDataURL(b)
         },
         type,
-        0.82,
+        quality,
       )
-    as('image/webp')
+    as('image/webp', 0.82)
   })
 
 export class Album {

@@ -128,3 +128,6 @@ again.
 While somebody is being shown a picture from the album, the save is that moment, and the real evening is looked after in `kept`.
 `before()` goes there and `home()` comes back, with nothing changed but the volume. The pictures are heavy, so each has a key of its
 own, `pocket-industries-2-album-…`, and is written once.
+
+When the browser has no room left, `writeSave()` takes pictures down until there is, the player's own last. When it keeps nothing at
+all, the save goes on `window.name`, so that turning the page (the album, the hole, a lost graphics card) still works.
