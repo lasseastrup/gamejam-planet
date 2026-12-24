@@ -1,12 +1,13 @@
 /** Everything, once a frame. */
 import * as T from 'three'
-import { FIRST_LIGHT, LOOP, Transport } from './core/clock'
+import { FIRST_LIGHT, Transport } from './core/clock'
 import { Bus, type Happenings } from './core/events'
 import { Governor } from './core/governor'
 import { writeSave, type Save } from './core/save'
 import { atOnce } from './core/slowly'
 import { clamp, ease, lerp, smooth } from './core/util'
 import { Album } from './play/album'
+import { pass } from './play/day'
 import { effects } from './play/effects'
 import { Hand, type Trinket } from './play/hand'
 import { Input } from './play/input'
@@ -197,20 +198,6 @@ export class Game {
 
   // ---------------------------------------------------------------- time
 
-  private advance(p: Place, dt: number) {
-    const L = p.living
-    if (p.hold !== null) {
-      const gap = (((p.hold - L.phase) % 1) + 1) % 1
-      // A little late is as good as on time; nobody wants to sit through another night.
-      if (gap < 0.93) L.phase += Math.min(gap, (gap * 2 + 0.03) * dt)
-      return
-    }
-    const want = FIRST_LIGHT + this.song.position / LOOP + p.dayOffset
-    const lag = (((want - L.phase) % 1) + 1) % 1
-    if (lag < 0.012 || lag > 0.988) L.phase += lag > 0.5 ? (lag - 1) * ease(8, dt) : lag * ease(12, dt)
-    else L.phase += dt / LOOP + Math.min(lag, (lag * 1.7 + 0.03) * dt)
-  }
-
   step(real: number) {
     const dt = clamp(real, 0, 0.05) * this.pace * this.rush
     this.time += dt
@@ -230,7 +217,7 @@ export class Game {
     this.sun.scale.setScalar(lerp(1, 1.7, wide))
     for (const p of this.places.values()) {
       const L = p.living
-      this.advance(p, dt)
+      pass(p, this.song.position, dt)
       // Somebody who has not come home yet is only ever as big as she is, except on the map.
       L.mag = lerp(1, MAP * L.big, p.secret ? rig.far : wide)
       L.light = lerp(0.78, 1.12, a.is)
@@ -273,6 +260,8 @@ export class Game {
     if (this.saucer.alone) this.saucer.outside(a.is)
     else this.saucer.daylight(rig.place.living.view.uniforms, rig.place.id)
     for (const p of this.parts) p.update(dt, this.time)
+    // A film cuts at once. If the clock was changed for it, that is in the same picture, not in the next one.
+    if (rig.film) for (const p of this.places.values()) p.living.turn()
     rig.expose()
     const cam = this.stage.camera.position
     const cut = cam.distanceTo(this.stood) > 0.1 * cam.distanceTo(rig.film?.to ?? rig.centre)
@@ -288,7 +277,8 @@ export class Game {
     for (const q of this.places.values()) if (q !== p) q.living.view.restShadows()
     p?.living.view.renderShadows(this.stage.renderer, this.stage.scene)
     this.stage.render(this.time, real)
-    this.album.after(this.stage.renderer.domElement)
+    // One picture at a time.
+    if (!this.stage.melting) this.album.after(this.stage.renderer.domElement)
     this.develop?.(this.stage.renderer.domElement)
     this.develop = null
   }

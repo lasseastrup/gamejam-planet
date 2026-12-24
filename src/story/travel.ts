@@ -1,4 +1,6 @@
 /** Getting from one world to the next. */
+import { clamp, TAU } from '../core/util'
+import { near, NOON, skip } from '../play/day'
 import type { PlanetId } from '../world/cast'
 import { map, pick, type Advice } from './advice'
 import type { Company } from './company'
@@ -29,6 +31,11 @@ export function* travel(
     if (to !== 'mo') d.music(to, 0.3)
     return
   }
+  // It is a nice day there, and it will wait: as near as it gets to facing whoever is looking at the map.
+  if (g.rig.far > 0.1) g.stage.melt()
+  p.living.turn()
+  const ahead = p.living.phase + p.living.angle / TAU
+  skip(p, NOON + clamp(near(ahead - NOON), -0.14, 0.14))
   let looked = false
   const off = g.on('zoom', ({ far }) => {
     if (far) looked = true

@@ -3,7 +3,7 @@
  * and a grade, and only then squeezed onto the screen.
  */
 import * as T from 'three'
-import { clamp } from '../core/util'
+import { clamp, smooth } from '../core/util'
 import { COMMON_GLSL } from '../tinyplanet/render/shaders/common'
 import { NOISE_GLSL } from '../tinyplanet/render/shaders/noise'
 import type { PlanetView } from '../tinyplanet/render/PlanetView'
@@ -261,6 +261,7 @@ uniform float uBloomAmount, uShaftAmount, uSoftOn, uAoOn, uTime, uExposure, uFla
 uniform vec2 uIrisAt;
 uniform vec3 uSunScreen, uFadeColor, uFlashColor;
 uniform vec2 uShock; uniform vec2 uShockAt;
+uniform sampler2D uLast; uniform float uMelt;
 varying vec2 vUv; varying vec3 vVeil;
 
 // A soft shoulder that keeps saturated paint saturated (after Khronos' neutral curve).
@@ -346,6 +347,7 @@ void main() {
   }
   col = mix(col, uFadeColor, clamp(uFade, 0.0, 1.0));
   col = pow(max(col, 0.0), vec3(1.0 / 2.2));
+  if (uMelt > 0.0) col = mix(col, texture2D(uLast, vUv).rgb, uMelt);
   col += (rnd(gl_FragCoord.xy + fract(uTime) * 91.7) - 0.5) * (uGrain + 1.0 / 255.0);
   gl_FragColor = vec4(col, 1.0);
 }`
@@ -387,6 +389,13 @@ export class Stage {
   /** Focus: distance, strength. */
   focus = 3
   aperture = 0
+  /** 0..1: how much there is left of the last picture, while it melts into this one. */
+  melting = 0
+  private melted = 0.5
+  private last: T.WebGLRenderTarget | null = null
+  /** There is a picture that could be kept, and somebody would like to. */
+  private drawn = false
+  private keep = 0
   shock = 9
   shockPower = 0
   readonly shockAt = new T.Vector2(0.5, 0.5)
@@ -469,7 +478,7 @@ export class Stage {
         uExposure: { value: 1 }, uFlash: { value: 0 }, uFade: { value: 0 }, uIris: { value: 2 }, uIrisAt: { value: this.irisAt }, uAspect: { value: 1 },
         uSat: { value: 1.1 }, uGrain: { value: 0.02 }, uWarmth: { value: 0 }, uDay: { value: 0 },
         uSunScreen: { value: new T.Vector3() }, uFadeColor: { value: this.fadeColor }, uFlashColor: { value: this.flashColor },
-        uShock: { value: new T.Vector2(9, 0) }, uShockAt: { value: this.shockAt }, uVeil: { value: null }, uPile: { value: 1 },
+        uShock: { value: new T.Vector2(9, 0) }, uShockAt: { value: this.shockAt }, uVeil: { value: null }, uPile: { value: 1 }, uLast: { value: null }, uMelt: { value: 0 },
       }, { vertexShader: FINAL_VERT }),
     } // prettier-ignore
     // The sun may not come into the picture for a while. When it does, everything has to be there.
@@ -548,6 +557,11 @@ export class Stage {
     if (!force && W === this.width && H === this.height) return
     this.width = W
     this.height = H
+    this.last?.dispose()
+    this.last = null
+    this.melting = 0
+    this.drawn = false
+    this.keep = 0
     this.renderer.setPixelRatio(1)
     this.renderer.setSize(W, H, false)
     this.camera.aspect = w / h
@@ -685,11 +699,32 @@ export class Stage {
     return target
   }
 
+  /**
+   * The next picture is a different one, and this one melts into it. For when the camera or the clock has to be
+   * somewhere else, and nobody should have to watch it go there.
+   */
+  melt(seconds = 0.5) {
+    this.keep = 1
+    this.melting = 1
+    this.melted = seconds
+  }
+  /** Everything the last picture was made of is still lying about. Develop it once more, and keep it this time. */
+  private remember() {
+    this.keep = 0
+    if (!this.drawn) return void (this.melting = 0)
+    const u = this.pass.final.uniforms
+    this.last ??= new T.WebGLRenderTarget(this.width, this.height, { depthBuffer: false })
+    u.uLast.value = null
+    u.uMelt.value = 0
+    this.draw(this.pass.final, this.last)
+  }
+
   render(time: number, dt: number) {
     const r = this.renderer,
       cam = this.camera,
       p = this.pass
     r.info.reset()
+    if (this.keep) this.remember()
     this.prepare(time)
     cam.updateMatrixWorld()
     for (const f of this.posing) f(cam, this.height)
@@ -819,7 +854,10 @@ export class Stage {
     f.uDay.value = this.day
     f.uSunScreen.value.set(s.x, s.y, this.flareNow * this.sunVisible)
     f.uShock.value.set(this.shock, this.shockPower)
+    f.uLast.value = this.melting > 0 ? (this.last?.texture ?? null) : null
+    f.uMelt.value = f.uLast.value ? smooth(0, 1, this.melting) : 0
     this.draw(p.final, null)
+    this.drawn = true
   }
 
   private readonly lastLook = new T.Quaternion()
@@ -827,6 +865,12 @@ export class Stage {
   /** A flash is over before you can say who blinked. */
   tick(dt: number) {
     this.blink = this.blink < 0.002 ? 0 : this.blink * Math.exp(-dt * 3.2)
+    // Nobody has drawn anything since: then there is nothing to melt.
+    if (this.keep && this.keep++ > 2) this.keep = this.melting = 0
+    if (!this.keep) this.melting = Math.max(0, this.melting - dt / this.melted)
+    if (this.melting || !this.last) return
+    this.last.dispose()
+    this.last = null
   }
 
   /** The worlds decide whether they are in front of the sun; no pixels need to be read back. */

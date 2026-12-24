@@ -1,7 +1,8 @@
 /** Frost: frozen to the core, and not much of a talker before that. */
 import * as T from 'three'
 import { BAR } from '../core/clock'
-import { clamp, ease, lerp, out, smooth, wrap } from '../core/util'
+import { clamp, ease, lerp, out, smooth, TAU, wrap } from '../core/util'
+import { skip } from '../play/day'
 import { burst } from '../play/effects'
 import type { Place } from '../play/place'
 import type { Thing } from '../play/thing'
@@ -10,7 +11,7 @@ import { Cosy, Ice } from '../render/ice'
 import { fromLonLat } from '../world/sculpt'
 import { joins, over_ } from './bram'
 import type { Company } from './company'
-import { DAY, type Director } from './director'
+import type { Director } from './director'
 import { over, race, type Beat } from './runner'
 import { around } from './shots'
 
@@ -60,7 +61,7 @@ export function* frost(d: Director, c: Company): Beat {
     yield d.once('frozen', function* () {
       d.music('frost', 0.12)
       yield d.here('frost')
-      p.hold = 0.38
+      d.daylight(p)
       d.ui?.arrive('Frostholm', 'Closed for the winter. It has been a long winter', L.who.colour)
       yield 1.6
       yield d.say('f1')
@@ -91,7 +92,7 @@ export function* frost(d: Director, c: Company): Beat {
     yield d.here('frost')
     yield d.scene(
       p,
-      { dist: 3.1, pitch: 0.05, pace: 0.8 },
+      { dist: 3.1, pitch: 0.05 },
       (function* () {
         yield 0.6
         yield d.say('f9')
@@ -119,8 +120,6 @@ export function* frost(d: Director, c: Company): Beat {
     ]
     let small: Thing | null = null
     let big = false
-    // Good light for trying things on.
-    p.hold = DAY
     yield race(
       d.ask({
         who: 'F',
@@ -173,7 +172,7 @@ export function* frost(d: Director, c: Company): Beat {
           if (small) p.remove(small)
           yield d.scene(
             p,
-            { dist: 5.5, pitch: 0.1, pace: 0.9, aim: [0, 0.5, 0], shift: [0, 0.02] },
+            { dist: 5.5, pitch: 0.1, aim: [0, 0.5, 0], shift: [0, 0.02] },
             (function* () {
               const t = wear(p, PROPER)
               t.grow.x = 0.12
@@ -214,13 +213,15 @@ export function* frost(d: Director, c: Company): Beat {
               f.express('surprise')
               d.ui?.granted()
               yield 1.1
-              g.rig.frame({ dist: 5.1, yaw: 0.22, pace: 0.5 })
+              g.rig.frame({ dist: 5.1, pace: 0.5 })
               f.express('smug')
               yield 0.5
               d.sound?.score.flourish('big')
               yield d.say('f13')
               big = true
             })(),
+            // Good light for trying things on.
+            { light: 'day' },
           )
           return
         }
@@ -242,7 +243,7 @@ export function* frost(d: Director, c: Company): Beat {
     })
     yield d.scene(
       p,
-      { yaw: 0.35, dist: 3, pitch: 0.06 },
+      null,
       (function* () {
         f.lookAt.copy(over_(three[0]))
         f.looking = true
@@ -256,6 +257,7 @@ export function* frost(d: Director, c: Company): Beat {
           f.blink()
           yield 0.7
         })
+        g.rig.cut({ yaw: -0.3, dist: 3.2, pitch: 0.06 })
         f.looking = false
       })(),
       { light: 0.31 },
@@ -283,7 +285,7 @@ export function* frost(d: Director, c: Company): Beat {
     })
     yield d.scene(
       p,
-      { dist: 3.1, pitch: 0.06 },
+      null,
       (function* () {
         for (const t of three) {
           t.solo = false
@@ -329,7 +331,7 @@ export function* frost(d: Director, c: Company): Beat {
           yield 1.9
         })
         f.looking = false
-        g.rig.cut({ dist: 5.3, pitch: 0.06, aim: [0, 0.5, 0], shift: [0, 0.02] })
+        g.rig.cut({ yaw: 0, dist: 5.3, pitch: 0.06, aim: [0, 0.5, 0], shift: [0, 0.02] })
         f.express('bliss')
         yield 2
         hops.stop()
@@ -346,7 +348,7 @@ export function* frost(d: Director, c: Company): Beat {
     yield 1.2
     yield d.scene(
       p,
-      { dist: 3.05, pitch: 0.03, pace: 0.7 },
+      { dist: 3.05, pitch: 0.03 },
       (function* () {
         yield d.say('f16')
         yield d.say('f17')
@@ -502,10 +504,11 @@ function* thaw(d: Director, ice: Ice): Beat {
       const heat = smooth(66, 24, r)
       warm = lerp(warm, heat, ease(2, dt))
       ice.u.uMelt.value = warm * 0.75
-      // He looks where he is going.
+      // He looks at whoever is pulling, as long as the sun is on his face.
       if (g.rig.far > 0.3) {
-        const want = wrap(-(L.angle - L.spin))
-        L.spin += wrap(want - L.spin) * ease(2.4, dt)
+        const sun = Math.atan2(-p.position.x, -p.position.z)
+        const want = sun + clamp(wrap(-sun), -1, 1)
+        L.spin += wrap(want - L.angle) * ease(2.4, dt)
       }
       f.lookAt.set(0, 0, 0)
       f.looking = g.rig.far > 0.4
@@ -555,17 +558,15 @@ function* thaw(d: Director, ice: Ice): Beat {
   g.save.moved.frost = goal.toArray().map((n) => Math.round(n * 100) / 100) as [number, number, number]
   f.burden({})
   delete d.talk.special.F
+  // The way he is facing now is what time it is.
+  skip(p, L.phase - L.spin / TAU)
+  L.spin = 0
   g.rig.locked = false
   g.rig.go(p, { dist: 3.7, pitch: 0.06 })
   yield () => !g.rig.travelling
   g.rig.locked = true
   g.hand.enabled = false
   g.hand.post = [-0.6, -0.34]
-  L.spin = wrap(L.spin)
-  const spin = L.spin
-  L.phase = 0.36
-  p.hold = 0.36
-  d.runner.run(over(0.6, (k) => void (L.spin = spin * (1 - k))))
   f.looking = false
   f.express('surprise')
   d.sound?.engine.play('ratchet', { gain: 0.3, bus: 'effects', rate: 0.6 })

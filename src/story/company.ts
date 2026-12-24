@@ -1,4 +1,5 @@
 /** Everybody the story can call on, and how each world is found when you get there. */
+import { skip } from '../play/day'
 import { Flotsam } from '../play/flotsam'
 import { Folk } from '../play/folk'
 import { slowly } from '../core/slowly'
@@ -122,8 +123,7 @@ export class Company {
       this.office = new Office(p.living, this.game.tier, this.premises)
       this.game.parts.add({ update: (_, time) => this.office.update(time) })
       p.living.view.root.visible = false
-      p.hold = 0.42
-      p.living.phase = 0.42
+      skip(p, 0.42)
       f.snap('sleepy')
     }
     this.folk.settle(p)

@@ -6,7 +6,10 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 
-const server = await preview({ preview: { host: '127.0.0.1', port: Number(process.env.PORT ?? 4174) } })
+const server = await preview({
+  build: { outDir: process.env.DIST ?? 'dist' },
+  preview: { host: '127.0.0.1', port: Number(process.env.PORT ?? 4174) },
+})
 const url = server.resolvedUrls.local[0]
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM,
@@ -1079,6 +1082,122 @@ async function fingers() {
   console.log('Tapping, holding, swiping and pointing at six worlds with a finger passed')
 }
 
+/** Somebody who looks about all the time, and turns up at all hours. Nobody swings them round to have a better look at a face. */
+async function steady() {
+  const total = []
+  for (const [chapter, next, until] of [
+    ['bram', 'dawn', 'lagoon'],
+    ['honey', 'been-honey', 'frost'],
+  ]) {
+    const page = await open({ save: midway(chapter, next), width: 480, height: 270 })
+    await page.click('#go')
+    await page.waitForFunction((n) => window.g.places.size === n, everybody.length, { timeout: 60000 })
+    await page.evaluate(() => {
+      const { g, d } = window,
+        { rig } = g,
+        q = g.stage.camera.quaternion.clone(),
+        bot = { of: null, at: 0, look: 0, hand: -9 }
+      let seed = 7
+      const chance = () => (seed = (seed * 48271) % 2147483647) / 2147483647
+      /** How far everything went round, in degrees, in every thirtieth of a second in which nobody had asked for it. */
+      window.turned = []
+      window.turn = (n) => {
+        const { chapter } = g.save
+        for (let i = 0; i < n && g.save.chapter === chapter; i++) {
+          g.step(1 / 30)
+          const cam = g.stage.camera.quaternion
+          const by = 2 * Math.acos(Math.min(1, Math.abs(q.dot(cam)))) * 57.3
+          q.copy(cam)
+          const asked = rig.film || rig.travelling || rig.far > 0.05 || g.time < bot.hand + 1.6
+          window.turned.push(asked ? 0 : by)
+          const a = d.asking
+          if (a !== bot.of) {
+            bot.of = a
+            bot.at = g.time + 4 + chance() * 38
+          }
+          if (!a) continue
+          if (!rig.locked && !rig.travelling && g.time > bot.look && g.time < bot.at - 1.7) {
+            bot.hand = g.time
+            bot.look = g.time + 3 + chance() * 6
+            rig.yaw.to += (chance() - 0.5) * 3
+            rig.pitch.to = (chance() - 0.4) * 0.9
+          }
+          if (g.time > bot.at) {
+            bot.at = g.time + 0.8
+            a.solve?.()
+          }
+        }
+        return g.save.chapter
+      }
+    })
+    for (let i = 0; (await page.evaluate(() => window.turn(90))) !== until; i++)
+      assert.ok(i < 300, `still in "${chapter}" after ${i * 3} seconds`)
+    const turned = await page.evaluate(() => window.turned)
+    // Between one picture and the next is a cut, and that is all right.
+    const cut = (x, i) => x > 4 && turned[i - 1] < x * 0.35 && turned[i + 1] < x * 0.35
+    let most = 0,
+      sum = 0,
+      slow = 0
+    turned.forEach((x, i) => {
+      if (x > 1 && !cut(x, i)) {
+        sum += x
+        slow = 0
+        most = Math.max(most, sum)
+      } else if (++slow > 6) sum = 0
+    })
+    assert.ok(
+      most < 25,
+      `in "${chapter}" everything went round by ${Math.round(most)} degrees, and nobody had asked`,
+    )
+    total.push(turned.length / 30)
+    await page.context().close()
+  }
+
+  // Afterwards, everybody looks at whoever opens the map. They do that before there is a map to be seen.
+  const page = await open({ save: evening(), width: 480, height: 270 })
+  await page.click('#go')
+  await until(page, calm)
+  const day = () => page.evaluate(() => window.g.place.living.phase)
+  for (const id of ['honey', 'frost', 'mo']) {
+    await page.evaluate((id) => window.g.visit(window.g.places.get(id)), id)
+    await steps(page, 330)
+    await until(page, '!d.talk.scene && !d.talk.now')
+    await page.keyboard.press('m')
+    const [who, by] = await page.evaluate(() => {
+      const { g } = window,
+        people = [...g.places.values()]
+      const now = () =>
+        people.map((p) => p.living.ground.getWorldQuaternion(p.living.ground.quaternion.clone()))
+      const sum = people.map(() => 0)
+      let was = now()
+      for (let i = 0; i < 100; i++) {
+        g.step(1 / 60)
+        const is = now()
+        if (g.stage.melting < 0.9) is.forEach((q, k) => (sum[k] += q.angleTo(was[k]) * 57.3))
+        was = is
+      }
+      const most = Math.max(...sum)
+      return [people[sum.indexOf(most)].id, most]
+    })
+    assert.ok(by < 60, `${who} turned round by ${Math.round(by)} degrees when the map opened`)
+    // And the clock goes on for whoever is left with somebody.
+    await until(page, 'g.rig.far > 0.95')
+    await page.keyboard.press('m')
+    await steps(page, 240)
+    const noon = await day()
+    await steps(page, 120)
+    const later = (await day()) - noon
+    assert.ok(
+      Math.abs(later - 0.1) < 0.03,
+      `four seconds later on ${id} it was ${later.toFixed(3)} of a day later`,
+    )
+  }
+  await page.context().close()
+  console.log(
+    `${total.map((s) => Math.round(s)).join(' and ')} seconds of people talking, without being swung round, passed`,
+  )
+}
+
 /** The whole story, by somebody who gives up and comes back at the start of every chapter. */
 async function story() {
   const page = await open({ width: 480, height: 270 })
@@ -1120,7 +1239,7 @@ async function story() {
   console.log(`The whole story passed: ${Math.round(total / 60)} minutes, ${said.size} lines`)
 }
 
-const parts = { opening, door, panels, album, sound, hole, dark, thrown, again, fingers, story }
+const parts = { opening, door, panels, album, sound, hole, dark, thrown, again, fingers, steady, story }
 const wanted = process.argv.slice(2)
 let failed = 0
 /** Two at a time: the long one, and everything else. */
@@ -1137,7 +1256,19 @@ const queue = async (names) => {
 }
 await Promise.all([
   queue(['story']),
-  queue(['opening', 'door', 'panels', 'album', 'sound', 'hole', 'dark', 'thrown', 'again', 'fingers']),
+  queue([
+    'opening',
+    'door',
+    'panels',
+    'album',
+    'sound',
+    'hole',
+    'dark',
+    'thrown',
+    'again',
+    'fingers',
+    'steady',
+  ]),
 ])
 await browser.close()
 await new Promise((r) => server.httpServer.close(r))

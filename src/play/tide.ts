@@ -118,6 +118,10 @@ export class Tide implements Part {
   /** Whether they follow the sea about. Not until all three are in: until then, they wait for each other. */
   wise = false
 
+  /** They have been told where to be. Then they are there before anybody takes a picture. */
+  line() {
+    for (const t of this.whales) t.pos.copy(t.dir).multiplyScalar(t.pos.length())
+  }
   private swim(t: Thing, dt: number, time: number) {
     const L = this.place.living
     const deep = this.water(t.dir)

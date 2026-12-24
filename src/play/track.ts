@@ -1,6 +1,6 @@
 /** Camera moves, written down as pictures at given times and joined up smoothly. */
 import * as T from 'three'
-import { clamp, wrap } from '../core/util'
+import { clamp, steady, wrap } from '../core/util'
 import type { XYZ } from '../render/kit'
 import type { Film } from './rig'
 
@@ -65,7 +65,6 @@ export interface Pose {
 }
 const Y = new T.Vector3(0, 1, 0)
 const polar = (v: T.Vector3) => ({ a: Math.atan2(v.x, v.z), r: Math.hypot(v.x, v.z), y: v.y })
-const soft = (t: number) => t * t * t * (t * (6 * t - 15) + 10)
 
 /** A camera on a crane, with the sun as its middle: it goes round her, never through her. */
 export class Crane {
@@ -99,7 +98,7 @@ export class Crane {
     const f = this.film,
       g = typeof this.goal === 'function' ? this.goal() : this.goal
     if (this.t < 1) {
-      const k = soft(this.t),
+      const k = steady(this.t),
         a = polar(this.from.at),
         b = polar(g.at)
       const turn = a.a + wrap(b.a - a.a) * k,

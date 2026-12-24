@@ -1,20 +1,21 @@
 /** Everything a scene needs: somebody to talk, somewhere to look, something to ask for. */
 import * as T from 'three'
-import { BAR, FIRST_LIGHT, LOOP, STEPS } from '../core/clock'
-import { clamp, mod } from '../core/util'
+import { BAR, LOOP } from '../core/clock'
+import { clamp, mod, wrap } from '../core/util'
 import type { Game, Part } from '../game'
 import type { Sound } from '../audio/sound'
 import type { Style } from '../audio/score'
+import { near, nice, rest, skip } from '../play/day'
 import type { Place } from '../play/place'
 import { film, type Shot } from '../play/rig'
 import { Crane } from '../play/track'
-import type { Thing } from '../play/thing'
 import type { UI } from '../ui/ui'
 import type { PlanetId } from '../world/cast'
 import type { Advice } from './advice'
 import { Choir } from './choir'
+import { Lamp } from './lamp'
 import { lines, names, world, type Who } from './lines'
-import { Runner, seconds, type Beat, type Wait } from './runner'
+import { over, Runner, seconds, type Beat, type Wait } from './runner'
 import { Talk, type How } from './talk'
 
 /** Something somebody would like. */
@@ -40,6 +41,10 @@ export interface Ask {
 const v = new T.Vector3()
 /** The time of day at which people look their best: light from one side, and a nose with a shadow. */
 export const DAY = 0.36
+/** Thirty degrees. Any less is a step to one side; any more had better be another picture. */
+const ASIDE = Math.PI / 6
+/** Nobody minds the sun going by this fast, if it is what they are looking at. Days a second. */
+const STROLL = 0.055
 /** Face to face, with room underneath for the words. */
 export const portrait: Shot = {
   yaw: 0,
@@ -72,6 +77,7 @@ export class Director implements Part {
   ) {
     this.talk = new Talk(game, sound, ui)
     this.choir = new Choir(game, sound, this.talk)
+    new Lamp(this)
     game.parts.add(this)
     game.mayVisit = (p) => {
       if (this.open.has(p.id)) return true
@@ -126,12 +132,16 @@ export class Director implements Part {
     const g = this.game
     return () => g.place.id === id && !g.rig.travelling && g.rig.far < 0.25
   }
-  /** Take the camera, hold the sun still, and let nobody interrupt. */
+  /**
+   * Take the camera, and let nobody interrupt. The sun stands still, wherever it is: if that is somewhere else, there is
+   * a lamp. `light` is for pictures that need a time of day of their own, or any, as long as it is day. Without a shot,
+   * whoever comes on brings a picture along.
+   */
   *scene(
     p: Place,
-    shot: Shot,
+    shot: Shot | null,
     b: Beat,
-    o: { light?: number; free?: boolean; hands?: boolean; post?: [number, number] } = {},
+    o: { light?: number | 'day'; free?: boolean; hands?: boolean; post?: [number, number] } = {},
   ): Beat {
     const g = this.game
     this.talk.scene++
@@ -141,14 +151,15 @@ export class Director implements Part {
       if (g.hand.held) g.hand.drop()
       g.hand.post = o.post ?? [-0.6, -0.34]
     }
-    p.hold = o.light ?? DAY
-    g.rig.frame({ ...portrait, ...shot })
     p.living.face.looking = false
+    if (shot) this.look(p, shot, o.light)
+    else {
+      this.settle(p, o.light)
+      g.stage.melt()
+    }
     try {
-      // Nobody says anything until the lights have come up.
-      const light = p.hold
-      let waited = 0
-      yield (dt) => (waited += dt) > 1.8 || p.hold !== light || gap(p.living.phase, light) < 0.075
+      // Time to breathe in.
+      if (shot) yield 0.35
       yield b
     } finally {
       this.talk.scene--
@@ -159,6 +170,39 @@ export class Director implements Part {
         g.rig.free()
       }
     }
+  }
+  /**
+   * Look at somebody, from wherever we are, if that is anywhere near. From round the back, or another world, or another
+   * time of day, it is another picture: nobody has to watch the camera go there, or the sun.
+   */
+  look(p: Place, shot: Shot, light?: number | 'day') {
+    const { rig, saucer, stage } = this.game
+    const away = rig.place !== p || rig.travelling || rig.far > 0.1
+    const late = this.settle(p, light)
+    const from = wrap(rig.yaw.x),
+      yaw = shot.yaw ?? clamp(from, -ASIDE, ASIDE),
+      pitch = shot.pitch ?? portrait.pitch!
+    const turn = Math.hypot(wrap(yaw - from) * Math.cos(rig.pitch.x), pitch - rig.pitch.x)
+    if (!away && !late && turn < (this.game.save.options.calm ? 0.1 : ASIDE))
+      return rig.frame({ ...portrait, ...shot, yaw, pace: Math.min(shot.pace ?? 1, 0.5 / turn) })
+    stage.melt()
+    if (away) rig.jump(p, { ...portrait, ...shot })
+    else rig.cut({ ...portrait, ...shot })
+    rig.locked = true
+    saucer.snap = true
+  }
+  /** Stop the sun: here, or wherever they would like it. True if that is somewhere else altogether. */
+  private settle(p: Place, light?: number | 'day') {
+    if (light === 'day') light = nice(p.living.phase) ? undefined : DAY
+    const there = light === undefined || Math.abs(near(p.living.phase - light)) < 0.04
+    if (there) rest(p)
+    else skip(p, light!)
+    p.chosen = light !== undefined
+    return !there
+  }
+  /** A nice day, and it stays like this. If it was not one, it is now. */
+  daylight(p: Place) {
+    if (this.settle(p, 'day')) this.game.stage.melt()
   }
   /** No hands at all: a crane, and everybody as big as they are on the map. */
   *film(b: (crane: Crane) => Beat, o: { saucer?: boolean } = {}): Beat {
@@ -225,8 +269,7 @@ export class Director implements Part {
     const g = this.game
     g.rig.jump(p, { ...portrait, ...shot })
     g.rig.locked = true
-    p.living.phase = Math.floor(p.living.phase) + light
-    p.hold = light
+    skip(p, light)
     g.saucer.group.visible = saucer
     g.saucer.snap = true
   }
@@ -236,17 +279,14 @@ export class Director implements Part {
     p.living.face.looking = true
     p.living.face.lookAt.copy(this.game.sun.position)
   }
-  /** A few words in passing: the player keeps their hands, but the light stays on. */
-  *aside(p: Place, ...ids: string[]): Beat {
-    const day = mod(p.living.phase, 1)
-    p.hold = day > 0.29 && day < 0.66 ? day : DAY
+  /** A few words in passing: the player keeps their hands, and the day goes on. */
+  *aside(...ids: string[]): Beat {
     this.talk.scene++
     try {
       for (const id of ids) yield this.say(id)
       yield 0.25
     } finally {
       this.talk.scene--
-      p.hold = null
     }
   }
   /** Look somewhere else, without letting go of the camera. */
@@ -320,35 +360,15 @@ export class Director implements Part {
 
   // ---------------------------------------------------------------- light and music
 
-  /** Hurry the day along until dawn has just reached a thing. */
-  *dawnOn(t: Thing, after = 1.4): Beat {
-    const p = t.place
-    if (t.step < 0) p.tune(t)
-    p.hold = null
-    const target = mod(t.step / STEPS + 0.012, 1)
-    p.hold = target
-    let waited = 0
-    yield (dt) => (waited += dt) > 9 || gap(p.living.phase, target) < 0.01
-    yield after
-  }
-  /** Hurry on to a time of day. */
-  *dawnAt(p: Place, phase: number): Beat {
-    p.hold = mod(phase, 1)
-    let waited = 0
-    yield (dt) => (waited += dt) > 9 || gap(p.living.phase, phase) < 0.012
-  }
-  /** Send the sun once round, fast, so everything sings. */
-  *wholeDay(p: Place, seconds_ = 9): Beat {
-    const from = p.living.phase
-    let t = 0
-    p.hold = mod(from, 1)
-    yield (dt) => {
-      t += dt / seconds_
-      const k = clamp(t)
-      p.living.phase = from + k * k * (3 - 2 * k)
-      p.hold = mod(p.living.phase, 1)
-      return t >= 1
-    }
+  /** It gets later while everybody watches: in this many seconds, or in a few more if that would be a rush. */
+  *later(p: Place, to: number, seconds = 0): Beat {
+    const L = p.living,
+      from = L.phase,
+      by = mod(to - from, 1)
+    yield over(Math.max(seconds, by / STROLL, 0.01), (k) => {
+      L.phase = from + by * k * k * (3 - 2 * k)
+      skip(p, L.phase)
+    })
   }
   music(style: Style, energy?: number) {
     this.sound?.score.change(style, energy)
@@ -402,10 +422,6 @@ export class Director implements Part {
       return (left -= dt) <= 0
     }
   }
-  /** Time of day the music thinks it is. */
-  get musicDay() {
-    return mod(FIRST_LIGHT + this.game.song.position / LOOP, 1)
-  }
 
   update(dt: number) {
     this.time += dt
@@ -414,10 +430,6 @@ export class Director implements Part {
   static wait = seconds
 }
 const dir = new T.Vector3()
-const gap = (a: number, b: number) => {
-  const d = mod(a - b, 1)
-  return Math.min(d, 1 - d)
-}
 const thread: Record<Who, string> = {
   M: '#c9743a',
   B: '#4f9e34',

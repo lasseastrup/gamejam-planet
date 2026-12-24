@@ -2,6 +2,7 @@
 import type { Company } from '../story/company'
 import type { Director } from '../story/director'
 import { items } from '../play/catalog'
+import { skip } from '../play/day'
 import type { PlanetId } from '../world/cast'
 import { card, inks } from '../render/print'
 import { badge, type Badge } from './badges'
@@ -55,6 +56,8 @@ export class CameraSheet implements Sheet {
   private result = h('div', { class: 'result', hidden: true })
   private lens = 0
   private light = 0
+  /** What time it was before anybody started. */
+  private now = 0
   private me = true
   private stop: (() => void)[] = []
   private n = 0
@@ -92,6 +95,7 @@ export class CameraSheet implements Sheet {
     this.draw()
     const p = g.place
     const was = { hold: p.hold, tap: g.hand.onTap }
+    this.now = p.living.phase
     g.hand.onTap = () => this.snap()
     this.pose(true)
     const run = this.d.runner.run((dt) => {
@@ -101,6 +105,7 @@ export class CameraSheet implements Sheet {
     this.stop.push(() => {
       run.stop()
       this.pose(false)
+      if (this.light) this.lit(0)
       p.hold = was.hold
       g.hand.onTap = was.tap
       g.hand.enabled = true
@@ -161,6 +166,14 @@ export class CameraSheet implements Sheet {
     void dt
   }
 
+  /** Somebody has seen to the light. Nobody has to wait for the sun. */
+  private lit(i: number) {
+    const { place, stage } = this.ui.game
+    this.light = i
+    stage.melt()
+    skip(place, lights[i].at ?? this.now)
+  }
+
   private draw() {
     const g = this.ui.game,
       { pad, touch } = g.input
@@ -177,8 +190,7 @@ export class CameraSheet implements Sheet {
         g.rig.frame({ fov: lenses[this.lens].fov })
       }),
       button('Light', lights[this.light].name, () => {
-        this.light = (this.light + 1) % lights.length
-        g.place.hold = lights[this.light].at
+        this.lit((this.light + 1) % lights.length)
       }),
       h('button', { class: 'shutter', title: 'Take it (Space)', 'aria-label': 'Take the picture', onclick: () => this.snap() }, h('i')),
       button('You', this.me ? 'In it' : 'Not in it', () => {

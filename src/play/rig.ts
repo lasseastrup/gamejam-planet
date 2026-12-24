@@ -1,6 +1,6 @@
 /** The camera. It rides with the ground, so the world holds still and the sun goes round. */
 import * as T from 'three'
-import { clamp, ease, io, lerp, smooth, Spring, wander, wrap } from '../core/util'
+import { clamp, ease, io, lerp, smooth, Spring, steady, wander, wrap } from '../core/util'
 import type { Game } from '../game'
 import type { Place } from './place'
 
@@ -111,6 +111,11 @@ export class Rig {
   above: { at: T.Vector3; q: T.Quaternion; fov: number } | null = null
   /** And how far back it is, 0..1. */
   up = 0
+  /** Everybody up there turns round to look at whoever opens the map. That is another picture, wherever we were. */
+  formal = false
+  /** The map is round the other side of them; and now we are, too. */
+  private about = false
+  private behind = false
   /** 0..1 on the way somewhere. */
   trip: { from: Pose; t: number; time: number; delta: number; arc: number; done?: () => void } | null = null
   /** Takes over completely while it is there. */
@@ -163,6 +168,7 @@ export class Rig {
   /** Be there already. */
   cut(s: Shot) {
     this.fresh = true
+    this.about = false
     this.frame(s)
     for (const q of [
       this.yaw,
@@ -187,6 +193,7 @@ export class Rig {
     for (const q of [this.yaw, this.pitch]) {
       q.k = 46
       q.c = 2 * Math.sqrt(46)
+      q.to = q.x + q.v * 0.1
     }
     this.zoom.k = 30
     this.zoom.c = 2 * Math.sqrt(30)
@@ -262,14 +269,33 @@ export class Rig {
   get dist() {
     return distFor(this.zoom.x)
   }
+  /** On a narrow screen: further off, and a wider lens. */
+  private get back() {
+    return clamp(1.45 / this.game.stage.camera.aspect, 1, 1.3)
+  }
+  /** Where whoever looks at the map is standing; or is going to be, on the way there. */
+  lookout(v: T.Vector3) {
+    return v
+      .set(0, 0, this.wide.dist * this.back)
+      .applyAxisAngle(X, -lerp(this.wide.pitch, this.pitch.x, this.far))
+      .applyAxisAngle(Y, this.round.x)
+      .add(this.wide.centre)
+  }
   stepBack() {
+    // The map is always the same way up, whichever side of somebody you left from. If that was the wrong side, nobody has to
+    // be swung round: the picture melts into the right one on the way. Until then nothing turns.
+    const w = this.wide.pitch,
+      p = this.pitch
+    const round = Math.abs(wrap(this.place.living.angle + this.yaw.x))
+    this.about = this.formal || round > 0.44 || Math.abs(w - p.x) > 0.9
     this.round.set(0)
     this.zoom.k = 7
     this.zoom.c = 2 * Math.sqrt(7)
     this.zoom.to = 1
-    this.pitch.k = 7
-    this.pitch.c = 2 * Math.sqrt(7)
-    this.pitch.to = this.wide.pitch
+    p.k = 7
+    p.c = 2 * Math.sqrt(7)
+    p.to = this.about ? p.x : w
+    if (this.game.save.options.calm) this.melt()
     this.game.emit('zoom', { far: true })
   }
 
@@ -293,6 +319,8 @@ export class Rig {
     this.lastA = to.living.angle
     this.cut({ yaw: 0, pitch: 0.08, dist: 3.6, aim: [0, 0, 0], shift: [0, 0.05], fov: 42, roll: 0, ...s })
     const gap = from.centre.distanceTo(to.position)
+    // A little to the side we come from, unless they said.
+    if (s.yaw === undefined) this.yaw.set(clamp(wrap(from.heading - to.living.angle), -0.5, 0.5))
     this.trip = {
       from,
       t: 0,
@@ -301,6 +329,13 @@ export class Rig {
       arc: Math.min(9, gap * 0.16),
       done,
     }
+    if (this.game.save.options.calm) this.melt()
+  }
+  /** For anybody who would rather not be flown about: one moment here, the next moment there. */
+  private melt() {
+    this.game.stage.melt()
+    this.zoom.set(this.zoom.to)
+    if (this.trip) this.trip.t = 1
   }
   get travelling() {
     return !!this.trip
@@ -351,12 +386,17 @@ export class Rig {
     const h = this.here
     const size = L.size
     const cam = this.game.stage.camera
-    // On a narrow screen: further off, and a wider lens.
-    const back = clamp(1.45 / cam.aspect, 1, 1.3)
+    const back = this.back
     h.tilt.copy(L.lean).slerp(qa.identity(), this.far)
-    // The map is always the same way up, whichever side of somebody you left from.
+    if (this.about && this.far > 0.02) {
+      this.about = false
+      this.behind = true
+      this.pitch.set(this.wide.pitch)
+      this.game.stage.melt()
+    }
+    if (this.far === 0) this.behind = false
     h.heading = a + this.yaw.x
-    if (this.far > 0) h.heading += wrap(this.round.x - h.heading) * this.far
+    h.heading += wrap(this.round.x - h.heading) * (this.behind ? 1 : this.far)
     h.pitch = this.pitch.x
     va.set(this.aimX.x, this.aimY.x, this.aimZ.x)
       .multiplyScalar(size)
@@ -372,9 +412,13 @@ export class Rig {
       const s = io(clamp(trip.t)),
         f = trip.from
       const d = h.heading - f.heading
-      trip.delta = Number.isNaN(trip.delta) ? wrap(d) : trip.delta + wrap(d - trip.delta)
+      if (Number.isNaN(trip.delta)) {
+        trip.delta = wrap(d)
+        // The further round, the longer it takes. Nobody likes to be swung about.
+        trip.time = Math.max(trip.time, Math.abs(trip.delta) / 0.9)
+      } else trip.delta += wrap(d - trip.delta)
       const hump = Math.sin(Math.PI * clamp(trip.t)) ** 2
-      h.heading = f.heading + trip.delta * s
+      h.heading = f.heading + trip.delta * steady(clamp(trip.t))
       h.pitch = lerp(f.pitch, h.pitch, s) + hump * 0.12
       h.tilt.copy(qb.copy(f.tilt).slerp(h.tilt, s))
       h.centre.lerpVectors(f.centre, vb.copy(h.centre), s)

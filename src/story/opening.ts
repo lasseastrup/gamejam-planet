@@ -1,6 +1,7 @@
 /** Orientation. A perfectly ordinary game about drilling a planet. */
 import * as T from 'three'
 import { clamp, drip, ease, hash, into, lerp } from '../core/util'
+import { skip } from '../play/day'
 import type { Flotsam } from '../play/flotsam'
 import type { Place } from '../play/place'
 import type { Thing } from '../play/thing'
@@ -13,7 +14,7 @@ import { scissors, Title } from './title'
 import { decal } from '../render/decal'
 import { pilotGeometry } from '../play/pilot'
 import { meanwhile, you } from './beep'
-import { portrait, type Director } from './director'
+import { DAY, portrait, type Director } from './director'
 import { over, race, type Beat } from './runner'
 
 const v = new T.Vector3(),
@@ -131,8 +132,7 @@ export function* opening(d: Director, old: Old, flotsam: Flotsam): Beat {
   d.ui?.root.classList.add('v1')
   f.snap('asleep')
   f.liveliness = 0
-  p.hold = 0.36
-  p.living.phase = 0.36
+  skip(p, DAY)
   const gust = p.living.view.uniforms.uGust.value
   p.hungry = false
   g.rig.locked = true

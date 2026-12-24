@@ -33,7 +33,7 @@ On a touch screen, swiping only ever looks round, whatever is under your finger,
 of stitches shows what you are about to pick up.
 
 It saves by itself, in your browser. Settings are on the label, along with subtitles, bigger words and a calm mode with less
-shaking and fewer flashes.
+shaking, fewer flashes and no flying about.
 
 Picture quality runs from A to AAAAA. It picks one that suits your computer, and trades sharpness for speed if it guessed
 wrong. AAAAA wants a serious graphics card. On a phone, every one of them brings only what a phone can carry. It needs WebGL 2.

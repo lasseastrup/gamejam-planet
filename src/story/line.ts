@@ -3,6 +3,7 @@ import * as T from 'three'
 import type { Singer } from '../audio/theory'
 import { BAR, BEAT } from '../core/clock'
 import { clamp, ease, lerp, smooth, wander } from '../core/util'
+import { skip } from '../play/day'
 import { burst, party } from '../play/effects'
 import { geometryOf } from '../play/models'
 import type { Place } from '../play/place'
@@ -16,7 +17,7 @@ import type { Company } from './company'
 import type { Director } from './director'
 import { names } from './lines'
 import { over, type Beat } from './runner'
-import { close, pose } from './shots'
+import { around, close, pose } from './shots'
 
 export const five: Singer[] = ['bram', 'lagoon', 'honey', 'frost', 'rose']
 const at = (a: number, r: number) => new T.Vector3(Math.sin(a) * r, 0, -Math.cos(a) * r)
@@ -87,7 +88,8 @@ export class Row {
     const g = this.d.game,
       e = this.d.sound?.engine
     const from = p.position.clone()
-    p.hold = 0.445
+    // Facing everybody, if there is only one of you.
+    p.hold = s.small ? 0 : 0.445
     yield over(0.32, (k) => {
       p.position.lerpVectors(from, s.at, k * k * (3 - 2 * k))
       p.position.y += Math.sin(k * Math.PI) * 1.4
@@ -139,9 +141,9 @@ export function gather(d: Director, c: Company): Row {
     for (const [i, id] of five.entries()) {
       const p = d.place(id)
       const s = row.seats.slice(0, 5).find((s) => s.at.distanceTo(p.position) < 1) ?? row.seats[i]
+      if (s.who !== p) skip(p, 0.445)
       s.who = p
       p.position.copy(s.at)
-      p.hold = 0.445
       row.on = 1
     }
   if (d.flag('home')) {
@@ -208,7 +210,8 @@ function* lineUp(d: Director, row: Row): Beat {
   g.onHaul = (p, to, dt) => {
     const home = row.seatOf(p)
     if (home) home.who = null
-    p.hold = null
+    // Round to the light, on the way.
+    p.hold = 0.445
     const s = row.near(to)
     if (s?.small) {
       // Much too small for anybody here.
@@ -346,11 +349,12 @@ export function* hole(d: Director, row: Row): Beat {
     yield d.cue(0, 1.1, 2)
     const bar = (n: number) => d.bar(n)
     g.aurora.to = 0.34
-    yield bar(-0.3)
+    yield bar(-0.03)
     d.swell(1.6, BAR * 11)
-    const go = (id: Singer, to: Parameters<typeof close>[1], s: number) => {
+    /** A picture for everybody who sings, on their first word. It stays where it is, and leans in. */
+    const on = (id: Singer, yaw: number, pitch: number) => {
       d.choir.front = id
-      crane.go(close(P(id), to), s)
+      crane.cut(around(P(id), { yaw, pitch, dist: 3.45, aim: [0, -0.3, 0] }, { dist: 3.05 }, BAR * 2.2))
     }
     const watch = (id: Singer) => {
       for (const q of five) {
@@ -359,38 +363,39 @@ export function* hole(d: Director, row: Row): Beat {
         f.lookAt.copy(P(id).position)
       }
     }
-    go('bram', { dist: 3.2, side: 0.35, up: 0.2 }, 1.15)
+    on('bram', 0.12, 0.06)
     watch('bram')
     yield bar(1)
     d.music(...bands[1])
-    yield bar(1.62)
-    go('lagoon', { dist: 3.1, side: -0.35 }, 1.15)
+    yield bar(1.97)
+    on('lagoon', -0.12, 0.03)
     watch('lagoon')
     g.aurora.to = 0.42
     yield bar(3)
     d.music(...bands[2])
-    yield bar(3.62)
-    go('honey', { dist: 3.1, side: 0.3, up: -0.05 }, 1.15)
+    yield bar(3.97)
+    on('honey', 0.1, -0.02)
     watch('honey')
     g.aurora.to = 0.5
     yield bar(5)
     d.music(...bands[3])
-    yield bar(5.62)
-    go('frost', { dist: 3, side: 0, up: -0.15 }, 1.15)
+    yield bar(5.97)
+    on('frost', 0, -0.05)
     watch('frost')
     g.aurora.to = 0.58
     yield bar(7)
     d.music(...bands[4])
-    yield bar(7.55)
-    go('rose', { dist: 3.2, side: 0.4, up: 0.15 }, 1.2)
+    yield bar(7.97)
+    on('rose', 0.13, 0.04)
     watch('rose')
     yield bar(9.2)
     // Out, and out, as she goes up.
     crane.go(pose([0, 27, 31], [0, 0.5, -20], 43), 3.6)
     d.choir.front = 'all'
     g.aurora.to = 0.78
-    yield bar(11.35)
-    crane.go(pose([1.1, 5.4, -8.6], [0, 0.2, -19], 46), 2)
+    yield bar(11.6)
+    crane.cut(pose([1.3, 5.8, -7.4], [0, 0.2, -19], 46))
+    crane.go(pose([1, 5.1, -9.2], [0, 0.2, -19], 46), BAR * 3)
     // Where somebody would be.
     for (const q of five) {
       const f = P(q).living.face

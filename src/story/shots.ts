@@ -3,6 +3,7 @@ import * as T from 'three'
 import { clamp, lerp } from '../core/util'
 import type { Game } from '../game'
 import type { Living } from '../render/living'
+import { skip } from '../play/day'
 import type { Place } from '../play/place'
 import type { Thing } from '../play/thing'
 import type { Pose } from '../play/track'
@@ -113,10 +114,7 @@ export const around = (p: Sitter, a: Around, b: Around = a, seconds = 1) => {
 }
 
 /** Set the time of day somewhere at once, without a night going by. */
-export const noonish = (p: Place, light: number) => {
-  p.living.phase = Math.floor(p.living.phase) + light
-  p.hold = light
-}
+export const noonish = skip
 /** The time of day at which the sun stands this high over a spot; or as near as it gets there. */
 export const sunny = (p: Place, dir: T.Vector3, want = 0.5) => {
   const was = p.living.phase
@@ -135,6 +133,11 @@ export const sunny = (p: Place, dir: T.Vector3, want = 0.5) => {
   ground(p)
   return best
 }
+/** The same, unless there is light on it as it is. */
+export const daylit = (p: Place, dir: T.Vector3, want = 0.5) =>
+  -f.copy(dir).transformDirection(ground(p).matrixWorld).dot(x.copy(p.position).normalize()) > 0.3
+    ? undefined
+    : sunny(p, dir, want)
 /** The time of day at which somebody is looking at that. */
 export const turnedTo = (p: Place, at: T.Vector3) => {
   const was = p.living.phase

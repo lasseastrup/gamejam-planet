@@ -3,6 +3,7 @@ import * as T from 'three'
 import type { Singer } from '../audio/theory'
 import { BAR, BEAT } from '../core/clock'
 import { clamp, ease, hash, lerp, smooth, wander } from '../core/util'
+import { skip } from '../play/day'
 import { burst, party } from '../play/effects'
 import type { Place } from '../play/place'
 import type { Crane, Pose } from '../play/track'
@@ -98,7 +99,7 @@ export function* together(d: Director, c: Company, next: (s: Stage) => Beat): Be
   }
   if (d.flag('awake')) {
     mo.position.copy(GAP)
-    mo.hold = 0.47
+    skip(mo, 0.47)
     her.yaw.set(Math.PI)
     her.pitch.set(0)
     her.hair.set(1)
@@ -187,8 +188,8 @@ export function* song(s: Stage, after?: (crane: Crane) => Beat): Beat {
     row.on = 0
     d.music('silence')
     light(0.34)
-    for (const id of five) P(id).hold = 0.47
-    p.hold = 0.02
+    for (const id of five) skip(P(id), 0.47)
+    skip(p, 0.02)
     looks(s, p.position)
     all(s, (q) => q.living.face.express('happy'))
     p.living.face.lookAt.copy(P('bram').position)
@@ -311,7 +312,7 @@ export function* song(s: Stage, after?: (crane: Crane) => Beat): Beat {
     // ---- Rose, who has been waiting for this
     dancing = on('rose')
     d.energy(0.74)
-    shot('rose', { yaw: 0.42, pitch: -0.12, dist: 3.4, aim: [0, -0.18, 0], fov: 42 }, { yaw: -0.2, pitch: 0, dist: 3.0, aim: [0, -0.26, 0] }, 1.5) // prettier-ignore
+    shot('rose', { yaw: 0.36, pitch: -0.12, dist: 3.5, aim: [0, -0.18, 0], fov: 42 }, { yaw: -0.1, pitch: 0, dist: 2.8, aim: [0, -0.26, 0] }) // prettier-ignore
     light(0.44)
     const petals = d.runner.run(
       (function* (): Beat {
@@ -322,14 +323,13 @@ export function* song(s: Stage, after?: (crane: Crane) => Beat): Beat {
       })(),
     )
     yield bar(9.3)
-    // Up, and out, and there is everybody.
-    const wide = pose([0, 25, 30], [0, 3.2, -20], 52)
-    crane.go(wide, BAR * 0.86)
     d.energy(0.95)
     light(0.47)
     yield bar(9.98)
     petals.stop()
     dancing.stop()
+    // On the very top note, there is everybody.
+    crane.cut(pose([2, 24, 31], [0, 3.2, -20], 52))
     g.stage.blink = 0.18
     g.rig.shake(0.3)
     all(s, (q) => {
@@ -554,9 +554,9 @@ function* waking(s: Stage): Beat {
       her.pitch.k = 4
       her.pitch.c = 3
       f.asleep = true
-      for (const id of five) P(id).hold = 0.47
+      for (const id of five) skip(P(id), 0.47)
       // She turns round to see.
-      p.hold = 0.47
+      d.runner.run(over(2.4, (k) => skip(p, lerp(0.02, 0.47, smooth(0, 1, k)))))
       looks(s, her.position)
       all(s, (q) => q.living.face.express('curious'))
       crane.cut(pose([10, 9.5, -50], [0.4, 0.4, -5], 42))
@@ -1097,7 +1097,7 @@ function* dawn(s: Stage, dark: Eclipse, crane: Crane): Beat {
   yield bar(3.95)
 
   // ---- so was she
-  p.hold = 0.47
+  skip(p, 0.47)
   p.living.face.lookAt.copy(her.position)
   crane.cut(around(p, { yaw: 0.3, pitch: 0.03, dist: 3.5, aim: [0, -0.18, 0], fov: 38 }, { yaw: 0.12, pitch: 0.02, dist: 2.9 }, BAR * 2)) // prettier-ignore
   d.energy(0.5)

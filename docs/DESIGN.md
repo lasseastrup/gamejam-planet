@@ -168,7 +168,7 @@ noses. Looking away from Rose, and then looking back. Tapping noses, more than i
 
 After the sneeze there is no permanent interface beyond one line of what your friend would like. Anything on the screen is sewn on:
 felt, thread, printed cotton. Speech is large type that appears as it is spoken. Four small buttons sit in the corner and step
-aside when somebody is talking. Nobody starts talking until the light is on their face.
+aside when somebody is talking. People talk in whatever light there is; after dark, somebody holds up a lamp.
 
 ## Decisions worth knowing about
 
@@ -177,6 +177,10 @@ aside when somebody is talking. Nobody starts talking until the light is on thei
 - **The pilot is the comic lead.** It took a long time to get right: the game became much funnier once the saucer had somebody in it
   who could shrug.
 - **The camera is a film camera.** Close-ups, long lenses, cuts on the beat. Most of the story used to play in one wide view.
+- **Nothing turns unless that is the point.** The sun used to be hurried round to every face before it spoke, and hurried back to
+  the music afterwards, with the camera swinging along. There were reasons, and it still looked like a mistake. Now the day stands
+  still while somebody talks and carries on from there. Anything further off than a step to one side is another picture, and one
+  melts into the other. When a morning is what a scene is about, the camera holds still and only the light moves.
 - **The loudest moments are musical.** The band swells for first solos, for the five in a row, for the pull and for the end, and
   gets out of the way whenever anybody speaks.
 - **Free play is quiet on purpose.** It is an evening, not a second game.

@@ -4,6 +4,7 @@ import { BAR, BEAT } from '../core/clock'
 import { clamp, drip, ease, lerp, mod, out, smooth } from '../core/util'
 import { burst, party } from '../play/effects'
 import type { Mod } from '../play/catalog'
+import { skip } from '../play/day'
 import type { Place } from '../play/place'
 import type { Shot } from '../play/rig'
 import type { Thing } from '../play/thing'
@@ -30,7 +31,7 @@ export function* rose(d: Director, c: Company): Beat {
     d.music('rose', 0.12)
     f.snap('asleep')
     yield d.here('rose')
-    p.hold = 0.38
+    d.daylight(p)
     d.ui?.arrive('Rosewood', 'Do not disturb', L.who.colour)
     let doze = d.runner.run(snore(d, p))
     yield 1.9
@@ -76,7 +77,6 @@ export function* rose(d: Director, c: Company): Beat {
     )
     doze = d.runner.run(snore(d, p))
     yield d.say('r4')
-    p.hold = null
     yield peek(d, p)
     doze.stop()
     d.talk.rest.R = 'cross'
@@ -86,7 +86,7 @@ export function* rose(d: Director, c: Company): Beat {
     f.asleep = false
     yield d.scene(
       p,
-      { dist: 2.95, pitch: 0.03, pace: 1.5 },
+      { dist: 2.95, pitch: 0.03 },
       (function* () {
         f.snap('shock')
         L.hop.kick(3)
@@ -96,17 +96,21 @@ export function* rose(d: Director, c: Company): Beat {
         yield 0.3
         yield d.say('r6')
         yield 0.5
-        g.rig.frame({ yaw: 0.3, pace: 0.4 })
         f.looking = true
         f.lookAt.copy(L.ground.localToWorld(v.set(-2.4, 0.2, 2)))
         yield d.say('r7')
         d.talk.rest.R = 'sad'
         yield 0.4
         // The light goes, the way it did.
-        p.hold = 0.665
-        g.rig.frame({ yaw: 0.18, dist: 2.6, fov: 34, pace: 0.24 })
-        yield d.say('r8')
-        yield 0.6
+        const going = d.runner.run(over(4.5, (k) => void (L.dim = 0.8 * smooth(0, 1, k))))
+        g.rig.frame({ dist: 2.6, fov: 34, pace: 0.24 })
+        try {
+          yield d.say('r8')
+          yield 0.6
+        } finally {
+          going.stop()
+          L.dim = 0
+        }
         // The two of them, at the end of the day. It happens again while she tells it.
         d.cut(p, { yaw: -1.2, pitch: 0.03, dist: 3.5, fov: 46, shift: [-0.42, -0.03] }, 0.765, false)
         g.rig.frame({ dist: 3.8, pace: 0.2 })
@@ -120,8 +124,7 @@ export function* rose(d: Director, c: Company): Beat {
         yield d.say('r10')
         yield 0.9
         f.looking = false
-        p.living.phase = Math.floor(p.living.phase) + 0.62
-        p.hold = 0.62
+        skip(p, 0.62)
         const b = g.saucer.pilot
         yield meanwhile(
           d,
@@ -138,13 +141,13 @@ export function* rose(d: Director, c: Company): Beat {
         )
         b.temper = 'calm'
         g.aurora.to = was
-        g.rig.cut({ ...portrait, yaw: 0.14, dist: 2.7, fov: 34 })
-        g.rig.frame({ yaw: 0, dist: 2.6, pace: 0.24 })
+        g.rig.cut({ ...portrait, yaw: 0.1, dist: 2.75, fov: 34 })
+        g.rig.frame({ dist: 2.6, pace: 0.24 })
         yield 0.4
         yield d.say('r12')
         yield 0.8
       })(),
-      { light: 0.38 },
+      { light: 'day' },
     )
   })
   c.manners.up.add('rose')
@@ -165,7 +168,7 @@ export function* rose(d: Director, c: Company): Beat {
     yield post(d, c)
     yield d.scene(
       p,
-      { dist: 2.75, pitch: 0.05, pace: 0.6 },
+      { dist: 2.75, pitch: 0.05, pace: 0.7 },
       (function* () {
         f.express('tender')
         yield 1.1
@@ -173,7 +176,6 @@ export function* rose(d: Director, c: Company): Beat {
         yield d.say('r18')
         yield 1.2
       })(),
-      { light: 0.4 },
     )
     d.talk.rest.R = 'happy'
     d.energy(0.4)
@@ -187,7 +189,7 @@ export function* rose(d: Director, c: Company): Beat {
     let frog!: Thing
     yield d.scene(
       p,
-      { dist: 2.95, pitch: 0.04, pace: 0.7 },
+      { dist: 2.95, pitch: 0.04 },
       (function* () {
         yield d.say('r29')
         d.energy(0.22)
@@ -203,7 +205,7 @@ export function* rose(d: Director, c: Company): Beat {
           },
           { side: -0.2, yaw: -0.24, dist: 2.95, low: 0.26 },
         )
-        g.rig.cut({ dist: 2.95, pitch: 0.04, fov: 34 })
+        g.rig.cut({ yaw: 0, dist: 2.95, pitch: 0.04, fov: 34 })
         f.express('tender')
         yield () => d.sofar >= -0.8
         d.choir.resting.clear()
@@ -266,7 +268,7 @@ export function* rose(d: Director, c: Company): Beat {
         watch.stop()
         f.looking = false
       })(),
-      { hands: true, light: 0.37 },
+      { hands: true, light: 'day' },
     )
     d.music('rose', 0.35)
     frog.solo = frog.mute = frog.fixed = false
@@ -287,10 +289,10 @@ export function* rose(d: Director, c: Company): Beat {
   // ---- the top one
   yield d.once('top', function* () {
     yield 1.4
-    yield d.scene(p, { dist: 3.1, pitch: 0.05 }, high(d, p), { hands: true, light: 0.36, free: false })
+    yield d.scene(p, { dist: 3.1, pitch: 0.05 }, high(d, p), { hands: true, free: false })
     yield d.scene(
       p,
-      { dist: 3, pitch: 0.05, pace: 0.9 },
+      { dist: 3, pitch: 0.05 },
       (function* () {
         yield d.say('r20')
         yield 1.1
@@ -592,15 +594,7 @@ function* post(d: Director, c: Company): Beat {
         c.life.fell.set(parcel, 0)
       }
       g.rig.locked = true
-      g.rig.frame({
-        dist: 3.1,
-        yaw: clamp(g.rig.yaw.x, -0.5, 0.5),
-        pitch: 0.06,
-        fov: 38,
-        shift: [0, 0.14],
-        pace: 0.9,
-      })
-      p.hold = 0.38
+      d.look(p, { dist: 3.1, pitch: 0.06, shift: [0, 0.14] })
       yield 0.55
       yield d.say(a.thanks)
       landed++
@@ -749,6 +743,9 @@ function lodger(p: Place) {
 
 // ---------------------------------------------------------------- the top one
 
+/** What time that is. */
+const NIGHT = 0.155
+
 function* high(d: Director, p: Place): Beat {
   const g = d.game,
     L = p.living,
@@ -756,15 +753,27 @@ function* high(d: Director, p: Place): Beat {
   g.hand.enabled = false
   g.hand.post = [-0.6, -0.34]
   // Night comes down like a curtain.
-  p.hold = 0.155
+  const dusk = d.runner.run(
+    (function* (): Beat {
+      try {
+        if (mod(L.phase, 1) > 0.25) yield over(2.2, (k) => void (L.dim = smooth(0, 1, k)))
+        g.stage.melt(0.8)
+        skip(p, NIGHT)
+      } finally {
+        L.dim = 0
+      }
+    })(),
+  )
   f.express('worried')
   yield d.say('r19')
+  yield () => dusk.done
   g.hand.enabled = true
   g.hand.post = null
   g.hand.grip = p
   let did = false,
     lift = 0,
-    fear = 0
+    fear = 0,
+    night = NIGHT
   const holding = () => g.hand.tow === p
   const home = p.position.clone()
   g.onHaul = () => {}
@@ -826,6 +835,9 @@ function* high(d: Director, p: Place): Beat {
         yield (dt) => {
           t += dt
           if (holding()) had += dt
+          // It is always darkest just before.
+          night = Math.max(night, lerp(NIGHT, 0.212, t / (BEAT * 7.9)))
+          skip(p, night)
           return t > BEAT * 7.9
         }
         if (holding() && had > 0.8) {
@@ -852,19 +864,12 @@ function* high(d: Director, p: Place): Beat {
   g.aurora.to = g.aurora.is + 0.16
   f.star.to = 1
   void g.album.take('top', 1.6)
-  // And there it is: the morning, right across her face, exactly on the note.
-  const night = L.phase
-  p.hold = mod(night, 1)
-  d.runner.run(
-    over(2.1, (k) => {
-      L.phase = night + 0.24 * out(k)
-      p.hold = mod(L.phase, 1)
-    }),
-  )
+  // And there it is: the morning, right across her face, exactly on the note. Nothing else moves.
+  d.runner.run(over(3.2, (k) => void (L.lead = (0.4 - night) * (1 - (1 - k) ** 2))))
   d.runner.run(
     (function* (): Beat {
       yield 0.85
-      g.rig.frame({ dist: 5.4, pitch: 0.2, yaw: -0.4, fov: 46, aim: [0, 0.3, 0], pace: 0.5 })
+      g.rig.frame({ dist: 5.4, pitch: 0.2, fov: 46, aim: [0, 0.3, 0], pace: 0.5 })
     })(),
   )
   const blossom = drip()

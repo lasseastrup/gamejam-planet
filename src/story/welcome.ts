@@ -4,6 +4,7 @@ import { device } from '../core/device'
 import { hash, wrap } from '../core/util'
 import type { Save } from '../core/save'
 import type { Part } from '../game'
+import { skip } from '../play/day'
 import { burst } from '../play/effects'
 import type { Place } from '../play/place'
 import type { TierName } from '../render/tiers'
@@ -81,7 +82,7 @@ export class Welcome implements Part {
       p = d.place('bram'),
       f = p.living.face
     this.before = { hold: p.hold, looking: f.looking }
-    p.hold = p.living.phase = DAY
+    skip(p, DAY)
     g.rig.locked = true
     this.title = new Title(g, d.sound, g.save.colour)
     this.title.layout = (aspect) =>
@@ -171,7 +172,7 @@ export class Welcome implements Part {
     this.awoke = 0.8
     this.d.sound?.engine.play('bongo', { gain: 0.3, rate: 0.7, bus: 'effects', room: 0.3, pan: 0.4 })
   }
-  /** In you go, then: as soon as the band has found the beginning, so that it is still morning. */
+  /** In you go, then: as soon as the band has found the beginning. */
   leave() {
     const g = this.d.game,
       f = this.d.place('bram').living.face

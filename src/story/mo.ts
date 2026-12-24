@@ -3,6 +3,7 @@ import * as T from 'three'
 import type { Singer } from '../audio/theory'
 import { BEAT } from '../core/clock'
 import { clamp, ease, lerp, smooth, TAU } from '../core/util'
+import { skip } from '../play/day'
 import { burst } from '../play/effects'
 import type { Place } from '../play/place'
 import { Beacon } from '../render/mark'
@@ -106,8 +107,7 @@ function* office(d: Director, c: Company, p: Place): Beat {
     e = d.sound?.engine,
     fleet = c.fleet
   d.music('silence')
-  p.hold = 0.42
-  L.phase = 0.42
+  skip(p, 0.42)
   f.snap('sleepy')
   d.talk.rest.M = 'shy'
   const sun = g.sun.position
@@ -260,14 +260,14 @@ function* office(d: Director, c: Company, p: Place): Beat {
           }
         }
       }
-      p.hold = L.phase = 0.79
+      skip(p, 0.79)
       crane.cut(beside(2.1, 3, 11))
       yield 1.1
       yield d.say('m4')
       yield 0.7
 
       // ---- and then somebody else
-      p.hold = L.phase = 0.64
+      skip(p, 0.64)
       const back = p.position.clone().setY(0).normalize()
       const wide = new T.Vector3().crossVectors(Y, back)
       const field = (out: number, side: number, up: number) =>
@@ -314,7 +314,7 @@ function* office(d: Director, c: Company, p: Place): Beat {
         fleet.send(i as 0 | 1, null)
       }
       fleet.mesh.count = fleet.count
-      p.hold = L.phase = 0.42
+      skip(p, 0.42)
       f.express('tender')
       crane.cut(around(p, { yaw: -0.32, pitch: 0.0, dist: 3.4, aim: [0, -0.32, 0], fov: 36, soft: 0.26 }, { yaw: -0.2, pitch: -0.02, dist: 2.85 }, 10)) // prettier-ignore
       f.looking = true
@@ -407,7 +407,7 @@ function* office(d: Director, c: Company, p: Place): Beat {
       yield 2.2
 
       // ---- they won't
-      p.hold = L.phase = 0.79
+      skip(p, 0.79)
       post = null
       at.set(-1.5, 0.1, 0.5)
       s.snap = true
@@ -440,7 +440,7 @@ function* carried(d: Director, p: Place, row: Row): Beat {
   rig.jump(p, { yaw: 0.34, pitch: 0.1, dist: 3.5, shift: [0, 0.05], fov: 42 })
   rig.free()
   g.saucer.snap = true
-  p.hold = 0.42
+  skip(p, 0.42)
   d.talk.rest.M = 'sad'
   f.express('sad')
   f.looking = false
@@ -622,8 +622,6 @@ function* carried(d: Director, p: Place, row: Row): Beat {
   p.secret = false
   g.grand = 0
   yield row.sit(p, row.front)
-  // Facing everybody.
-  p.hold = 0
   rig.wide.centre.copy(was.c)
   rig.wide.dist = was.dist
   rig.wide.pitch = was.pitch
@@ -655,12 +653,12 @@ function* reunion(d: Director, c: Company, p: Place, row: Row): Beat {
   c.office.shine = 1.6
   yield d.film(function* (crane) {
     const f = p.living.face
-    p.hold = 0.02
+    skip(p, 0.02)
     f.looking = true
     f.express('worried')
     f.lookAt.copy(P('bram').position)
     for (const q of all) {
-      q.hold = 0.47
+      skip(q, 0.47)
       q.living.face.looking = true
       q.living.face.lookAt.copy(p.position)
       q.living.face.express('surprise')
@@ -708,7 +706,7 @@ function* reunion(d: Director, c: Company, p: Place, row: Row): Beat {
     )
     yield 1.55
     crane.cut(pose([0, 0.6, -9.2], [0, 1.7, -32], 58))
-    p.hold = 0.47
+    skip(p, 0.47)
     f.express('surprise')
     const grab = (id: Singer, wait: number, time: number) =>
       (function* (): Beat {
@@ -789,7 +787,7 @@ function* reunion(d: Director, c: Company, p: Place, row: Row): Beat {
     crane.go(pose([0, 13, -3.6], [0, 0, -25], 50), 2.2)
     d.energy(0.3)
     yield 2.4
-    p.hold = 0.02
+    skip(p, 0.02)
     for (const q of all) q.living.face.lookAt.copy(p.position)
     f.lookAt.copy(P('bram').position)
     crane.cut(around(p, { yaw: 0.24, pitch: 0.02, dist: 3.7, aim: [0, -0.25, 0], fov: 38 }, { yaw: 0.14, pitch: 0.02, dist: 3.4 }, 5)) // prettier-ignore

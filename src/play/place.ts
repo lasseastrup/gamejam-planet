@@ -12,10 +12,13 @@ import type { PropKind, PropSet } from '../tinyplanet/planet/props'
 import type { Kept } from '../core/save'
 import type { Game } from '../game'
 import type { Aim } from './aim'
+import { DAILY, type Day } from './day'
 import { becomes, combine, products, type Mod } from './catalog'
 import { Thing, type Ring } from './thing'
 
 const GRAVITY = 3.4
+/** Half an eighth. */
+const SHORT = STEP / 2
 /** Distances a lap can be flown at, and how many bars it takes. */
 const lanes: [number, number][] = [[1.42, 1], [1.7, 1], [2.05, 2], [2.5, 2], [3.05, 4]] // prettier-ignore
 const va = new T.Vector3(),
@@ -28,7 +31,7 @@ export interface Scenery {
   index: number
   dir: T.Vector3
 }
-export class Place {
+export class Place implements Day {
   readonly id
   readonly things: Thing[] = []
   /** The watcher's position, planet space. */
@@ -52,9 +55,11 @@ export class Place {
   chorus = 1
   /** Things may be dropped into the mouth. */
   hungry = true
-  /** Slightly offsets the day from the music, for a pretty light during conversations. */
-  dayOffset = 0
+  /** What time it is here. */
   hold: number | null = null
+  ahead = 0
+  going = DAILY
+  chosen = false
   /** The sea is on the move: everything standing on it goes up and down. */
   restless = false
 
@@ -594,15 +599,18 @@ export class Place {
   private sequence(song: number, dt: number) {
     const g = this.game
     const ahead = 0.14
-    // The day may be running fast, slow or not at all.
+    // The day may be running fast, slow or not at all. Or it is suddenly another time, and what was in between is not sung.
     const day = this.day
-    const speed = dt > 0 ? clamp((day - this.lastDay) / dt, 0, 90) : 0
+    const speed = dt > 0 ? (day - this.lastDay) / dt : 0
     this.lastDay = day
-    if (Number.isNaN(this.scheduled) || Math.abs(this.scheduled - day) > 40) this.scheduled = day
-    if (speed > 0.05) {
+    if (Number.isNaN(this.scheduled) || speed < -1 || speed > 60 || Math.abs(this.scheduled - day) > 40)
+      this.scheduled = day
+    else if (speed > 0.05) {
       const to = day + speed * ahead
       for (let s = Math.floor(this.scheduled) + 1; s <= to; s++) {
-        const at = song + (s - day) / speed
+        // The light may be a little early or a little late. Nobody who sings to it ever is.
+        let at = Math.round((song + (s - day) / speed) / SHORT) * SHORT
+        if (at < song) at += SHORT
         const k = mod(s, STEPS)
         for (const t of this.things) {
           if (t.state !== 'ground' || !t.awake || t.mute) continue

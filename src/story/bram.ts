@@ -1,8 +1,9 @@
 /** Act one: a kind old planet, and the first half of a song. */
 import * as T from 'three'
-import { BAR, LOOP } from '../core/clock'
-import { clamp, lerp } from '../core/util'
+import { BAR, STEPS } from '../core/clock'
+import { clamp, lerp, mod } from '../core/util'
 import { burst, party } from '../play/effects'
+import { skip } from '../play/day'
 import { bald, type Place } from '../play/place'
 import type { Thing } from '../play/thing'
 import type { Pose } from '../play/track'
@@ -13,7 +14,7 @@ import { DAY, portrait, type Director } from './director'
 import { over, race, type Beat } from './runner'
 import { perch } from './opening'
 import { meanwhile, past } from './beep'
-import { around, ground, sunny } from './shots'
+import { around, daylit, ground } from './shots'
 
 const v = new T.Vector3()
 export const treeish = (id: string) =>
@@ -150,8 +151,10 @@ export function* bram(d: Director): Beat {
     yield () => sheep.state === 'ground'
     const s = sheep.dir
     const [lon, lat] = lonLat(s.x, s.y, s.z)
-    // Low down behind him, looking out at where the sun is going to be.
+    // Low down behind him, looking out at where the sun is going to be. In a moment.
     const out: [number, number, number] = [s.x * 0.98, s.y * 0.98 + 0.05, s.z * 0.98]
+    const dawn = sheep.step / STEPS
+    sheep.mute = true
     yield d.scene(
       p,
       {
@@ -160,36 +163,29 @@ export function* bram(d: Director): Beat {
         dist: 1.02,
         aim: out,
         fov: 36,
-        pace: 0.75,
         shift: [0, 0.02],
         aperture: 0.4,
       },
       (function* () {
-        yield d.dawnOn(sheep, 0.1)
+        yield d.later(p, dawn + 0.012, 2.2)
+        sheep.mute = false
         d.sound?.voice(sheep, d.sound.engine.now + 0.05, 1.3)
         sheep.hum(1.3, 1)
         sheep.squash.kick(-4)
         g.sparkle(sheep, 'dawn')
         g.sparkle(sheep, 'dawn')
         yield 1.7
-        g.rig.frame({
-          ...portrait,
-          yaw: Math.abs(lon) < 1.5 ? lon * 0.42 : lon,
-          pitch: 0.12,
-          dist: 3,
-          pace: 1.05,
-        })
+        // Who was that?
+        d.cut(p, { yaw: clamp(lon * 0.42, -0.6, 0.6), pitch: 0.12, dist: 3 }, 0.34)
         f.looking = true
         f.lookAt.copy(over_(sheep))
         f.express('surprise')
-        p.hold = 0.33
-        yield 0.5
+        yield 0.4
         yield d.say('a9')
-        p.hold = 0.36
         yield d.say('a10')
         yield d.say('a11')
       })(),
-      { light: p.living.phase % 1 },
+      { light: mod(dawn - 0.05, 1) },
     )
   })
 
@@ -234,7 +230,7 @@ export function* bram(d: Director): Beat {
   // ---- neighbours
   yield d.once('neighbours', function* () {
     yield 2.5
-    yield d.aside(p, 'n1', 'n2')
+    yield d.aside('n1', 'n2')
     const house = () =>
       p.things.find(
         (t) =>
@@ -275,7 +271,7 @@ export function* bram(d: Director): Beat {
       f.looking = true
       f.lookAt.copy(over_(h))
     }
-    yield d.aside(p, 'n3', 'n4')
+    yield d.aside('n3', 'n4')
     f.looking = false
   })
 
@@ -382,15 +378,13 @@ export function* bram(d: Director): Beat {
         const on = (lon: number, lat: number, r: number) =>
           ground(p).localToWorld(new T.Vector3(...fromLonLat(lon, lat)).multiplyScalar(r))
         d.runner.run(breeze(p.living.view.uniforms.uGust.value, 8, 0.55))
-        const day = Math.floor(p.living.phase)
         yield d.crane(function* (crane) {
           crane.loose = 0.2
           let k = 0
           const light = d.runner.run((dt) => {
             k += dt / 4.2
             // The sun goes down behind it, for as long as this takes.
-            p.living.phase = day + 0.8 + 0.055 * Math.min(1, k)
-            p.hold = p.living.phase % 1
+            skip(p, 0.8 + 0.055 * Math.min(1, k))
             return false
           })
           crane.cut((): Pose => {
@@ -413,8 +407,7 @@ export function* bram(d: Director): Beat {
           yield d.upto('h5', 7, 0.12)
           light.stop()
           // And the face that goes with it.
-          p.living.phase = day + DAY
-          p.hold = DAY
+          skip(p, DAY)
           crane.cut(
             around(
               p,
@@ -434,11 +427,11 @@ export function* bram(d: Director): Beat {
           e?.play('triangle', { gain: 0.4, bus: 'effects', room: 0.6 })
           yield 1.05
           // He has more to say, and not with the back of his head.
-          g.rig.cut({ ...portrait, yaw: -0.34, dist: 2.75, aim: [0, -0.2, 0], fov: 40 })
-          g.rig.frame({ ...portrait, pace: 0.8 })
+          g.rig.cut({ ...portrait, yaw: -0.2, dist: 2.9 })
+          g.rig.frame({ dist: 3.2, pace: 0.6 })
         })
       })(),
-      { light: sunny(p, new T.Vector3(...fromLonLat(Math.PI, 0.3)), 0.7) },
+      { light: daylit(p, new T.Vector3(...fromLonLat(Math.PI, 0.3)), 0.7) },
     )
     d.energy(0.58)
   })
@@ -446,7 +439,7 @@ export function* bram(d: Director): Beat {
   // ---- a thumpy bit
   yield d.once('beat', function* () {
     yield 3
-    yield d.aside(p, 't1', 't2')
+    yield d.aside('t1', 't2')
     const up = () => p.orbiting.length
     const one = (function* (): Beat {
       yield () => up() > 0
@@ -554,7 +547,7 @@ function* ride(d: Director, p: Place): Beat {
     f = p.living.face,
     G = p.living.ground
   const big = () => [...p.orbiting].sort((a, b) => b.size - a.size)[0]
-  if (!big()) return yield d.aside(p, 't4')
+  if (!big()) return yield d.aside('t4')
   /** The nearest to the end of his nose. */
   const next = () => [...p.orbiting].sort((a, b) => b.pos.z - a.pos.z)[0]
   const fast = new T.Vector3()
@@ -615,24 +608,16 @@ function* ride(d: Director, p: Place): Beat {
 
 /** The sun comes over and everything standing in the way of it sings. */
 export function* morning(d: Director, p: Place, seconds = 11, after?: string): Beat {
-  const g = d.game,
-    L = p.living
-  const from = 0.1,
-    to = 0.68
+  const g = d.game
+  // From wherever most of it can be seen. We stay where we are; it is the light that goes round.
+  const about = p.things.filter((t) => t.awake && !t.mute && t.state === 'ground' && t.dir.z > 0)
+  const lon = about.reduce((sum, t) => sum + lonLat(t.dir.x, t.dir.y, t.dir.z)[0], 0) / (about.length || 1)
   yield d.scene(
     p,
-    { yaw: -0.75, pitch: 0.24, dist: 3.7, pace: 1.1, fov: 40 },
+    { yaw: clamp(lon, -0.6, 0.6), pitch: 0.22, dist: 3.75, fov: 40 },
     (function* () {
-      // Skip to just before dawn.
-      yield d.dawnAt(p, from)
-      const start = L.phase
-      yield over(seconds, (k) => {
-        const e = lerp(k, k * k * (3 - 2 * k), 0.5)
-        L.phase = start + (to - from) * e
-        p.hold = L.phase % 1
-        const lon = L.dawn - Math.PI * 2 * Math.floor((L.dawn + Math.PI) / (Math.PI * 2))
-        g.rig.frame({ yaw: clamp(lon * 0.72, -1.05, 1.05), pace: 1.2 })
-      })
+      g.rig.frame({ dist: 3.4, pace: 0.12 })
+      yield d.later(p, 0.56, seconds)
       burst(p, v.set(0, 0.8, 0.8).normalize().multiplyScalar(1.3), {
         kind: ['star', 'sparkle', 'notes'],
         n: 24,
@@ -644,13 +629,14 @@ export function* morning(d: Director, p: Place, seconds = 11, after?: string): B
         spin: 3,
         life: 1.6,
       })
-      g.rig.frame({ yaw: 0, pitch: 0.08, dist: 3.2, pace: 0.9 })
+      g.rig.frame({ yaw: 0, pitch: 0.08, dist: 3.2, pace: 0.7 })
       if (!after) return
       yield 0.5
       yield d.say(after)
     })(),
+    // Just before dawn.
+    { light: 0.02 },
   )
-  void LOOP
 }
 
 /** Wind in the hair. */

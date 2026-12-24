@@ -149,7 +149,7 @@ export class Care implements Sheet {
           h('div', null,
             this.toggle('Words', 'Everything that is said, written down.', () => o.subtitles, (on) => (o.subtitles = on)),
             this.toggle('Bigger words', 'For across the room.', () => o.big, (on) => (o.big = on)),
-            this.toggle('Calm', 'Less shaking, fewer flashes.', () => o.calm, (on) => (o.calm = on)),
+            this.toggle('Calm', 'Less shaking, fewer flashes, and no flying about.', () => o.calm, (on) => (o.calm = on)),
             this.fill(),
           ),
         ),

@@ -1,7 +1,7 @@
 /** Lagoon: under her own sea, and none too sure how she got there. */
 import * as T from 'three'
 import { BAR } from '../core/clock'
-import { clamp, lerp, smooth } from '../core/util'
+import { lerp, mod, smooth } from '../core/util'
 import { burst } from '../play/effects'
 import { fromLonLat } from '../world/sculpt'
 import { joins, nearestWild, over_, put, spotOn } from './bram'
@@ -43,7 +43,7 @@ export function* lagoon(d: Director, c: Company): Beat {
   yield d.once('air', function* () {
     d.music('lagoon', 0.2)
     yield d.here('lagoon')
-    p.hold = 0.36
+    d.daylight(p)
     d.ui?.arrive('Lagoon', 'Mostly sea', p.living.who.colour)
     yield 1.6
     yield d.say('l1')
@@ -94,7 +94,7 @@ export function* lagoon(d: Director, c: Company): Beat {
         yield d.say('l7')
         f.looking = false
       })(),
-      { hands: drop, light: 0.38 },
+      { hands: drop, light: 'day' },
     )
     d.energy(0.4)
   })
@@ -199,7 +199,7 @@ export function* lagoon(d: Director, c: Company): Beat {
     tide.wise = true
     yield d.scene(
       p,
-      { yaw: Math.PI + 0.1, pitch: 0.16, dist: 2.9, pace: 0.9, shift: [0, 0] },
+      { yaw: Math.PI + 0.1, pitch: 0.16, dist: 2.9, shift: [0, 0] },
       (function* (): Beat {
         yield bass(d, tide)
         noonish(p, DAY)
@@ -208,7 +208,6 @@ export function* lagoon(d: Director, c: Company): Beat {
         yield 0.35
         yield d.say('l12')
       })(),
-      { light: p.living.phase % 1 },
     )
     d.energy(0.52)
   })
@@ -249,13 +248,14 @@ export function* lagoon(d: Director, c: Company): Beat {
     })
     const house = lit()!
     house.solo = true
+    const now = mod(p.living.phase, 1)
     yield d.scene(
       p,
       { yaw: 0.2, dist: 2.95, pitch: 0.1, pace: 0.6 },
       (function* () {
         d.energy(0.25)
         // Evening comes on, and there it is.
-        yield race(d.dawnAt(p, 0.86), 4)
+        yield d.later(p, 0.86, 3)
         f.looking = true
         f.lookAt.copy(over_(house))
         f.express('tender')
@@ -266,7 +266,7 @@ export function* lagoon(d: Director, c: Company): Beat {
         f.star.to = 0
         f.looking = false
       })(),
-      { light: clamp(p.living.phase % 1) },
+      { light: now > 0.72 && now < 0.86 ? now : 0.74 },
     )
     house.solo = false
   })
@@ -276,7 +276,7 @@ export function* lagoon(d: Director, c: Company): Beat {
     yield 1
     yield d.scene(
       p,
-      { dist: 3.05, pitch: 0.04, pace: 0.7 },
+      null,
       (function* () {
         d.energy(0.3)
         yield faraway(d, tide)
@@ -292,7 +292,6 @@ export function* lagoon(d: Director, c: Company): Beat {
         yield 0.5
         yield d.say('l16')
       })(),
-      { light: 0.36 },
     )
     d.energy(0.6)
     yield 0.6
@@ -380,6 +379,7 @@ function* bass(d: Director, tide: Tide): Beat {
       const row = () => {
         one.dir.copy(beside(-0.24, 0.05))
         three.dir.copy(beside(0.21, 0.1))
+        tide.line()
       }
       row()
       one.yaw = 0.35
@@ -458,6 +458,7 @@ function* faraway(d: Director, tide: Tide): Beat {
       const { front, right } = lit(p, two.dir, 0.8)
       one.dir.copy(two.dir).addScaledVector(right, -0.17).addScaledVector(front, 0.07).normalize()
       three.dir.copy(two.dir).addScaledVector(right, 0.165).addScaledVector(front, 0.1).normalize()
+      tide.line()
       one.yaw = 0.35
       two.yaw = -0.1
       three.yaw = -0.4

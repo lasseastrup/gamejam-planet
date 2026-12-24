@@ -8,7 +8,7 @@ import { fromLonLat } from '../world/sculpt'
 import { meanwhile } from './beep'
 import { joins, over_, put, spotOn } from './bram'
 import type { Company } from './company'
-import { DAY, portrait, type Director } from './director'
+import { DAY, type Director } from './director'
 import { over, race, type Beat } from './runner'
 import { noonish, star, sunny } from './shots'
 
@@ -28,7 +28,7 @@ export function* honey(d: Director, c: Company): Beat {
   yield d.once('sip', function* () {
     d.music('honey', 0.15)
     yield d.here('honey')
-    p.hold = 0.4
+    d.daylight(p)
     d.ui?.arrive('Honeyvale', 'No refreshments', p.living.who.colour)
     f.express('sleepy')
     yield 1.5
@@ -109,7 +109,7 @@ export function* honey(d: Director, c: Company): Beat {
     c.manners.up.add('honey')
     yield d.scene(
       p,
-      { dist: 3, pitch: 0.05, pace: 0.9 },
+      { dist: 3, pitch: 0.05 },
       (function* () {
         d.sound?.score.flourish('discover')
         // Everything that had wilted stands up.
@@ -130,7 +130,7 @@ export function* honey(d: Director, c: Company): Beat {
   // ---- roots
   yield d.once('lush', function* () {
     yield 0.8
-    yield d.aside(p, 'd7')
+    yield d.aside('d7')
     const goal = 0.46
     let nagged = false,
       flowers = false
@@ -181,11 +181,11 @@ export function* honey(d: Director, c: Company): Beat {
     // The rest comes up by itself.
     yield d.scene(
       p,
-      { dist: 3.5, pitch: 0.14, yaw: -0.5, pace: 0.9 },
+      { dist: 3.6, pitch: 0.14 },
       (function* () {
         f.express('bliss')
         d.sound?.score.flourish('big')
-        g.rig.frame({ yaw: 0.45, pace: 0.45 })
+        g.rig.frame({ dist: 3.3, pace: 0.3 })
         const shower = drip()
         yield over(2.6, (k, dt) => {
           const y = 1 - 2 * k
@@ -208,7 +208,7 @@ export function* honey(d: Director, c: Company): Beat {
           }
         })
         for (let i = 0; i < 9; i++) c.life.bloom(p)
-        g.rig.frame({ ...portrait, dist: 2.95, pace: 0.9 })
+        g.rig.frame({ dist: 2.95, pitch: 0.05, pace: 0.7 })
         yield 0.7
         yield d.say('d19')
       })(),
@@ -255,7 +255,7 @@ export function* honey(d: Director, c: Company): Beat {
     f.express('smug')
     yield d.say('d11')
     yield 0.3
-    yield d.aside(p, 'd12')
+    yield d.aside('d12')
     yield d.ask({
       who: 'H',
       text: 'a big band',

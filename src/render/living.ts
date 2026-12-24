@@ -26,6 +26,8 @@ export class Living {
   readonly position: T.Vector3
   /** 0..1: midnight at the face is 0, dawn crosses the nose at .25, noon .5, dusk .75. */
   phase = 0.4
+  /** Later than it is, by this much of a day; but only for the light. */
+  lead = 0
   /** Tangent-ish squash: positive is squat. */
   readonly squash = new Spring(0, 130, 0.32)
   readonly hop = new Spring(0, 90, 0.5)
@@ -92,6 +94,10 @@ export class Living {
   company = 0
   /** Something is in front of the sun. */
   dim = 0
+  /** 0..1: somebody has brought a lamp, and is holding it there. */
+  lamp = 0
+  readonly lampAt = new T.Vector3()
+  private lampOn = false
   /** More sky than usual, and whatever colour it is. */
   readonly sky = new T.Color(0, 0, 0)
   /** For somebody who has another sun altogether: which way it is. */
@@ -141,6 +147,10 @@ export class Living {
   /** Work out where the ground is, before anybody asks. */
   turn() {
     const v = this.view
+    if (this.lampOn && !this.lamp) {
+      this.lampOn = false
+      v.uniforms.uLamp.value.w = 0
+    }
     if (Math.abs(this.mag - this.magWas) > 1e-3 * this.mag) {
       this.magWas = this.mag
       v.setScale(this.who.scale * this.mag)
@@ -161,6 +171,7 @@ export class Living {
     this.sunLon = Math.atan2(s.x, s.z)
     v.root.position.copy(this.position)
     v.root.quaternion.copy(this.tilt).multiply(new T.Quaternion().setFromAxisAngle(Y, this.angle))
+    if (this.lead) this.sunDir.applyAxisAngle(tmp.copy(Y).applyQuaternion(this.tilt), TAU * this.lead)
   }
 
   update(time: number, dt: number) {
@@ -177,7 +188,8 @@ export class Living {
     // Nobody has much of a morning, this far out.
     const near = this.sunny ? 1 : smooth(84, 36, this.position.length())
     u.uNight.value = lerp(0.2, 1, near)
-    const by = this.company
+    // By lamplight it is not as blue as all that.
+    const by = Math.max(this.company, this.lamp * 0.2)
     u.uNightTint.value.set(lerp(0.105, 0.98, by), lerp(0.225, 0.72, by), lerp(0.62, 0.57, by))
     u.uSunColor.value
       .setRGB(1, lerp(0.7, 0.95, near), lerp(0.42, 0.86, near))
@@ -186,6 +198,11 @@ export class Living {
     u.uSkyLight.value.copy(this.baseSky)
     if (this.dim) u.uSkyLight.value.lerp(dusk.setRGB(t.x * 0.75, t.y * 0.75, t.z * 0.75), this.dim)
     u.uSkyLight.value.add(this.sky)
+    if (this.lamp) {
+      this.lampOn = true
+      u.uLamp.value.set(this.lampAt.x, this.lampAt.y, this.lampAt.z, 2.6 * this.lamp)
+      u.uLampTint.value.set(1, 0.74, 0.46, 3.2 * this.size)
+    }
     // Dawn travels the way the music reads: left to right.
     u.uDawn.value.set(0, -1, 0, u.uDawn.value.w)
     tmp.set(0, -1, 0).applyQuaternion(v.root.quaternion)

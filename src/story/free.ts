@@ -1,10 +1,10 @@
 /** Nobody needs anything. This is where it stops being a story and is somewhere to be. */
 import * as T from 'three'
-import { FIRST_LIGHT } from '../core/clock'
 import { atOnce } from '../core/slowly'
 import { clamp, ease, lerp, mod, smooth, TAU, wrap } from '../core/util'
 import type { Singer } from '../audio/theory'
 import type { Style } from '../audio/score'
+import { skip } from '../play/day'
 import { burst } from '../play/effects'
 import type { Trinket } from '../play/hand'
 import type { Place } from '../play/place'
@@ -61,7 +61,8 @@ const HOMES: Record<Singer, T.Vector3> = {
 const Y = new T.Vector3(0, 1, 0)
 const v = new T.Vector3(),
   w = new T.Vector3(),
-  u = new T.Vector3()
+  u = new T.Vector3(),
+  e = new T.Vector3()
 const styles: Partial<Record<string, Style>> = {
   bram: 'bram',
   lagoon: 'lagoon',
@@ -80,13 +81,12 @@ export const turned = (at: T.Vector3, eye: T.Vector3, toward?: T.Vector3 | null,
   if (toward) want += clamp(wrap(Math.atan2(toward.x - at.x, toward.z - at.z) - want), -most, most)
   return sun + clamp(wrap(want - sun), -1.25, 1.25)
 }
-/** Turn somebody round, by letting the day do it. */
-export const turn = (p: Place, yaw: number, k = 1) => {
+/** Turn somebody round, by letting the day do it. No further than `most` at a time, in radians. */
+export const turn = (p: Place, yaw: number, k = 1, most = 9) => {
   const L = p.living
   // Whoever has only just been put somewhere has the sun on the other side.
   if (k === 1) L.turn()
-  L.phase += (wrap(L.angle - yaw) / TAU) * k
-  p.hold = mod(L.phase, 1)
+  skip(p, L.phase + clamp(wrap(L.angle - yaw) * k, -most, most) / TAU)
 }
 
 export class Evening {
@@ -101,6 +101,8 @@ export class Evening {
   /** Whoever is being carried is about to live next to this. */
   private next: Body | null = null
   private wide = false
+  /** How far up everybody has their chin, to see who is up there. */
+  private chin = 0
   private filming = false
   private going = false
   /** Somebody has put the button back. */
@@ -775,35 +777,41 @@ export class Evening {
     g.sun.blaze = lerp(1, 0.32, rig.far)
     g.stage.shafts = lerp(0.5, 0.12, rig.far)
 
-    const wide = rig.far > 0.5,
-      eye = g.stage.camera.position
-    if (wide && !this.wide) for (const p of this.people) p.living.face.looking = true
+    const wide = rig.far > 0.02,
+      opens = wide && !this.wide,
+      eye = rig.up > 0 ? g.stage.camera.position : rig.lookout(e)
+    // Everybody looks this way before the map is there. Nobody has to be seen turning round.
+    if (opens)
+      for (const p of this.people) {
+        turn(p, turned(p.position, eye))
+        p.living.face.looking = true
+      }
     if (!wide && this.wide)
       for (const p of this.people) {
         if (p !== g.place || !rig.travelling) p.hold = null
         p.living.face.looking = false
       }
+    // Off to see somebody: whatever time it looked like on the map is the time it is.
+    if (rig.travelling && !this.going && (wide || this.wide)) this.arrive(g.place)
+    this.going = rig.travelling
     this.wide = wide
+    // Chins up: that is where you are. And down again, on the way to somebody.
+    this.chin = wide ? 1 : lerp(this.chin, 0, ease(1.1, dt))
     for (const p of this.people) {
-      // Chins up: that is where you are.
       w.set(p.position.z - eye.z, 0, eye.x - p.position.x).normalize()
-      p.living.nod.setFromAxisAngle(w, 0.62 * rig.far)
-      if (!wide) break
-      if (rig.travelling && p === g.place) continue
+      p.living.nod.setFromAxisAngle(w, 0.62 * this.chin)
+      if (!wide || (rig.travelling && p === g.place)) continue
       const f = p.living.face
       const to = this.friend(p, time)
-      turn(p, turned(p.position, eye, to?.position, to ? 0.7 : 0), ease(4, dt))
+      turn(p, turned(p.position, eye, to?.position, to ? 0.5 : 0), ease(2, dt), 0.6 * dt)
       f.lookAt.lerp(to ? to.position : g.saucer.position, ease(8, dt))
     }
-    her.facing(wide ? (this.night ? eye : u.copy(eye).lerp(g.saucer.position, 0.25)) : g.place.position)
+    her.facing(
+      wide ? (this.night ? eye : u.copy(eye).lerp(g.saucer.position, 0.25)) : g.place.position,
+      opens,
+    )
     her.face.looking = !this.night
     her.face.lookAt.copy(wide ? g.saucer.position : g.place.position)
-
-    // Off to see somebody: whatever time it looked like on the map is the time it is.
-    if (rig.travelling && !this.going) {
-      if (rig.far > 0.5) this.arrive(g.place)
-    }
-    this.going = rig.travelling
 
     // How long since anybody did anything.
     const busy = d.talk.scene > 0 || !!d.talk.now || rig.travelling || !!g.hand.held || !!g.hand.tow
@@ -837,16 +845,12 @@ export class Evening {
     return best
   }
   private arrive(p: Place) {
-    const { d } = this,
-      song_ = d.game.song
-    const day = clamp(mod(p.living.phase, 1), 0.3, 0.5)
-    p.hold = day
-    song_.skipTo(mod(Math.round((day - FIRST_LIGHT) * 16), 16), 1, 0.4)
-    d.runner.run(
+    const { game, runner } = this.d
+    p.hold = clamp(mod(p.living.phase, 1), 0.3, 0.6)
+    runner.run(
       (function* (): Beat {
-        yield () => !song_.leap
-        yield () => !d.game.rig.travelling
-        if (d.game.place === p) p.hold = null
+        yield () => !game.rig.travelling
+        if (game.place === p) p.hold = null
       })(),
     )
   }
@@ -1164,6 +1168,7 @@ export class Evening {
       ),
       fov: 80,
     }
+    rig.formal = true
     rig.locked = false
     rig.free()
     rig.stepBack()

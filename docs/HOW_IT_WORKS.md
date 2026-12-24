@@ -34,7 +34,8 @@ the game at any speed.
 5. `render/stage.ts` draws it: one HDR scene, then ambient occlusion, focus, sun shafts, bloom, lens and grade.
 
 **One clock runs everything.** The song, the sunrise and the story all read the same bar number (`core/clock.ts`). To put something
-on the beat, ask it.
+on the beat, ask it. A day is as long as the tune and keeps in step with it, but it may be any number of half bars ahead: while
+somebody talks it stands still, and afterwards it joins in again where it is (`play/day.ts`). The sun never runs to catch up.
 
 Anything that happens in every frame goes by `dt`, so that a fast screen gets the same game as a slow one: `ease` for getting
 somewhere, `drip` for so many a second (`core/util.ts`).
@@ -113,6 +114,9 @@ function* cold(d: Director): Beat {
 ```
 
 - `d.once('name', …)` plays something once per save, so a chapter can be left in the middle and picked up again.
+- `d.scene(…)` takes the camera and stops the sun where it is; after dark there is a lamp (`story/lamp.ts`). From nearby the camera
+  moves over, and from anywhere else the picture melts into the new one (`Stage.melt`). A scene that needs a time of day of its own
+  says so: `{ light: 0.66 }`, or `'day'` for any, as long as it is light. To let it get later while somebody is looking: `d.later`.
 - `d.film(…)` hands you the camera. `story/shots.ts` has close-ups, two-shots and low angles that know where the light is, and go round whatever is in the way.
 - `d.cue(bar)` waits until the band gets there, and hurries it along if it would take too long.
 - `story/beep.ts` decides what the pilot thinks of it all. It listens to everything and rarely needs telling.
