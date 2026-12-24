@@ -32,6 +32,9 @@ You can do one thing: pick something up and put it down somewhere else. It turns
 On a touch screen, swiping only ever looks round, whatever is under your finger, and whatever is on the beam comes along. A ring
 of stitches shows what you are about to pick up.
 
+Anything you let go of in space goes round and round. To get it back, tap or click on it, or anywhere it is about to come past:
+the beam waits for it.
+
 It saves by itself, in your browser. Settings are on the label, along with subtitles, bigger words and a calm mode with less
 shaking, fewer flashes and no flying about.
 

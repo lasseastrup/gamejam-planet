@@ -219,6 +219,7 @@ export class Beep implements Part {
       if (speed > 0.35) this.see(thing.place.living.ground.localToWorld(v.copy(thing.pos)), 0.9)
     })
     g.on('orbit', () => this.soon.push({ what: 'clap', wait: 0.5 }))
+    g.on('catch', () => this.soon.push({ what: 'cheer', wait: 0.12 }))
     g.on('smash', () => this.soon.push({ what: 'gasp', wait: 0.05 }))
     g.on('eaten', () => this.soon.push({ what: 'gasp', wait: 0.15 }))
     g.on('spat', () => this.soon.push({ what: 'duck', wait: 0 }))
@@ -294,6 +295,10 @@ export class Beep implements Part {
     if (this.feeling > 0 && (this.feeling -= dt) <= 0) p.temper = 'calm'
 
     p.whee = g.rig.travelling && !g.hand.tow && !g.hand.held && (g.rig.trip?.time ?? 0) > 2.1
+
+    // Here it comes.
+    const due = g.hand.net?.what
+    if (due) this.see(due.place.living.ground.localToWorld(v.copy(due.pos)), 0.2)
 
     // Whose turn is it to be looked at?
     this.minding -= dt

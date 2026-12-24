@@ -7,6 +7,7 @@ import { burst } from '../play/effects'
 import type { Place } from '../play/place'
 import type { Thing } from '../play/thing'
 import type { Pose } from '../play/track'
+import type { PlanetId } from '../world/cast'
 import { Cosy, Ice } from '../render/ice'
 import { fromLonLat } from '../world/sculpt'
 import { joins, over_ } from './bram'
@@ -120,6 +121,12 @@ export function* frost(d: Director, c: Company): Beat {
     ]
     let small: Thing | null = null
     let big = false
+    // Nobody lets go of a hat over somebody's head and means for it to go round and round.
+    const falls = (on: boolean) => {
+      for (const t of p.things) if (t.id === 'hat') t.homing = on
+    }
+    const has = (id: PlanetId, what: string) =>
+      !!g.places.get(id)?.things.some((t) => t.id === what && !t.fixed && t.state !== 'orbit')
     yield race(
       d.ask({
         who: 'F',
@@ -134,16 +141,25 @@ export function* frost(d: Director, c: Company): Beat {
           g.place === p && p.things.some((t) => t.id === 'hat')
             ? over_(p.things.find((t) => t.id === 'hat')!)
             : null,
+        needs: (at) => {
+          if (at === 'honey') return has(at, 'big') ? [] : ['royalhive']
+          if (at !== 'bram' || has(at, 'hat') || has(at, 'knitwear')) return []
+          return has(at, 'cottage') ? ['sheep'] : ['sheep', 'rock']
+        },
         solve: () => {
-          const has = p.things.some((t) => t.fixed && t.id === 'hat')
+          const worn = p.things.some((t) => t.fixed && t.id === 'hat')
           const t = p.spawn('hat', p.dry(0.4, 0.85), { awake: true, drop: 0.2 })
-          if (has) t.give('big')
+          if (worn) t.give('big')
         },
       }),
       (function* (): Beat {
         for (;;) {
           let hat: Thing | undefined
-          yield () => !!(hat = p.things.find((t) => t.id === 'hat' && t.state === 'ground' && !t.fixed))
+          yield () => {
+            falls(true)
+            hat = p.things.find((t) => t.id === 'hat' && t.state === 'ground' && !t.fixed)
+            return !!hat
+          }
           const giant = hat!.mods.has('big')
           const from = hat!.pos.clone()
           p.remove(hat!)
@@ -228,6 +244,7 @@ export function* frost(d: Director, c: Company): Beat {
       })(),
     )
     for (const o of off) o()
+    falls(false)
     d.energy(0.32)
   })
 

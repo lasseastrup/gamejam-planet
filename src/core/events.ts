@@ -14,6 +14,8 @@ export interface Happenings {
   bounce: { thing: Thing; speed: number }
   boing: { thing: Thing; on: Thing }
   orbit: { thing: Thing }
+  /** It was going round, and somebody held out the beam, and in it flew. */
+  catch: { thing: Thing }
   make: { thing: Thing; from: [string, string]; fresh: boolean }
   give: { thing: Thing; mod: Mod; fresh: boolean }
   refuse: { thing: Thing; on: Thing }

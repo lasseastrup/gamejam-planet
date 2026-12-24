@@ -78,6 +78,16 @@ export class Fingers {
   get sure() {
     return this.mode === 'stay' ? Math.min(1, this.stayed / this.need) : +(this.mode === 'hold')
   }
+  /** How long it has been here without going anywhere, on nothing in particular. Seconds. */
+  get resting() {
+    return this.mode === 'look' && this.brief && this.all.size === 1 && this.far <= STILL ? this.age : 0
+  }
+  /** Something has come to whoever is waiting for it, and they have hold of it now. */
+  catch() {
+    if (!this.resting) return false
+    this.mode = 'hold'
+    return true
+  }
   /** Pixels a second, just now. */
   get velocity(): [number, number] {
     const [a] = this.trail,

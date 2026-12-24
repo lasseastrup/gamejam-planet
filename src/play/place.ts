@@ -186,8 +186,11 @@ export class Place implements Day {
     t.note = noteAt(lat, t.step - 48)
   }
 
-  /** Whatever is growing where somebody is pointing, and how far-fetched it is that they meant that. */
-  growing(aim: Aim): { scenery: Scenery; doubt: number } | null {
+  /**
+   * Whatever is growing where somebody is pointing, and how far-fetched it is that they meant that. If they have got
+   * something on the beam: whatever of it that goes with.
+   */
+  growing(aim: Aim, held: Thing | null): { scenery: Scenery; doubt: number } | null {
     let set: PropSet | null = null,
       index = 0,
       least = Infinity
@@ -207,6 +210,7 @@ export class Place implements Day {
         // Round the other side.
         if (p[i * 3] * x + p[i * 3 + 1] * y + p[i * 3 + 2] * z > 0) continue
         if (this.taken.has(s.kind + i) || this.hidden(s.kind, i)) continue
+        if (held && !this.suits(held, { set: s, index: i, dir: va })) continue
         const box = this.living.view.propBox(s, i),
           k = s.scales[i]
         va.fromArray(p, i * 3)
@@ -236,12 +240,45 @@ export class Place implements Day {
   private hidden(kind: PropKind, i: number) {
     return this.things.some((t) => t.standingOn.some((q) => q[0] === kind && q[1] === i))
   }
+  /** What that would turn out to be. */
+  private yields(s: Scenery) {
+    const id = becomes[s.set.kind]
+    return id === 'bush' ? this.hiding[(s.index * 7) % this.hiding.length] : id
+  }
+  /**
+   * Would this make anything of what is growing there? There are not many rocks, and nobody puts one on a tree by
+   * accident. But a sheep in a wood is a sheep in a wood, and a cloud is over it.
+   */
+  suits(t: Thing, s: Scenery) {
+    if (t.fixed || t.solo || s.set.kind === 'house' || s.set.kind === 'tower' || !this.standing(s))
+      return false
+    if (t.id === 'big') return true
+    const id = this.yields(s)
+    return t.floats < 0.1 && (t.id === 'rock' || id === 'rock') && !!combine(t.id, id)
+  }
+  /** The nearest of those, if it is right there, and nearer than anybody else it would go with. */
+  growingAt(t: Thing, dir: T.Vector3, other: Thing | null): Scenery | null {
+    let best: Scenery | null = null,
+      least = other && this.wouldMix(t, other) ? other.dir.distanceTo(dir) : Infinity
+    for (const set of this.living.data.props.sets)
+      for (let index = 0; index < set.count; index++) {
+        const gap = va
+          .fromArray(set.positions, index * 3)
+          .normalize()
+          .distanceTo(dir)
+        if (gap >= least || gap > 0.02 + 0.6 * set.scales[index]) continue
+        const s = { set, index, dir: va.clone() }
+        if (!this.suits(t, s)) continue
+        least = gap
+        best = s
+      }
+    return best
+  }
   /** Pull a tree (or a rock, or whatever was in that bush) out of the landscape. */
   uproot(s: Scenery) {
+    const id = this.yields(s)
     this.taken.add(s.set.kind + s.index)
     this.living.view.setPropScale(s.set.kind, s.index, 0)
-    let id = becomes[s.set.kind]
-    if (id === 'bush') id = this.hiding[(s.index * 7) % this.hiding.length]
     const t = this.spawn(id, s.dir, { awake: true })
     t.grow.set(0.6)
     t.grow.to = 1
@@ -347,7 +384,8 @@ export class Place implements Day {
     const r = t.pos.length()
     t.dir.copy(t.pos).normalize()
     t.bounces = 0
-    if (r > 1.33 && !t.solo) return this.intoOrbit(t)
+    t.meant = true
+    if (r > 1.33 && !t.solo && !t.homing) return this.intoOrbit(t)
     t.state = 'air'
     t.vel.set(0, 0, 0)
     if (throwing) t.vel.copy(throwing)
@@ -380,6 +418,7 @@ export class Place implements Day {
   }
 
   intoOrbit(t: Thing) {
+    t.meant = false
     const { u, v, radius, bars } = this.laneFor(t.pos)
     const p = va.copy(t.pos).normalize()
     const laps = bars * 8
@@ -405,6 +444,11 @@ export class Place implements Day {
     const laps = t.ring!.bars * 8
     return (TAU * (position / STEP - t.ring!.slot)) / laps
   }
+  /** How something that goes round will have turned by then, or had turned: so many seconds from now. */
+  swing(t: Thing, seconds: number, out: T.Quaternion) {
+    const { u, v, bars } = t.ring!
+    return out.setFromAxisAngle(vc.crossVectors(u, v).normalize(), (TAU * seconds) / (bars * 8 * STEP))
+  }
 
   /** It has come to rest: does anything happen? */
   private settle(t: Thing, speed: number) {
@@ -426,6 +470,9 @@ export class Place implements Day {
       return
     }
     const other = this.partnerFor(t, t.dir)
+    const wild = t.meant && this.growingAt(t, t.dir, other)
+    t.meant = false
+    if (wild) return void this.mix(t, this.uproot(wild))
     if (other && !t.solo && !other.solo) {
       const made = this.mix(t, other)
       if (made) return
@@ -575,7 +622,7 @@ export class Place implements Day {
             this.settle(t, into)
           }
         }
-        if (t.pos.length() > 1.5 && t.vel.dot(t.dir) > 0 && !t.solo) this.intoOrbit(t)
+        if (t.pos.length() > 1.5 && t.vel.dot(t.dir) > 0 && !t.solo && !t.homing) this.intoOrbit(t)
       } else if (t.state === 'orbit' && t.ring) {
         const a = this.lapAngle(t, song)
         va.copy(t.ring.u)

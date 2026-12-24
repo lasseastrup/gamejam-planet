@@ -42,11 +42,13 @@ A planet is a music box. As it turns, the line of dawn sweeps across it, and eve
 - Pitches come from the chord playing at that moment, so nothing can sound wrong.
 - **Dusk** is the second needle: the same things hum, softer and lower.
 - **Orbit is rhythm.** Let go of something in space and it goes round the planet in whole bars, snapped to eight steps. A ring of
-  sheep is a drum machine.
+  sheep is a drum machine. Getting one back is not a test of anybody's reflexes: near enough is good enough, and the beam waits.
 
 ### Things
 
 Scenery is asleep. Anything the beam has touched is awake: it opens a tiny face, turns to look at you, and joins in.
+
+Nobody can throw away what they need. Whatever has been asked for comes hopping over the horizon if there is none in sight.
 
 Drop one thing on another and, if they belong together, they become something new. A tree and a rock make a cottage. There are 88
 things, each with a joke in the field guide. Six products change any other thing, and they stack, which is how you get an Enormous

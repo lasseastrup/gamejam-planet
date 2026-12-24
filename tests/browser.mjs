@@ -125,9 +125,14 @@ async function until(page, what, seconds = 60) {
     // Let the page do whatever pages do.
     await page.waitForTimeout(4)
   }
-  assert.fail(
-    `never happened: ${what}\nlast heard: ${await page.evaluate(() => window.heard.slice(-6).join())}`,
-  )
+  const [heard, about] = await page.evaluate(() => [
+    window.heard.slice(-6).join(),
+    window.g.place.things
+      .filter((t) => t.awake)
+      .map((t) => `${t.id} (${t.state})`)
+      .join(', '),
+  ])
+  assert.fail(`never happened: ${what}\nlast heard: ${heard}\nin use: ${about}`)
 }
 /** Where something is on the screen. */
 const where = (page, what) =>
@@ -795,7 +800,37 @@ async function phone(save, more = {}) {
       }
     },
   }
-  await page.evaluate(() => {
+  await tools(page)
+  return [page, hand]
+}
+/** The same with a mouse. */
+async function desk(save) {
+  const page = await open({ save, width: 1280, height: 720 })
+  const { mouse } = page
+  const hand = {
+    async down(x, y) {
+      await mouse.move(x, y)
+      await steps(page, 1)
+      await mouse.down()
+    },
+    move: (x, y) => mouse.move(x, y),
+    up: () => mouse.up(),
+    /** Anything on the beam needs a moment to catch up, or it is thrown. */
+    async tap(at, ready = 0) {
+      await mouse.move(...at)
+      await steps(page, ready)
+      await hand.down(...at)
+      await steps(page, 3)
+      await hand.up()
+      await steps(page, 3)
+    },
+  }
+  await tools(page)
+  return [page, hand]
+}
+/** For finding things on the page. */
+const tools = (page) =>
+  page.evaluate(() => {
     const { g } = window
     const last = new Map()
     let look = () => {}
@@ -827,10 +862,27 @@ async function phone(save, more = {}) {
       },
       thing: (id) => g.place.things.find((t) => t.id === id && t.state !== 'gone'),
       up: () => g.hand.held?.id ?? g.hand.tow?.id ?? null,
+      /** One of those, where nobody has to go and look for it: the one most in the middle. */
+      about: (id) =>
+        g.place.things
+          .filter((t) => {
+            if (t.id !== id || t.state !== 'ground' || t.fixed || t.dir.angleTo(g.place.gaze) > 1.12)
+              return false
+            const [x, y] = window.seen(t)
+            return x > 8 && x < innerWidth - 8 && document.elementFromPoint(x, y)?.id === 'view'
+          })
+          .sort((a, b) => a.dir.angleTo(g.place.gaze) - b.dir.angleTo(g.place.gaze))[0],
+      /** All of those, round and round. */
+      away(ids) {
+        for (const t of g.place.things)
+          if (ids.includes(t.id) && t.state === 'ground' && !t.fixed) {
+            t.awake = true
+            t.pos.setLength(1.7)
+            g.place.intoOrbit(t)
+          }
+      },
     })
   })
-  return [page, hand]
-}
 const near = (a, b, most, what) =>
   assert.ok(
     Math.hypot(a[0] - b[0], a[1] - b[1]) < most,
@@ -1082,6 +1134,445 @@ async function fingers() {
   console.log('Tapping, holding, swiping and pointing at six worlds with a finger passed')
 }
 
+/** What goes round can be caught: by people who are late, by people who are early, and not by people who are only looking. */
+async function orbit() {
+  for (const [touch, heights] of [
+    [true, [1.42, 1.7, 2.05]],
+    [false, [1.42, 2.05, 2.5]],
+  ]) {
+    const [page, hand] = await (touch ? phone : desk)(midway('lagoon', 'light'))
+    const js = (f, a) => page.evaluate(f, a)
+    const up = () => js(() => window.up())
+    const by = touch ? 'by finger' : 'by mouse'
+    await page.click('#go')
+    await until(page, "d.asking?.text === 'a light left on' && !g.rig.travelling", 90)
+    await steps(page, 150)
+    await page.locator('.door').waitFor({ state: 'detached' })
+    await js(() => {
+      const { g, page } = window
+      const all = () => g.place.things.filter((t) => t.state === 'orbit')
+      /** One fish, and nobody else up there. */
+      window.launch = (r) => {
+        g.hand.lose()
+        for (const t of [...all(), ...(window.fish ? [window.fish] : [])]) g.place.remove(t)
+        const fish = (window.fish = g.place.spawn('fish', g.place.gaze.clone(), { awake: true }))
+        const { above, eye, gaze } = g.place
+        fish.grow.set(1)
+        // Up and down on a phone, and from side to side on a desk.
+        const [x, y] = innerWidth < innerHeight ? [0.4, 1] : [1, 0.25]
+        fish.pos
+          .crossVectors(above, gaze)
+          .multiplyScalar(x)
+          .addScaledVector(above, y)
+          .addScaledVector(gaze, 0.25)
+        fish.pos.setLength(r)
+        g.place.intoOrbit(fish)
+        g.step(1 / 30)
+        window.lap = Math.ceil(fish.ring.bars * 75) + 10
+      }
+      /** Where that is going to be in so many seconds, or was, if it is out in the open then. */
+      window.then = (s) => {
+        const { fish } = window,
+          { eye } = g.place
+        // Once round is so many bars, and it knows which way.
+        const lap = fish.ring.bars * 2.5,
+          turn = eye.clone().crossVectors(fish.ring.u, fish.ring.v).normalize()
+        const v = fish.pos.clone().applyAxisAngle(turn, (2 * Math.PI * s) / lap)
+        const w = v.clone().sub(eye).normalize()
+        const [x, y] = page(g.place.living.ground.localToWorld(v))
+        // Past the edge of her, and nothing on top.
+        const clear = w.cross(eye).length() > 1.12 && document.elementFromPoint(x, y)?.id === 'view'
+        return clear && x > 14 && x < innerWidth - 14 && y > 14 && y < innerHeight - 14 ? [x, y] : null
+      }
+      /** The next time it will be there, and was a moment ago. */
+      window.next = (least = 0, ago = 0) => {
+        const { bars, radius } = window.fish.ring
+        for (let s = least; s < least + bars * 2.5; s += 1 / 30)
+          if (window.then(s) && window.then(s - ago)) return s
+        throw new Error(`at ${radius} it never comes out into the open`)
+      }
+    })
+    /** Until something is on the beam, or it has been all the way round. */
+    const flown = async () => {
+      for (let n = await js(() => window.lap); n > 0; n -= 5) {
+        if (await up()) break
+        await steps(page, 5)
+      }
+      return up()
+    }
+
+    // Nobody presses at exactly the right moment, or in exactly the right place.
+    for (const r of heights)
+      for (const [late, dx, dy] of [
+        [-0.12, 7, -5],
+        [0.06, -6, 6],
+        [0.25, 5, 7],
+      ]) {
+        await js((r) => window.launch(r), r)
+        // They have seen where it is, and by the time they get there it is not.
+        const [soon, [x, y]] = await js((late) => {
+          const soon = window.next(0.4, late)
+          return [soon, window.then(soon - late)]
+        }, late)
+        await steps(page, Math.round(soon * 30))
+        await hand.tap([x + dx, y + dy])
+        assert.equal(await flown(), 'fish', `${by}, ${late} seconds late, at ${r}`)
+      }
+
+    // Long before it gets there. The beam stays on until it does, and holds on to it.
+    const early = async () => {
+      await js(() => window.launch(1.7))
+      const soon = await js(() => window.next(1.3))
+      return js((s) => window.then(s), soon)
+    }
+    const spot = await js(() => {
+      const { g } = window
+      const dir = (window.spot = g.place.dry(0.75, -0.1))
+      g.place.clear(dir, 0.2)
+      for (const t of [...g.place.things])
+        if (t.state === 'ground' && t.dir.distanceTo(dir) < 0.3) g.place.remove(t)
+      return window.at(dir)
+    })
+    await hand.tap(await early())
+    assert.deepEqual([await up(), await js(() => !!window.g.hand.net)], [null, true], `${by}, early`)
+    assert.equal(await flown(), 'fish', `${by}, early`)
+    await steps(page, 30)
+    assert.equal(await up(), 'fish', `${by}: and it stays there`)
+    if (!touch) {
+      // Anything faster than this is throwing it.
+      await hand.move(...spot)
+      await steps(page, 20)
+    }
+    await hand.tap(spot)
+    await until(page, "window.fish.state === 'ground'", 4)
+    near(await js(() => window.at(window.fish.dir)), spot, 14, `${by}: caught, and put down at`)
+
+    // Staying there works as well, and then it goes along.
+    const from = await early()
+    await hand.down(...from)
+    await steps(page, 15)
+    assert.equal(await flown(), 'fish', `${by}, waiting for it`)
+    for (let i = 1; i <= 8; i++) {
+      await hand.move(from[0] + ((spot[0] - from[0]) * i) / 8, from[1] + ((spot[1] - from[1]) * i) / 8)
+      await steps(page, 1)
+    }
+    await steps(page, 25)
+    assert.equal(await up(), 'fish', `${by}: carried`)
+    await hand.up()
+    await until(page, "window.fish.state === 'ground'", 4)
+
+    // Whoever looks round is looking round, and whoever goes off is not waiting for anything any more.
+    for (const rest of [0, 15]) {
+      const [x, y] = await early()
+      const yaw = await js(() => window.g.rig.yaw.to)
+      await hand.down(x, y)
+      await steps(page, rest)
+      assert.equal(await js(() => !!window.g.hand.net), rest > 0)
+      for (let i = 1; i <= 6; i++) {
+        await hand.move(x + (x > page.viewportSize().width / 2 ? -14 : 14) * i, y)
+        await steps(page, 1)
+      }
+      assert.equal(await flown(), null, `${by}: nobody asked for a fish`)
+      await hand.up()
+      assert.ok(Math.abs((await js(() => window.g.rig.yaw.to)) - yaw) > 0.1, `${by}: looking round`)
+      await js(() => (window.g.rig.still(), window.g.rig.yaw.set(0)))
+      await steps(page, 20)
+    }
+    await page.context().close()
+  }
+  console.log('Catching what goes round, late, early and not at all, passed')
+}
+
+/** Everything anybody needs has been thrown away. They go on with what they can see from where they are. */
+async function stuck() {
+  await Promise.all([company().then(light).then(crowns), post().then(hat).then(rain)])
+  console.log('Throwing everything away, and getting on with it, passed')
+}
+/** Somebody with a phone of their own, or a desk, who does it all by tapping on what they can see. */
+function somebody(way = phone) {
+  let page, hand
+  const js = (f, a) => page.evaluate(f, a)
+  const up = () => js(() => window.up())
+  /** In at the door, and up to where somebody would like something. */
+  const come = async (save, text) => {
+    await page?.context().close()
+    ;[page, hand] = await way(save)
+    await page.click('#go')
+    if (text) await until(page, `d.asking?.text === ${JSON.stringify(text)} && !g.rig.travelling`, 120)
+    await page.locator('.door').waitFor({ state: 'detached' })
+  }
+  const visit = async (id) => {
+    await page.waitForFunction((id) => window.g.places.has(id), id)
+    await js((id) => window.g.visit(window.g.places.get(id)), id)
+    await until(page, `g.place.id === '${id}' && !g.rig.travelling && g.rig.far < 0.02 && !d.talk.scene`)
+  }
+  /** They are all over there before long, and one of them can be picked up. */
+  const comes = (id) => until(page, `window.about('${id}')`, 15)
+  const pick = async (id) => {
+    await comes(id)
+    // Not with somebody else flying past in front of it.
+    const alone = (id) => {
+      const { g, about, seen } = window
+      const [x, y] = seen(about(id))
+      return g.place.things.every((t) => !t.ring || Math.hypot(seen(t)[0] - x, seen(t)[1] - y) > 70)
+    }
+    for (let i = 0; i < 90 && !(await js(alone, id)); i++) await steps(page, 2)
+    await hand.tap(await js((id) => window.seen(window.about(id)), id))
+    assert.equal(await up(), id, `picking up a ${id}`)
+  }
+  const onto = async (id) => hand.tap(await js((id) => window.seen(window.about(id)), id))
+  /** Onto something that has always been there, with nothing else next to it that it could be about. Which one? */
+  const wild = async (sort) => {
+    const spot = await js((sort) => {
+      const { g, seen } = window,
+        all = []
+      for (const set of g.place.living.data.props.sets)
+        for (let index = 0; index < set.count; index++) {
+          const dir = g.place.gaze
+              .clone()
+              .fromArray(set.positions, index * 3)
+              .normalize(),
+            name = set.kind + index
+          const tree = { set, index, dir }
+          if (dir.angleTo(g.place.gaze) > 1.2 || !g.place.standing(tree)) continue
+          // By the middle of it, like anybody.
+          const middle = g.hand.middle({ kind: 'scenery', scenery: tree }, dir.clone())
+          all.push({ kind: set.kind, name, dir, at: window.page(middle) })
+        }
+      const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+      const things = g.place.things.filter((t) => t.state === 'ground' && !t.fixed).map((t) => seen(t))
+      // Nor behind whatever they are carrying: that would mean putting it down where it is.
+      const up = [window.page(g.saucer.position.clone()), seen(g.hand.held)]
+      let best = null,
+        most = 0
+      for (const s of all) {
+        if (s.kind !== sort || s.dir.angleTo(g.place.gaze) > 1.05 || g.place.facePart(s.dir, 1.2)) continue
+        if (things.some((q) => gap(q, s.at) < 45) || up.some((q) => gap(q, s.at) < 70)) continue
+        const room = Math.min(...all.map((o) => (o === s ? 99 : gap(o.at, s.at))))
+        if (room <= most) continue
+        most = room
+        best = s
+      }
+      return best && { name: best.name, at: best.at }
+    }, sort)
+    assert.ok(spot, `there is no ${sort} in sight`)
+    await hand.tap(spot.at, 20)
+    return spot.name
+  }
+  const thing = (id) => until(page, `window.thing('${id}')?.state === 'ground'`, 6)
+
+  return {
+    get page() {
+      return page
+    },
+    get hand() {
+      return hand
+    },
+    ...{ js, up, come, visit, comes, pick, onto, wild, thing },
+    until: (what, seconds) => until(page, what, seconds),
+    steps: (n) => steps(page, n),
+    leave: () => page.context().close(),
+  }
+}
+/** A light, for Lagoon. All of the fish have been up there since the page was closed. */
+async function light() {
+  const me = somebody(),
+    { js, come, comes, pick, onto, wild } = me
+  const wish = 'a light left on'
+  await come(midway('lagoon', 'light'), wish)
+  await js(() => window.away(['fish', 'rock']))
+  await js(() => window.g.keep())
+  assert.ok((await saved(me.page)).things.lagoon.some((t) => t.id === 'fish' && t.ring))
+  await me.page.reload()
+  await ready(me.page)
+  await tools(me.page)
+  await me.page.click('#go')
+  await me.until(`d.asking?.text === '${wish}' && !g.rig.travelling`, 90)
+  await me.page.locator('.door').waitFor({ state: 'detached' })
+  assert.ok(await js(() => window.g.place.things.some((t) => t.id === 'fish' && t.state === 'orbit')))
+  await comes('rock')
+  await pick('fish')
+  await onto('rock')
+  await me.until(`d.asking?.text !== '${wish}'`, 8)
+
+  // Any rock will do, whoever put it there.
+  await come(midway('lagoon', 'light'), wish)
+  await pick('fish')
+  await wild('rock')
+  await me.until(`d.asking?.text !== '${wish}'`, 8)
+
+  // The saucer is in front of the rock that it is for. They mean what sticks out behind it, and not the saucer.
+  await come(midway('lagoon', 'light'), wish)
+  await js(() => {
+    const { g } = window,
+      { gaze, above } = g.place
+    // A good way up, so that anything behind the saucer is somewhere else altogether.
+    const dir = gaze.clone().multiplyScalar(Math.cos(0.42)).addScaledVector(above, Math.sin(0.42)).normalize()
+    window.it = g.place.spawn('fish', dir, { awake: true })
+    window.it.grow.set(1)
+  })
+  await me.steps(10)
+  await me.hand.tap(await js(() => window.seen(window.it)))
+  await me.steps(20)
+  assert.ok(await js(() => window.g.hand.held === window.it))
+  const gap = await js(() => {
+    const { g, it } = window,
+      [, y] = window.page(g.saucer.position.clone()),
+      up = g.place.above.clone().addScaledVector(it.dir, -g.place.above.dot(it.dir)).normalize()
+    // From the fish towards the horizon, until it is behind the saucer.
+    let far = 0
+    const dir = it.dir.clone()
+    while (window.at(dir)[1] > y && far < 1)
+      dir
+        .copy(it.dir)
+        .multiplyScalar(Math.cos((far += 0.01)))
+        .addScaledVector(up, Math.sin(far))
+    window.rock = g.place.spawn('rock', dir, { awake: true })
+    window.rock.grow.set(1)
+    return dir.distanceTo(it.dir)
+  })
+  // Not just next to it, or it would be a light wherever they put the fish.
+  assert.ok(gap > 0.16 && gap < 0.6, `the rock is ${gap} away`)
+  await me.steps(10)
+  await me.hand.tap(await js(() => window.seen(window.rock)))
+  await me.until(`d.asking?.text !== '${wish}'`, 8)
+  await me.leave()
+}
+/** Company, for Bram: a rock on a tree, any tree. He has never said what sort. */
+async function company() {
+  const me = somebody(),
+    { js, come, pick, wild, thing } = me
+  const wish = 'a tree and a rock, on top of each other'
+  for (const [sort, made] of [
+    ['conifer', 'cottage'],
+    ['palm', 'island'],
+  ]) {
+    await come(midway('bram', 'neighbours'), wish)
+    await js(() => window.away(['rock']))
+    // A sheep in a wood is a sheep in a wood.
+    await js(() => {
+      const { g } = window
+      g.place.spawn('sheep', g.place.dry(0.62, 0.1), { awake: true }).grow.set(1)
+    })
+    await me.steps(10)
+    await pick('sheep')
+    await wild('broadleaf')
+    await me.until("g.place.things.some((t) => t.id === 'sheep' && t.awake && t.state === 'ground')", 6)
+    assert.equal(await js(() => window.thing('woolly')?.id), undefined)
+    await pick('rock')
+    await wild(sort)
+    await thing(made)
+    await me.until(`d.asking?.text !== '${wish}'`, 8)
+  }
+
+  // Two sheep looked at each other, or one of them went for a walk, before he had seen it. He sings all the same.
+  for (const id of ['sheep', 'woolly']) {
+    const at = [-0.6, 0.3, 0.7]
+    const ring = [1.7, 1, 0, 0, 0.2, 0.98, 0.98, 0.1, 0]
+    const things = { bram: [id === 'sheep' ? { id, at, ring } : { id, at }] }
+    await come({ ...midway('bram', 'dawn'), things })
+    await me.until('g.save.flags.dawn', 90)
+  }
+  await me.leave()
+}
+/** By mouse. People point at the top of a tree, and not at the bottom. */
+async function crowns() {
+  const me = somebody(desk),
+    { js, come, wild } = me
+  await come(midway('bram', 'neighbours'), 'a tree and a rock, on top of each other')
+  // He would like to say something about it, but not yet.
+  await js(() => (window.d.asking.done = () => false))
+  for (const sort of ['broadleaf', 'conifer', 'palm', 'broadleaf', 'conifer', 'broadleaf']) {
+    await js(() => {
+      const { g } = window
+      const rock = g.place.spawn('rock', g.place.dry(0.7, 0.9), { awake: true })
+      rock.grow.set(1)
+      g.hand.take(rock, false)
+    })
+    await me.steps(10)
+    const tree = await wild(sort)
+    await me.until(`g.place.taken.has('${tree}')`, 6)
+  }
+  await me.leave()
+}
+/** A hat, for Frost, from Bram. */
+async function hat() {
+  const me = somebody(),
+    { js, come, visit, pick, onto, wild, thing } = me
+  await come(midway('frost', 'bighat'), 'hat')
+  await visit('bram')
+  await js(() => window.away(['sheep', 'rock']))
+  await pick('rock')
+  await wild('conifer')
+  await thing('cottage')
+  await js(() => window.away(['sheep']))
+  await pick('sheep')
+  await onto('cottage')
+  await me.until("window.thing('hat')", 20)
+  // It is let go of a long way above his head, and that is where it goes.
+  await visit('frost')
+  await js(() => {
+    const { g } = window
+    const hat = g.place.spawn('hat', g.place.gaze.clone(), { awake: true })
+    hat.pos.copy(g.place.above).setLength(1.9)
+    hat.dir.copy(g.place.above)
+    g.hand.take(hat, false)
+  })
+  await me.steps(4)
+  await js(() => {
+    const { g } = window
+    const hat = g.hand.held
+    hat.pos.copy(g.place.above).setLength(1.9)
+    g.hand.drop()
+  })
+  await me.until("g.place.things.some((t) => t.id === 'hat' && t.fixed)", 20)
+  await me.leave()
+}
+/** Something bigger, for Honey, and rain. */
+async function rain() {
+  const me = somebody(),
+    { js, come, visit, comes, pick, wild } = me
+  // She would like a drink, and all of his clouds have gone.
+  await come(midway('honey', 'sip'), 'water. Now')
+  await visit('bram')
+  await js(() => window.away(['cloud', 'thunder']))
+  await pick('cloud')
+  // The bees come, and make some more.
+  const bigger = 'something bigger. Anything'
+  await come(midway('honey', 'jelly'), bigger)
+  await js(() => window.away(['royalhive', 'big']))
+  await comes('royalhive')
+  await me.until("window.about('big')", 30)
+  await pick('big')
+  await wild('cactus')
+  await me.until(`d.asking?.text !== '${bigger}'`, 8)
+  // And so has every cloud of her own.
+  await come(midway('honey', 'lush'), 'to be lush again. All over')
+  await js(() => window.away(['cloud', 'thunder']))
+  await pick('cloud')
+  await me.leave()
+}
+/** Nobody is in for the post. It comes round again, and then it waits. It is not for whoever lives out there, either. */
+async function post() {
+  const me = somebody(),
+    { js, come } = me
+  await come(midway('rose', 'gifts'), 'to know what all this is')
+  await js(() => {
+    window.lost = []
+    window.g.on('orbit', ({ thing }) => window.lost.push(thing.id))
+  })
+  await me.until("g.hand.enabled && g.place.things.some((t) => t.state === 'hung' && t.homing)", 30)
+  await js(() => (window.gift = window.g.place.things.find((t) => t.state === 'hung' && t.homing)))
+  await me.steps(30 * 34)
+  await me.hand.tap(await js(() => window.seen(window.gift)))
+  assert.equal(await js(() => window.gift.state), 'held', 'the present is still there')
+  await me.steps(20)
+  await me.hand.tap([392, 150])
+  await me.until("window.gift.state === 'ground' && d.asking.have() === 1", 20)
+  assert.deepEqual(await js(() => window.lost), [])
+  await me.leave()
+}
+
 /** Somebody who looks about all the time, and turns up at all hours. Nobody swings them round to have a better look at a face. */
 async function steady() {
   const total = []
@@ -1239,7 +1730,22 @@ async function story() {
   console.log(`The whole story passed: ${Math.round(total / 60)} minutes, ${said.size} lines`)
 }
 
-const parts = { opening, door, panels, album, sound, hole, dark, thrown, again, fingers, steady, story }
+const parts = {
+  opening,
+  door,
+  panels,
+  album,
+  sound,
+  hole,
+  dark,
+  thrown,
+  again,
+  fingers,
+  orbit,
+  stuck,
+  steady,
+  story,
+}
 const wanted = process.argv.slice(2)
 let failed = 0
 /** Two at a time: the long one, and everything else. */
@@ -1267,6 +1773,8 @@ await Promise.all([
     'thrown',
     'again',
     'fingers',
+    'orbit',
+    'stuck',
     'steady',
   ]),
 ])

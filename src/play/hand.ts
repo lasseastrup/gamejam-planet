@@ -1,5 +1,6 @@
 /** The only verb: grab. Works out what somebody is pointing at, carries it, and puts it down again. */
 import * as T from 'three'
+import { BAR } from '../core/clock'
 import { clamp, ease, lerp, smooth, Spring } from '../core/util'
 import type { FacePart } from '../core/events'
 import { reticle, lane } from '../render/fx'
@@ -39,7 +40,28 @@ const GRIP = 0.2,
   /** There is always a tree in the way. */
   ROOTS = 0.4,
   /** For something that is on the beam already to come over. */
-  COME = 0.28
+  COME = 0.28,
+  /** And how long somebody has to stay on nothing at all before they are waiting for something. */
+  LINGER = 0.32
+
+/**
+ * Nobody hits what is flying past at the very moment they meant to. So it counts where it was, from this long ago, and
+ * where it is about to be: people are usually so much late, give or take so much. Seconds.
+ */
+interface Timing {
+  from: number
+  to: number
+  late: number
+  sd: number
+}
+/** With other things about that it could have been: a tree, or somebody's nose. */
+const NEARBY: Timing = { from: -0.24, to: 0.1, late: 0.06, sd: 0.11 },
+  /** With nothing else there at all. */
+  KIND: Timing = { from: -0.5, to: 0.3, late: 0.08, sd: 0.2 },
+  /** For whatever stays where it is. */
+  NOW: Timing = { from: 0, to: 0, late: 0, sd: 1 },
+  /** And that far to one side, in the pointer's own reach. */
+  SIDE = 2.2
 
 /** Where a finger landed. */
 interface Landing {
@@ -86,8 +108,9 @@ export class Hand {
   readonly dir = new T.Vector3(0, 0, 1)
   /** The same, in the world. */
   readonly spot = new T.Vector3()
-  /** What the held thing would join. */
+  /** What the held thing would join, or what is growing there that it would join. */
   partner: Thing | null = null
+  private wild: Scenery | null = null
   /** Nothing can be picked up, or only certain things. */
   allow: ((t: Target) => boolean) | null = null
   /** Which kinds of heavy lifting the beam can do. */
@@ -112,6 +135,12 @@ export class Hand {
   brushed = false
   /** On the page, just under whatever this is about. */
   readonly beside = { x: 0, y: 0 }
+  /** Held out for something that goes round, and will be by in a moment. */
+  net: { what: Thing; wait: number; left: number; from: T.Vector3; at: T.Vector2 } | null = null
+  /** Whoever is pressing has been told whether there is anything to wait for. */
+  private asked = false
+  /** Where the pointer was when something flew into the beam. */
+  private readonly caughtAt = new T.Vector2(9, 9)
   /** By finger: on the beam, with nobody touching anything. */
   get hanging() {
     return this.byTouch && !!(this.held || this.tow) && !this.sent && this.game.input.fingers.mode !== 'hold'
@@ -127,7 +156,9 @@ export class Hand {
   private from = new T.Vector3()
   private along = new T.Vector3()
   private aim = new Aim()
+  /** How far they were from whatever was meant, last time anybody looked, and how far-fetched that was. */
   private off = 0
+  private doubt = Infinity
   private landing: Landing | null = null
   /** Where it has been told to go, planet space. The beam takes it there and lets go, whatever anybody does next. */
   private sent: T.Vector3 | null = null
@@ -189,13 +220,14 @@ export class Hand {
   }
 
   private press() {
+    this.net = null
     if (!this.enabled || this.game.rig.travelling) return
     this.arrive()
     this.wasDown = true
     this.fresh = false
     if (this.held || this.tow) return
     this.refresh()
-    if (!this.embrace(this.miss)) this.grasp(this.hover)
+    if (!this.embrace(this.miss)) this.reachFor(this.hover, mouse)
   }
   private release(tap: boolean) {
     if (tap) this.onTap?.()
@@ -225,7 +257,9 @@ export class Hand {
       return
     }
     if (!this.held) return
-    if (tap && this.fresh) {
+    // It flew in, and it has not been taken anywhere since.
+    const flown = this.caughtAt.distanceTo(g.input.pointer) * this.tall < 16
+    if ((tap || flown) && this.fresh) {
       this.fresh = false
       return
     }
@@ -236,7 +270,7 @@ export class Hand {
     }
     if (this.vel.length() > 1.5) return this.drop(true)
     this.refresh()
-    this.send(this.point)
+    this.send(this.under(this.aimed()))
   }
 
   // ---------------------------------------------------------------- with a finger
@@ -246,6 +280,8 @@ export class Hand {
     const g = this.game,
       { input, rig } = g
     this.arrive()
+    this.net = null
+    this.asked = false
     const caught = rig.still()
     input.over = 0
     input.aside.set(0, 0)
@@ -322,11 +358,12 @@ export class Hand {
     if (g.input.fingers.speed > THROWN) return this.drop(true)
     // It has not quite caught up yet.
     this.refresh()
-    this.send(this.point)
+    this.send(this.under(this.aimed()))
   }
   /** It came, and it went. */
   private tapped() {
     const g = this.game,
+      { input } = g,
       on = this.landing
     const c = this.chosen
     this.chosen = null
@@ -349,7 +386,10 @@ export class Hand {
       }
       return g.visit(t.place)
     }
-    this.grasp(t)
+    input.at(input.fingers.x, input.fingers.y, input.pointer)
+    this.at.copy(input.pointer)
+    this.sight()
+    this.reachFor(t, finger)
     const got = this.held as Thing | null
     if (!got) return
     this.stay()
@@ -394,10 +434,30 @@ export class Hand {
       if (on.target.kind === 'world' && rig.far > 0.5) g.visit(on.target.place)
       return
     }
-    const onto = on.target.kind === 'thing' && on.off < 0.4 && !this.held!.leash ? on.target.thing : null
-    if (!on.beam && onto?.state === 'ground')
-      this.send(va.copy(onto.dir).multiplyScalar(rig.place.floor(onto.dir)))
-    else this.send(on.point)
+    // Not just somewhere there, but right on top of that.
+    const { target, off } = on,
+      onto = target.kind === 'thing' && off < 0.4 && target.thing.state === 'ground' && !this.held!.leash
+    this.send(this.under(on.beam ? null : onto ? target.thing.dir : this.goesWith(target), on.point))
+  }
+  /** The ground there, or else wherever somebody is pointing. */
+  private under(dir: T.Vector3 | null, or = this.point) {
+    return dir ? va.copy(dir).multiplyScalar(this.game.rig.place.floor(dir)) : or
+  }
+  /** Where that is, if it goes with what is on the beam. */
+  private goesWith(h: Target) {
+    const t = this.held!
+    if (t.leash) return null
+    if (h.kind === 'thing')
+      return h.thing.state === 'ground' && t.place.wouldMix(t, h.thing) ? h.thing.dir : null
+    return h.kind === 'scenery' ? h.scenery.dir : null
+  }
+  private rocky(h: Target) {
+    return h.kind === 'scenery' && h.scenery.set.kind === 'rock'
+  }
+  /** People point at the top of a tree, and not at the bottom. */
+  private aimed() {
+    if (!this.held || this.sent || this.miss > 1.1) return null
+    return this.goesWith(this.byTouch ? this.look(this.game.rig.place, finger) : this.hover)
   }
   /** What is there, without going there. */
   private peek(x: number, y: number): Landing {
@@ -422,9 +482,12 @@ export class Hand {
       const [foot, head, wide] = this.shape(t)
       const p = stage.project(g.saucer.position, vc),
         r = g.saucer.radius / (g.saucer.position.distanceTo(stage.camera.position) * this.pixel)
+      // There may be somebody right behind all that, and it was for them. Or a tree, but there always is.
+      const behind = this.goesWith(target) && (target.kind === 'thing' || this.rocky(target)),
+        other = behind ? this.doubt : Infinity
       on.beam =
-        this.aim.doubt(foot, head, wide) < Infinity ||
-        Math.hypot(p.x * this.wide - x, (1 - p.y) * this.tall - y) < r + 14
+        this.aim.doubt(foot, head, wide) < other ||
+        (!behind && Math.hypot(p.x * this.wide - x, (1 - p.y) * this.tall - y) < r + 14)
     } else if (this.tow) on.beam = 'place' in target ? target.place === this.tow : 'what' in target && target.what === this.tow // prettier-ignore
     this.at.copy(was)
     this.sight()
@@ -482,10 +545,105 @@ export class Hand {
     else this.game.emit('roll', { what, held: false })
   }
 
+  // ---------------------------------------------------------------- what goes round
+
+  /** It is there, or it is not. If it is not, it may have been a moment ago, or it may be on its way. */
+  private reachFor(h: Target, by: Pointer) {
+    if (h.kind === 'space' || h.kind === 'ground' || h.kind === 'face') {
+      const t = this.missed(by, h.kind === 'face' ? NEARBY : KIND)
+      if (t) return this.grasp({ kind: 'thing', thing: t })
+      if (h.kind !== 'face') this.lurk(by)
+    }
+    this.grasp(h)
+  }
+  /** Everything that goes round here, and could be caught. */
+  private rounders() {
+    const { rig, power } = this.game
+    if (rig.far > 0.3 || rig.travelling) return []
+    return rig.place.things.filter(
+      (t) =>
+        t.state === 'orbit' &&
+        t.ring &&
+        !t.fixed &&
+        t.heavy <= power &&
+        (!this.allow || this.allow({ kind: 'thing', thing: t })),
+    )
+  }
+  /** Something was here, or is just about to be: close enough. */
+  private missed(by: Pointer, when: Timing) {
+    this.aim.look(this.from, this.along, this.game.rig.place.above, this.pixel, by)
+    let best: Thing | null = null,
+      least = Infinity
+    for (const t of this.rounders()) {
+      const { doubt } = this.sweep(t, by.reach * SIDE, when)
+      if (doubt < least) {
+        least = doubt
+        best = t
+      }
+    }
+    return best
+  }
+  /** Nobody there yet. If something is going to come past in a moment, the beam stays on until it does. */
+  private lurk(by: Pointer) {
+    this.net = null
+    this.aim.look(this.from, this.along, this.game.rig.place.above, this.pixel, by)
+    let what: Thing | null = null,
+      wait = Infinity
+    for (const t of this.rounders()) {
+      const lap = Math.min(wait, t.ring!.bars * BAR)
+      for (let s = 0; s < lap; s += 1 / 60) {
+        if (this.likely(t, by.reach * SIDE, s) === Infinity) continue
+        what = t
+        wait = s
+        break
+      }
+    }
+    if (!what) return
+    const { place } = this.game.rig
+    this.net = { what, wait, left: wait, from: place.eye.clone(), at: this.game.input.pointer.clone() }
+  }
+  /** Is it here yet? */
+  private tend(dt: number) {
+    const { input, rig } = this.game,
+      by = this.byTouch ? finger : mouse
+    if (!input.resting) this.asked = false
+    if (this.held || this.tow || !this.enabled || this.post || this.grip || rig.far > 0.3 || rig.travelling)
+      return void (this.net = null)
+    if (!this.net && !this.asked && input.resting > LINGER && !(this.byTouch && this.landing?.top)) {
+      // Whoever stays on nothing at all is waiting for something.
+      this.asked = true
+      this.lurk(by)
+    }
+    const n = this.net
+    if (!n) return
+    n.left -= dt
+    // It was going to be here. Somebody has looked round, or gone off somewhere else, or taken it.
+    if (
+      input.going ||
+      n.left < -0.6 ||
+      n.what.place !== rig.place ||
+      rig.place.eye.distanceTo(n.from) > 0.12 * n.from.length() ||
+      (n.at.distanceTo(input.pointer) * this.tall) / 2 > 60
+    )
+      return void (this.net = null)
+    this.aim.look(this.from, this.along, rig.place.above, this.pixel, by)
+    const since: Timing = { from: -dt, to: 0, late: 0, sd: 9 }
+    for (const t of this.rounders()) {
+      if (this.sweep(t, by.reach * SIDE, since).doubt === Infinity) continue
+      this.take(t, false)
+      this.caughtAt.copy(input.pointer)
+      if (input.catch()) this.wasDown = true
+      else this.stay()
+      this.game.emit('catch', { thing: t })
+      return
+    }
+  }
+
   take(t: Thing, scenery: boolean) {
     const g = this.game
     this.held = t
-    this.sent = null
+    this.net = this.sent = null
+    this.caughtAt.set(9, 9)
     this.fresh = true
     this.high = this.lean = 0
     // It was on its way up already.
@@ -572,6 +730,44 @@ export class Hand {
     ]
   }
 
+  /** Is that round the other side? Planet space. */
+  private behind(place: Place, at: T.Vector3) {
+    vb.copy(at).sub(place.eye)
+    const far = vb.length(),
+      k = -place.eye.dot(vb) / far
+    return k > 0 && k < far && Math.sqrt(Math.max(0, place.eye.lengthSq() - k * k)) < 0.985
+  }
+  /** How far-fetched it is that they meant that, the way it is now, or was, or is going to be in so many seconds. */
+  private likely(t: Thing, reach: number, when = 0) {
+    const [foot, head, wide] = this.shape(t)
+    if (t.ring) {
+      t.place.swing(t, when, qa)
+      foot.applyQuaternion(qa)
+      head.applyQuaternion(qa)
+      va.addVectors(foot, head).multiplyScalar(0.5)
+    } else va.copy(t.pos).addScaledVector(t.dir, t.size * 0.5)
+    return this.behind(t.place, va) ? Infinity : this.aim.doubt(foot, head, wide, reach)
+  }
+  /** The most likely moment for something that goes round to have been what they meant, and what it looked like then. */
+  private sweep(t: Thing, reach: number, { from, to, late, sd }: Timing, unlikely = 0) {
+    const best = { doubt: Infinity, off: 0, extra: 0, outline: this.aim.outline }
+    const n = Math.max(1, Math.ceil((to - from) * 60))
+    for (let i = 0; i <= n; i++) {
+      const when = from + ((to - from) * i) / n,
+        extra = unlikely + ((when + late) / sd) ** 2 / 2,
+        doubt = this.likely(t, reach, when) + extra
+      if (doubt >= best.doubt) continue
+      const { x, y, size, outline } = this.aim
+      Object.assign(best, {
+        doubt,
+        extra,
+        outline,
+        off: clamp((Math.hypot(x, y) - size) / this.aim.by.reach),
+      })
+    }
+    return best
+  }
+
   /** Follow the pointer's line to wherever it ends. */
   private sight() {
     const g = this.game,
@@ -641,39 +837,38 @@ export class Hand {
     // If there is only one thing it could be, nobody has to be very precise.
     const reach = by.reach * (this.allow ? 1.8 : 1)
     this.aim.look(this.from, this.along, place.above, pixel, by)
-    const near: { it: Target; doubt: number; outline: Outline; off: number }[] = []
+    const near: { it: Target; doubt: number; extra: number; outline: Outline; off: number }[] = []
+    // One of them going by just then is no accident. With eight of them, there is always one going by.
+    const busy = Math.log(Math.max(1, place.things.filter((t) => t.ring).length)),
+      { held } = this
     for (const t of place.things) {
-      if (t === this.held || t.fixed || t.state === 'gone') continue
+      if (t === held || t.fixed || t.state === 'gone') continue
       // Anything can be caught on its way down, but a second tap does not take back the first.
       if (t.state === 'air' && t === this.parted && g.time - this.partedAt < 0.6) continue
       if (t.heavy > g.power) continue
-      // On the far side?
-      va.copy(t.pos).addScaledVector(t.state === 'orbit' ? t.up : t.dir, t.size * 0.5)
-      vb.copy(va).sub(place.eye)
-      const along = vb.length()
-      vb.divideScalar(along)
-      const k = -place.eye.dot(vb)
-      if (k > 0 && k < along && Math.sqrt(Math.max(0, place.eye.lengthSq() - k * k)) < 0.985) continue
-      const [foot, head, wide] = this.shape(t)
-      const doubt = this.aim.doubt(foot, head, wide, reach)
-      if (doubt === Infinity) continue
+      const seen = t.ring ? this.sweep(t, reach * 1.5, NEARBY, busy) : this.sweep(t, reach, NOW)
+      if (seen.doubt === Infinity) continue
       const it: Target = { kind: 'thing', thing: t }
       if (this.allow && !this.allow(it)) continue
-      const { x, y, size, outline } = this.aim
-      near.push({ it, doubt, outline, off: clamp((Math.hypot(x, y) - size) / by.reach) })
+      // Whoever happens to be standing there is not who it was for.
+      const extra = held && !place.wouldMix(held, t) ? 2 : 0
+      near.push({ it, ...seen, doubt: seen.doubt + extra, extra: seen.extra + extra })
     }
     if (near.length > 1) {
       const crowd = near.map((n) => n.outline)
-      for (const n of near) n.doubt = this.aim.among(n.outline, crowd)
+      for (const n of near) n.doubt = this.aim.among(n.outline, crowd) + n.extra
       near.sort((a, b) => a.doubt - b.doubt)
     }
     const [best] = near,
-      least = best?.doubt ?? Infinity
+      least = (this.doubt = best?.doubt ?? Infinity)
     if (best) this.off = best.off
     if (this.miss < 1.1) {
-      // Trees are everywhere. Anything else is more likely.
-      const s = place.growing(this.aim)
-      if (s && s.doubt + 2 < least) return { kind: 'scenery', scenery: s.scenery }
+      // Trees are everywhere. Anything else is more likely, unless it has to be a tree.
+      const s = place.growing(this.aim, held)
+      if (s && s.doubt + (held ? 0 : 2) < least) {
+        this.doubt = s.doubt
+        return { kind: 'scenery', scenery: s.scenery }
+      }
     }
     if (best) return best.it
     if (this.miss > 1.04) return { kind: 'space' }
@@ -695,6 +890,7 @@ export class Hand {
     this.at.lerp(input.pointer, ease(34, dt))
     this.sight()
     this.notice()
+    this.tend(dt)
     if (this.sent && this.held) {
       // It knows the way.
       this.point.copy(this.sent)
@@ -729,9 +925,9 @@ export class Hand {
       if (touch) c.thing.rise = 0.02 + 0.09 * sure * sure
     }
     this.stir(
-      c?.kind === 'scenery' ? c.scenery : null,
-      touch ? 0.1 + 0.32 * sure * sure : 0.12,
-      sure,
+      c?.kind === 'scenery' ? c.scenery : this.wild,
+      this.wild ? 0.3 : touch ? 0.1 + 0.32 * sure * sure : 0.12,
+      this.wild ? 0.6 : sure,
       dt,
       time,
     )
@@ -803,7 +999,18 @@ export class Hand {
         .normalize()
     }
     const facing = va.copy(toCam).addScaledVector(upright, -toCam.dot(upright)).normalize()
-    s.pullTo = t || this.tow ? 1 : !this.enabled ? 0 : touch ? sure && 0.3 + 0.7 * sure : input.down ? 0.5 : 0
+    s.pullTo =
+      t || this.tow
+        ? 1
+        : !this.enabled
+          ? 0
+          : this.net
+            ? 0.8
+            : touch
+              ? sure && 0.3 + 0.7 * sure
+              : input.down
+                ? 0.5
+                : 0
     let to: T.Vector3 | null = null
     let width = s.radius * 0.6
     if (t) {
@@ -905,6 +1112,9 @@ export class Hand {
     const goal = this.hang(t, low)
     const before = vc.copy(t.pos)
     t.pos.lerp(goal, ease(t.leash ? 7 : 20, dt))
+    // From the other side it comes round, and not through the middle.
+    const deep = t.place.floor(va.copy(t.pos).normalize()) + 0.03
+    if (near && t.pos.length() < deep) t.pos.setLength(deep)
     this.vel.lerp(before.sub(t.pos).multiplyScalar(-1 / Math.max(dt, 1e-3)), ease(14, dt))
     t.dir.copy(t.pos).normalize()
     // Hangs from the beam and swings.
@@ -977,6 +1187,16 @@ export class Hand {
       c = this.chosen
     r.on = !!c && this.byTouch && this.enabled && !this.held && !this.tow
     r.sure = g.input.fingers.sure
+    const n = this.net
+    if (n) {
+      // The last stitch goes in as it arrives.
+      r.on = true
+      r.sure = clamp(1 - n.left / Math.max(n.wait, 0.3), 0.2, 1)
+      r.x = ((this.at.x + 1) / 2) * this.wide
+      r.y = ((1 - this.at.y) / 2) * this.tall
+      r.r = (n.what.size * n.what.place.living.size) / 2 / (this.spot.distanceTo(g.stage.camera.position) * this.pixel) // prettier-ignore
+      return
+    }
     const up = this.held ?? this.tow
     if (this.hanging && up) {
       const at = this.held
@@ -1021,56 +1241,62 @@ export class Hand {
     if (this.mark.parent !== place.living.ground) place.living.ground.add(this.mark)
     const u = this.mark.material.uniforms
     const low = this.miss < 1.12 && g.rig.far < 0.2 && !g.rig.travelling && this.enabled && !g.saucer.away
-    this.partner = null
+    this.partner = this.wild = null
+    /** Where that is, and how big. */
+    let wish: { dir: T.Vector3; size: number; high: number; gift: boolean } | null = null
     let on = 0
     if (t && low && !t.leash) {
-      const other = place.partnerFor(t, this.dir)
-      if (other) {
-        other.highlight = 0.4
-        if (place.wouldMix(t, other)) {
-          this.partner = other
-          other.leanZ.to = Math.sin(time * 26) * 0.1
-          this.wishedAt -= dt
-          if (this.wishedAt <= 0) {
-            this.wishedAt = 0.55
-            vb.copy(other.dir).multiplyScalar(other.pos.length() + other.size * 1.1)
-            const kind = giver(t.id) || giver(other.id) ? 'star' : 'ask'
-            place.sparks.emit({
-              at: vb,
-              vel: vc.copy(other.dir).multiplyScalar(0.14),
-              life: 0.9,
-              size: 0.034,
-              kind,
-              colour: '#ffe27a',
-            })
-          }
-        }
+      const at = (this.hanging ? null : this.aimed()) ?? this.dir,
+        other = place.partnerFor(t, at)
+      this.wild = place.growingAt(t, at, other)
+      if (other && !this.wild) other.highlight = 0.4
+      if (this.wild) {
+        const { dir, set, index } = this.wild,
+          size = set.scales[index]
+        wish = { dir, size, high: place.floor(dir) + size * 1.9, gift: !!giver(t.id) }
+      } else if (other && place.wouldMix(t, other)) {
+        this.partner = other
+        other.leanZ.to = Math.sin(time * 26) * 0.1
+        const { dir, size, pos } = other
+        wish = { dir, size, high: pos.length() + size * 1.1, gift: !!(giver(t.id) || giver(other.id)) }
+      }
+      if (wish && (this.wishedAt -= dt) <= 0) {
+        this.wishedAt = 0.55
+        place.sparks.emit({
+          at: vb.copy(wish.dir).multiplyScalar(wish.high),
+          vel: vc.copy(wish.dir).multiplyScalar(0.14),
+          life: 0.9,
+          size: 0.034,
+          kind: wish.gift ? 'star' : 'ask',
+          colour: '#ffe27a',
+        })
       }
       on = this.hanging ? 0.5 : 1
     } else if (!t && low && !this.allow && !this.byTouch && this.hover.kind === 'ground' && this.miss < 1)
       on = 0.32
     for (const o of place.things) if (o !== this.partner && o.state === 'ground' && o.leanZ.to) o.leanZ.to = 0
     u.uOn.value = lerp(u.uOn.value, on, ease(14, dt))
-    u.uWish.value = lerp(u.uWish.value, this.partner ? 1 : 0, ease(14, dt))
-    ;(u.uTint.value as T.Color).set(this.partner ? '#ffd84a' : '#fff6d8')
+    u.uWish.value = lerp(u.uWish.value, wish ? 1 : 0, ease(14, dt))
+    ;(u.uTint.value as T.Color).set(wish ? '#ffd84a' : '#fff6d8')
     u.uTime.value = time
     this.mark.visible = u.uOn.value > 0.01
     if (this.mark.visible) {
-      const n = this.partner ? this.partner.dir : this.dir
-      const s = t ? 0.05 + (this.partner ? this.partner.size * 0.62 : t.size * 0.4) : 0.034
+      const n = wish?.dir ?? this.dir
+      const s = t ? 0.05 + (wish ? wish.size * 0.62 : t.size * 0.4) : 0.034
       this.mark.position.copy(n).multiplyScalar(place.floor(n) + 0.012)
       this.mark.quaternion.setFromUnitVectors(Z, n)
       this.mark.scale.setScalar(lerp(this.mark.scale.x, s, ease(18, dt)))
     }
 
-    // Out past the edge: a lane, lit up.
-    const out = !!t && !t.solo && !t.leash && g.rig.far < 0.2 && !g.rig.travelling && t.pos.length() > 1.3
+    // Out past the edge: a lane, lit up. And the one that something is about to come along.
+    const out =
+      !!t && !t.solo && !t.homing && !t.leash && g.rig.far < 0.2 && !g.rig.travelling && t.pos.length() > 1.3
     const p = this.path,
       pu = p.material.uniforms
-    pu.uOn.value = lerp(pu.uOn.value, out ? 1 : 0, ease(12, dt))
+    pu.uOn.value = lerp(pu.uOn.value, out ? 1 : this.net ? 0.6 : 0, ease(12, dt))
     p.visible = pu.uOn.value > 0.01
-    if (out) {
-      const ring = place.laneFor(t.pos)
+    const ring = out ? place.laneFor(t.pos) : this.net?.what.ring
+    if (ring) {
       if (p.parent !== place.living.ground) place.living.ground.add(p)
       vb.crossVectors(ring.u, ring.v).normalize()
       p.quaternion.setFromRotationMatrix(m4.makeBasis(ring.u, ring.v, vb))

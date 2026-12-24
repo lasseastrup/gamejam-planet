@@ -3,10 +3,12 @@ import * as T from 'three'
 import { BAR, BEAT } from '../core/clock'
 import { clamp, drip } from '../core/util'
 import { burst, party } from '../play/effects'
+import { rains } from '../play/rain'
 import type { Thing } from '../play/thing'
+import type { PlanetId } from '../world/cast'
 import { fromLonLat } from '../world/sculpt'
 import { meanwhile } from './beep'
-import { joins, over_, put, spotOn } from './bram'
+import { joins, lying, over_, put, spotOn } from './bram'
 import type { Company } from './company'
 import { DAY, type Director } from './director'
 import { over, race, type Beat } from './runner'
@@ -75,6 +77,7 @@ export function* honey(d: Director, c: Company): Beat {
         ['Hold the cloud over her mouth, and leave it there.', 'Tap her mouth, and leave the cloud there.'],
       ],
       spot: () => (g.place === p ? spotOn(p, 0, mouth.y, 0.02) : null),
+      needs: (at) => (at === 'bram' ? ['cloud'] : []),
       solve: () => {
         if (!p.things.some((t) => t.id === 'cloud')) put(p, 'cloud', mouth)
       },
@@ -152,6 +155,11 @@ export function* honey(d: Director, c: Company): Beat {
         spot: () => {
           const dry = rain.driest()
           return dry && p.living.ground.localToWorld(new T.Vector3().copy(dry).multiplyScalar(1.05))
+        },
+        // They can take a cloud round the back themselves, and leave it there. But not if it has gone for good.
+        needs: (at) => {
+          if (at === 'bram') return ['cloud']
+          return at === 'honey' && !p.things.some((t) => rains(t) && t.state !== 'orbit') ? ['cloud'] : []
         },
         solve: () => {
           for (let i = 0; i < 6; i++) rain.pour(v.randomDirection(), 0.5, 1)
@@ -234,7 +242,8 @@ export function* honey(d: Director, c: Company): Beat {
       })(),
     )
     const big = (t: Thing) => t.mods.has('big') && t.state === 'ground'
-    const jelly = () => p.things.find((t) => t.id === 'big')
+    const jelly = () => p.things.find((t) => t.id === 'big' && t.state !== 'orbit')
+    const needs = (at: PlanetId) => (at === 'honey' && !jelly() ? ['royalhive'] : [])
     const feed = () => {
       const t = p.spawn(
         ['flower', 'cactus', 'rock', 'mushroom'][p.count(big) % 4],
@@ -248,7 +257,8 @@ export function* honey(d: Director, c: Company): Beat {
       text: 'something bigger. Anything',
       done: () => p.count(big) >= 1,
       hints: ['The royal hive by her chin makes jelly.', 'Drop the jelly on something small.'],
-      spot: () => over_(jelly() ?? hive),
+      spot: () => lying(p, 'big') ?? lying(p, 'royalhive'),
+      needs,
       solve: feed,
     })
     yield 0.5
@@ -263,7 +273,8 @@ export function* honey(d: Director, c: Company): Beat {
       have: () => Math.min(4, p.count(big)),
       done: () => p.count(big) >= 4,
       hints: ['Four of anything, so long as it is big.', 'Keep feeding things jelly.'],
-      spot: () => (jelly() ? over_(jelly()!) : over_(hive)),
+      spot: () => lying(p, 'big') ?? lying(p, 'royalhive'),
+      needs,
       solve: feed,
     })
     yield 0.5

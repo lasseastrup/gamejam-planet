@@ -30,6 +30,8 @@ export class Hoop {
       this.brushes = 0
       this.since = 9
     })
+    // It flew right through the middle.
+    game.on('catch', () => this.hoop.classList.add('tight'))
     game.on('release', () => {
       if (this.hung) this.count('put')
       this.hung = false

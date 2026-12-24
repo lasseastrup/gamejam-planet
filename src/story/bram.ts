@@ -134,7 +134,8 @@ export function* bram(d: Director): Beat {
       }
       return false
     }
-    sheep.solo = sheep.mute = false
+    // It stays a sheep, and stays down here, until it has sung.
+    sheep.mute = false
     p.tune(sheep)
     p.hungry = true
     f.star.set(0.7)
@@ -146,7 +147,10 @@ export function* bram(d: Director): Beat {
 
   // ---- he sings
   yield d.once('dawn', function* () {
-    const sheep = p.things.find((t) => t.id === 'sheep' && t.awake) ?? put(p, 'sheep', p.dry(-0.75, 0.25))
+    const sheep =
+      p.things.find((t) => t.id === 'sheep' && t.awake && t.state !== 'orbit') ??
+      put(p, 'sheep', p.dry(-0.75, 0.25))
+    sheep.solo = true
     yield 0.6
     yield () => sheep.state === 'ground'
     const s = sheep.dir
@@ -187,6 +191,7 @@ export function* bram(d: Director): Beat {
       })(),
       { light: mod(dawn - 0.05, 1) },
     )
+    sheep.solo = false
   })
 
   // ---- a few things about
@@ -238,6 +243,8 @@ export function* bram(d: Director): Beat {
           t.state === 'ground' &&
           [
             'cottage',
+            // Some trees are palms. He is not fussy.
+            'island',
             'village',
             'tower',
             'tearoom',
@@ -257,6 +264,7 @@ export function* bram(d: Director): Beat {
         ['Pick up a rock, and let go of it on a tree.', 'Tap a rock, and then tap a tree.'],
       ],
       spot: () => lying(p, 'rock') ?? nearestWild(p, ['rock'], 0.3, 0.3),
+      needs: (at) => (at === 'bram' ? ['rock'] : []),
       solve: () => {
         const dir = p.dry(0.8, 0.1)
         put(p, 'tree', dir)

@@ -30,6 +30,8 @@ export interface Ask {
   hints?: readonly Advice[]
   /** Where to look, in the world. */
   spot?: () => T.Vector3 | null
+  /** What it takes, there. Some of it comes over if there is none to be seen, whatever has become of the rest. */
+  needs?: (at: PlanetId) => readonly string[]
   /** What a helpful robot would do. Used to play the whole game in a test. */
   solve?: () => void
   /** Leave the label up afterwards, because the next beat replaces it. */

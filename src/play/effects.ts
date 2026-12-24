@@ -182,6 +182,23 @@ export function effects(g: Game) {
     })
     thing.place.sparks.emit({ at: thing.pos, kind: 'ring', colour: '#aef6ff', size: 0.13, life: 0.6 })
   })
+  g.on('catch', ({ thing }) => {
+    burst(thing.place, thing.pos, {
+      kind: ['star', 'sparkle'],
+      n: 12,
+      colour: party,
+      size: 0.026,
+      speed: 0.7,
+      up: 0,
+      weight: 0,
+      drag: 2,
+      life: 0.7,
+    })
+    thing.place.sparks.emit({ at: thing.pos, kind: 'ring', colour: '#fff1b8', size: 0.17, life: 0.45 })
+    // It was going at quite a speed.
+    g.saucer.jolt.kick(7)
+    thing.squash.kick(-6)
+  })
   g.on('refuse', ({ thing }) => {
     v.copy(thing.pos).addScaledVector(thing.dir, thing.size * 1.1)
     thing.place.sparks.emit({

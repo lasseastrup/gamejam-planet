@@ -14,6 +14,13 @@ const v = new T.Vector3(),
   q = new T.Quaternion(),
   Y = new T.Vector3(0, 1, 0)
 
+/** As far round as this from whoever is looking, something can still be seen for what it is. A bit further, if it is big. */
+const PLAIN = 0.85,
+  /** And from here on it cannot be seen at all. */
+  HIDDEN = 1.75
+/** These do not mind getting their feet wet. */
+const swims = new Set(['fish', 'cloud'])
+
 /** Who turns out what, how often, and how many may lie about. */
 const makers: Record<string, { mod: Mod; every: number }> = {
   knitwear: { mod: 'hat', every: 9 },
@@ -33,6 +40,12 @@ export class Life implements Part {
   readonly chewing: { place: Place; thing: Thing; t: number }[] = []
   /** Until somebody next looks whether anything has run out. */
   private roll = 4
+  /** What it takes to do what somebody has just asked for, if it takes anything in particular. */
+  needs: (place: Place) => readonly string[] = () => []
+  /** Until somebody next looks whether there is any of that about. */
+  private check = 1
+  /** On their way over, and where to. */
+  private readonly coming = new Map<Thing, T.Vector3>()
   /** Somebody else is dealing with whatever goes into this mouth. */
   swallow: ((place: Place, thing: Thing) => boolean) | null = null
   /** Somebody is having a conversation. */
@@ -185,14 +198,14 @@ export class Life implements Part {
       for (const t of p.things) {
         const m = makers[t.id]
         // Once she has shown everybody how, every royal hive does it.
-        const at = t.awake || (t.id === 'royalhive' && g.save.flags.jelly)
+        const at = t.awake || (t.id === 'royalhive' && (g.save.flags.jelly || this.needs(p).includes(t.id)))
         if (!m || t.state !== 'ground' || !at) continue
         const left = (this.timers.get(t) ?? 3.5) - dt
         this.timers.set(t, left)
         if (left > 0) continue
         this.timers.set(t, m.every)
         const mine = p.things.filter((o) => o.id === m.mod && o.dir.distanceTo(t.dir) < 0.34).length
-        if (mine >= 2 || p.count((o) => o.id === m.mod) >= 5) continue
+        if (mine >= 2 || p.count((o) => o.id === m.mod && o.state !== 'orbit') >= 5) continue
         const o = p.spawn(m.mod, t.dir, { awake: true })
         o.grow.x = 0.1
         o.pos.copy(t.pos).addScaledVector(t.dir, t.size * 0.8)
@@ -211,7 +224,8 @@ export class Life implements Part {
       this.natives.set(here, left)
       if (left < 0) {
         this.natives.set(here, n.every)
-        if (here.count((t) => t.id === n.id && t.state !== 'held') < n.most) this.crop(here, n.id)
+        if (here.count((t) => t.id === n.id && t.state !== 'held' && t.state !== 'orbit') < n.most)
+          this.crop(here, n.id)
       }
     }
 
@@ -223,6 +237,17 @@ export class Life implements Part {
           this.another(here, id, where)
           break
         }
+    }
+
+    // And nobody has to go and look for what they have been asked for.
+    const { rig } = g,
+      wanted = rig.locked || rig.travelling || rig.far > 0.1 || this.hush() ? [] : this.needs(here)
+    // Not while anybody is still looking somewhere else. It would be a pity to miss it.
+    if (!wanted.length || Math.hypot(rig.yaw.v, rig.pitch.v) > 0.25) this.check = 1.1
+    else if ((this.check -= dt) < 0) {
+      this.check = 0.7
+      const id = wanted.find((id) => !this.handy(here, id))
+      if (id) this.fetch(here, id)
     }
 
     for (const [p, most] of this.cloudy) {
@@ -254,6 +279,119 @@ export class Life implements Part {
     t.lift.kick(3)
     burst(p, t.pos, { kind: 'puff', n: 7, colour: '#fff6e2', size: 0.03, speed: 0.25, up: 0.3 })
     this.game.emit('sprout', { thing: t })
+  }
+  /** Somebody can see one of those from here, or has got hold of it, or will in a moment. */
+  private handy(p: Place, id: string) {
+    for (const t of this.coming.keys()) if (t.state !== 'hung') this.coming.delete(t)
+    const near = (t: Thing) =>
+      t.dir.angleTo(p.gaze) < PLAIN + (t.size > 0.1 ? 0.25 : 0) && this.shown(p, t.dir, 0.02)
+    return (
+      this.game.hand.held?.id === id ||
+      [...this.coming.keys()].some((t) => t.id === id && t.place === p) ||
+      p.things.some(
+        (t) => t.id === id && !t.fixed && !t.solo && (t.state === 'air' || (t.state === 'ground' && near(t))),
+      )
+    )
+  }
+  /** Is that in the picture, and not right at the edge of it? */
+  private shown(p: Place, dir: T.Vector3, margin: number) {
+    const { x, y, z } = this.game.stage.project(
+      p.living.ground.localToWorld(w.copy(dir).multiplyScalar(p.floor(dir) + 0.03)),
+      w,
+    )
+    return z > 0 && Math.max(Math.abs(x - 0.5), Math.abs(y - 0.5)) < 0.5 - margin
+  }
+  /** One of those comes over. Nobody has called it, but it has heard that somebody might. */
+  private fetch(p: Place, id: string) {
+    // Whoever has been put somewhere stays there.
+    const [idle] = p.things
+      .filter((t) => t.id === id && t.state === 'ground' && !t.awake && !t.fixed && !t.solo && !t.mods.size)
+      .sort((a, b) => b.dir.dot(p.gaze) - a.dir.dot(p.gaze))
+    // It would rather have some room, but it can squeeze in.
+    let to: T.Vector3 | null = null
+    for (const room of [0.22, 0.13, 0.07, 0]) if ((to = this.clearing(p, id, room, idle?.dir))) break
+    if (!to) return
+    // From where it was, or if nobody can see that from here, from just over the horizon.
+    const from =
+      idle && idle.dir.angleTo(p.gaze) < HIDDEN
+        ? idle.dir.clone()
+        : p.gaze.clone().applyAxisAngle(w.crossVectors(p.gaze, to).normalize(), HIDDEN)
+    const t = idle ?? (id === 'cloud' ? this.cloud(p, ...lonLat(from.x, from.y, from.z)) : p.spawn(id, from))
+    p.fillIn(t)
+    t.grow.set(1)
+    this.hop(t, from, to)
+  }
+  /** Somewhere in the middle of the picture with nobody on it, and as near to somebody as possible. */
+  private clearing(p: Place, id: string, room: number, near?: T.Vector3) {
+    const right = new T.Vector3().crossVectors(p.above, p.gaze).normalize(),
+      up = new T.Vector3().crossVectors(p.gaze, right)
+    let best: T.Vector3 | null = null,
+      least = Infinity
+    for (let i = 0; i < 150; i++) {
+      const r = 0.3 + 0.7 * Math.sqrt(i / 150),
+        a = i * 2.4
+      const at = p.gaze
+        .clone()
+        .multiplyScalar(Math.cos(r))
+        .addScaledVector(right, Math.sin(r) * Math.cos(a))
+        .addScaledVector(up, Math.sin(r) * Math.sin(a))
+      let bad = Math.abs(r - 0.6) + (near ? 0.5 * at.distanceTo(near) : 0.2 * Math.abs(Math.sin(a)))
+      if (bad >= least || p.facePart(at, 1.2) || p.nearest(at, room) || !this.shown(p, at, 0.1)) continue
+      if (!swims.has(id) && p.wet(at)) continue
+      if ([...this.coming.values()].some((o) => o.distanceTo(at) < room)) continue
+      bad += 0.09 * this.screened(p, at)
+      if (bad >= least) continue
+      least = bad
+      best = at
+    }
+    return best
+  }
+  /** How many trees somebody would have to look past to see that. */
+  private screened(p: Place, at: T.Vector3) {
+    const far = at.dot(p.gaze)
+    let n = 0
+    for (const { positions, count } of p.living.data.props.sets)
+      for (let i = 0; i < count; i++) {
+        v.fromArray(positions, i * 3).normalize()
+        if (v.distanceTo(at) < 0.15 && v.dot(p.gaze) > far) n++
+      }
+    return n
+  }
+  /** Whatever it is, it gets there in little jumps. Clouds have never seen the point of those. */
+  private hop(t: Thing, from: T.Vector3, to: T.Vector3) {
+    const p = t.place,
+      { awake, behave } = t,
+      round = from.angleTo(to),
+      jumps = Math.max(2, Math.round(round / 0.19)),
+      high = t.floats > 0.1 ? 0 : t.animal ? 0.075 : 0.05,
+      axis = new T.Vector3().crossVectors(from, to).normalize()
+    let time = 0,
+      jump = 0
+    this.coming.set(t, to)
+    t.state = 'hung'
+    t.awake = true
+    t.behave = (dt) => {
+      // Somebody could not wait.
+      if (t.state !== 'hung') return void (t.behave = behave)
+      time = Math.min(jumps, time + dt / 0.3)
+      const k = time % 1
+      t.dir
+        .copy(from)
+        .applyAxisAngle(axis, (round * (Math.floor(time) + (high ? smooth(0.12, 1, k) : k))) / jumps)
+      t.pos.copy(t.dir).setLength(p.floor(t.dir) + t.floats + high * Math.sin(Math.PI * smooth(0.12, 1, k)))
+      t.up.copy(t.dir)
+      if (Math.floor(time) === jump) return
+      jump = Math.floor(time)
+      if (high) t.squash.kick(5)
+      if (time < jumps) return void (high && this.game.emit('bounce', { thing: t, speed: 0.22 }))
+      // And then it has a nap. It was quite a long way.
+      t.behave = behave
+      t.awake = awake
+      t.stand(to)
+      p.tune(t)
+      this.game.emit('land', { thing: t, speed: 0.45, water: p.wet(to) })
+      p.sparks.emit({ at: t.pos, kind: 'ring', colour: '#fff1a8', size: 0.13, life: 0.9, power: 1 })
+    }
   }
   /** Something the ground here gives away. */
   crop(p: Place, id: string) {

@@ -68,6 +68,10 @@ export class Thing {
   fixed = false
   /** May not be combined, but can be carried. */
   solo = false
+  /** Comes down again, however far out it is let go of. */
+  homing = false
+  /** Somebody has let go of it, and it has not come to rest yet. */
+  meant = false
   /** Has nothing to contribute to the music. */
   mute = false
   /** Height in planet radii, for things that are not in the catalogue. */

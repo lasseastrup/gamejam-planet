@@ -63,6 +63,7 @@ export class Company {
     this.folk = new Folk(game)
     this.life = new Life(game)
     this.life.hush = () => d.talk.scene > 0
+    this.life.needs = (p) => d.asking?.needs?.(p.id) ?? []
     this.manners = new Manners(d)
     this.beep = new Beep(d)
     // What the beam has learned to lift, it has learned.

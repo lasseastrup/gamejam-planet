@@ -4,7 +4,7 @@ import { BAR } from '../core/clock'
 import { lerp, mod, smooth } from '../core/util'
 import { burst } from '../play/effects'
 import { fromLonLat } from '../world/sculpt'
-import { joins, nearestWild, over_, put, spotOn } from './bram'
+import { joins, lying, over_, put, spotOn } from './bram'
 import type { Company } from './company'
 import type { Place } from '../play/place'
 import { LEASH, type Tide } from '../play/tide'
@@ -231,14 +231,12 @@ export function* lagoon(d: Director, c: Company): Beat {
       text: 'a light left on',
       done: () => !!lit(),
       hints: [
-        'That fish was very bright.',
-        'What if the fish had something to stand on?',
+        'Fish are very bright round here. Any of them.',
+        'What if a fish had something to stand on?',
         'Drop a lamp fish on a rock.',
       ],
-      spot: () => {
-        const fish = p.things.find((t) => t.id === 'fish' && t.state === 'ground')
-        return fish ? over_(fish) : nearestWild(p, ['rock'], 0.6, 0.3)
-      },
+      spot: () => lying(p, 'fish') ?? lying(p, 'rock'),
+      needs: (at) => (at === 'lagoon' ? ['fish', 'rock'] : []),
       solve: () => {
         const dir = p.dry(0.62, 0.36)
         put(p, 'rock', dir)

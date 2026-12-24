@@ -53,6 +53,13 @@ was a tap. What it means for the beam is in the middle part of `play/hand.ts`:
 
 Which one of a crowd somebody means is worked out in `play/aim.ts`, in pixels, from the middle of whatever can be seen of each of
 them. Anything they could combine with comes before anybody who only happens to be standing there (`Place.partnerFor`).
+Whatever is on the beam lands right on top of what somebody is pointing at, if the two go together, by mouse as well: people point
+at the top of a tree, and not at the bottom (`aimed`). A tap on the saucer, or on what hangs from it, puts that down right there,
+unless something it goes with is sticking out behind it (`peek`).
+
+What goes round is somewhere else by the time anybody has pointed at it. So it counts where it was a moment ago and where it is
+about to be, less and less the longer ago that is (`Timing` in `play/hand.ts`). Pointing at nothing, somewhere that it is going to
+come past, leaves the beam on until it does, and so does staying there (`lurk` and `tend`).
 
 Nothing written on the screen takes touches, except for buttons. The card about something new is the one exception, and only for a
 tap, once it has been there long enough to be seen: `Hand.onTop` asks it. Whatever hangs on the beam stays there meanwhile.
@@ -147,6 +154,14 @@ things, add the pair to the recipes below the table. Then give it a shape in `sr
 What lies about on a world before anybody arrives is in the same file (`loose`), and so is what hides under the trees (`hiding`).
 When something has been used up, more of it turns up, so nobody can run out of what the story asks for.
 
+When somebody in the story asks for something that takes something in particular, their `ask` says what, in `needs`. If there is
+none of it in plain sight, one comes over, whatever has become of all the others (`fetch` in `play/life.ts`). `homing` is for
+anything that should come down again even if it is let go of in space.
+
+What grows on a planet is scenery until somebody picks it up. A rock works on it all the same, and so does jelly, and anything that
+goes with rocks works on the ones that have always been there (`Place.suits`). Nothing else does, or nobody could put down a sheep
+in a wood.
+
 ## Adding a picture to the album
 
 One row in `src/story/moments.ts`: what is written under it, which line to take it after, the first thing that has not happened yet,
@@ -166,14 +181,16 @@ again.
 
 ## Tests
 
-|                                   |                                                                                                                                      |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `npm test`                        | The song, the catalogue, the script, saving, phones and the frame rate, without a browser. Version one's tests too                   |
-| `node tests/browser.mjs [part …]` | A real browser against `dist/`: `opening`, `door`, `panels`, `album`, `sound`, `hole`, `dark`, `thrown`, `again`, `fingers`, `story` |
-| `node tests/classic/browser.mjs`  | Version one, by mouse and by touch                                                                                                   |
+|                                   |                                                                                                                                                                  |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm test`                        | The song, the catalogue, the script, saving, phones and the frame rate, without a browser. Version one's tests too                                               |
+| `node tests/browser.mjs [part …]` | A real browser against `dist/`: `opening`, `door`, `panels`, `album`, `sound`, `hole`, `dark`, `thrown`, `again`, `fingers`, `orbit`, `stuck`, `steady`, `story` |
+| `node tests/classic/browser.mjs`  | Version one, by mouse and by touch                                                                                                                               |
 
 `story` plays the whole game from the first line to the credits, with a robot answering every request. `again` closes the page in the
-middle and looks whether everything is still possible. `fingers` is a phone, and touches it the way people do.
+middle and looks whether everything is still possible. `fingers` is a phone, and touches it the way people do. `orbit` catches what
+goes round, late, early and not at all. `stuck` throws away everything the story needs, and goes on with whatever is in sight.
+`steady` looks about all the time, and minds being swung round.
 
 ## Saves
 

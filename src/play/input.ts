@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { held } from '../core/device'
 import { clamp } from '../core/util'
-import { Fingers, type Told } from './fingers'
+import { Fingers, STILL, type Told } from './fingers'
 
 export type Action = 'skip' | 'guide' | 'options' | 'photo' | 'map' | 'hint' | 'fill'
 const keys: Record<string, Action> = {
@@ -92,6 +92,8 @@ export class Input {
   private startX = 0
   private startY = 0
   private startAt = 0
+  /** How long the button has been down, by the game's own clock. */
+  private pressed = 0
   private far = 0
   private last = new T.Vector2()
   private pads = new Set<number>()
@@ -128,7 +130,7 @@ export class Input {
       this.startX = e.clientX
       this.startY = e.clientY
       this.startAt = performance.now()
-      this.far = 0
+      this.pressed = this.far = 0
       if (e.button === 0 && !e.altKey && (this.all || this.wants())) this.begin()
       else this.mode = 'turn'
       if (e.button !== 0) this.far = 99
@@ -212,6 +214,24 @@ export class Input {
       this.mode = 'none'
     })
   }
+  /** How long somebody has been pressing on one spot, and nothing has come of it. Seconds. */
+  get resting() {
+    if (this.touch) return this.fingers.resting
+    return this.mode === 'none' || this.far >= 8 ? 0 : this.pressed
+  }
+  /** Somebody is pressing, and on their way somewhere. */
+  get going() {
+    const f = this.fingers
+    if (this.touch) return f.count > 1 || (f.count > 0 && f.far > STILL)
+    return this.mode !== 'none' && this.far >= 8
+  }
+  /** Something has come to whoever is waiting for it: they have hold of it now. False if they have gone. */
+  catch() {
+    if (this.touch ? !this.fingers.catch() : this.mode === 'none') return false
+    if (!this.touch) this.mode = 'act'
+    this.down = true
+    return true
+  }
   private isTap() {
     return this.far < 8 && performance.now() - this.startAt < 320
   }
@@ -252,6 +272,7 @@ export class Input {
   /** Once a frame, before anything reads it. */
   poll(dt: number) {
     this.fingers.tick(dt)
+    this.pressed += Math.min(dt, 0.1)
     this.follow()
     const h = this.enabled ? this.held : nothing
     const on = (...c: string[]) => (c.some((k) => h.has(k)) ? 1 : 0)
@@ -305,7 +326,7 @@ export class Input {
       this.pad = true
       this.touch = this.pinned = false
       this.startAt = performance.now()
-      this.far = 0
+      this.pressed = this.far = 0
       this.begin()
     }
     if (let_(0) && this.mode === 'act') this.finish(performance.now() - this.startAt < 320)

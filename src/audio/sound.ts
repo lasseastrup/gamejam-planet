@@ -498,6 +498,11 @@ export class Sound implements Part {
       e.whoosh({ from: 400, to: 1800, time: 0.5, gain: 0.2, room: 0.5, pan: this.where(thing) })
       this.beat(thing, e.now + 0.02, 0.7)
     })
+    g.on('catch', ({ thing }) => {
+      const pan = this.where(thing)
+      e.play('tom', { gain: 0.3, rate: 1.25, bus: 'effects', pan })
+      e.play('clap', { gain: 0.22, bus: 'effects', pan, at: e.now + 0.03 })
+    })
     g.on('poke', ({ part }) => {
       if (part === 'nose') {
         e.tone({ from: 190, to: 270, time: 0.3, type: 'sawtooth', gain: 0.17, wobble: [28, 18], dark: 900 })

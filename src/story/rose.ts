@@ -1,7 +1,7 @@
 /** Rose: asleep. Definitely asleep. */
 import * as T from 'three'
 import { BAR, BEAT } from '../core/clock'
-import { clamp, drip, ease, lerp, mod, out, smooth } from '../core/util'
+import { clamp, drip, ease, lerp, mod, out, smooth, TAU } from '../core/util'
 import { burst, party } from '../play/effects'
 import type { Mod } from '../play/catalog'
 import { skip } from '../play/day'
@@ -544,6 +544,8 @@ function* post(d: Director, c: Company): Beat {
       f.express(i ? 'curious' : 'cross')
       const parcel = p.spawn(a.id, v.set(0, 0, 1), { awake: true, mods: a.mods, own: a.size })
       parcel.mute = true
+      // It is for her, and not for whoever lives out there.
+      parcel.homing = true
       parcel.state = 'hung'
       parcel.grow.set(1)
       here = parcel
@@ -580,7 +582,6 @@ function* post(d: Director, c: Company): Beat {
           f.express('surprise')
           g.rig.locked = false
         }
-        if (parcel.state === 'orbit') g.rig.locked = false
         if (surprised && !surprised.done) return false
         // Put down on top of something else, it may well be something else by now.
         if (parcel.state === 'gone') return true
@@ -588,7 +589,7 @@ function* post(d: Director, c: Company): Beat {
       }
       watching.stop()
       f.looking = false
-      parcel.mute = false
+      parcel.mute = parcel.homing = false
       if (p.things.includes(parcel)) {
         p.tune(parcel)
         c.life.fell.set(parcel, 0)
@@ -636,7 +637,14 @@ function* post(d: Director, c: Company): Beat {
   )
 }
 
-/** In from the dark, across the front, and away round the back if nobody stops it. */
+/** How long it takes to get across: the first time, and the second. */
+const PASSES = [6.5, 8.5],
+  /** And round the back, where nobody is waiting for it. */
+  BACK = 2.8
+/**
+ * In from the dark, across the front, and round the back if nobody stops it. It is in less of a hurry the second time,
+ * and the third time it stops and waits. Somebody has to sign for it.
+ */
 function fly(d: Director, t: Thing, straight: boolean) {
   const g = d.game,
     p = t.place
@@ -644,7 +652,12 @@ function fly(d: Director, t: Thing, straight: boolean) {
   const near = new T.Vector3(1.15, 0.5, 1.15)
   const end = new T.Vector3(-1.5, 0.35, 0.7)
   const spot = straight ? p.dry(0.62, 0.3) : null
-  let time = 0
+  // The long way, behind her back.
+  const from = Math.atan2(end.x, end.z),
+    round = Math.atan2(near.x, near.z) - TAU - from
+  let time = 0,
+    pass = 0,
+    since = 0
   const e = d.sound?.engine
   e?.tone({
     from: straight ? 700 : 1500,
@@ -676,15 +689,25 @@ function fly(d: Director, t: Thing, straight: boolean) {
       const k = clamp(time / 2.1)
       if (k < 1) t.pos.lerpVectors(start, near, out(k))
       else {
-        const s = clamp((time - 2.1) / 6.5)
-        t.pos.lerpVectors(near, end, s)
+        since += dt
+        const long = PASSES[pass]
+        if (long === undefined) t.pos.lerpVectors(near, end, 0.28 * out(clamp(since / 3)))
+        else if (since < long) t.pos.lerpVectors(near, end, since / long)
+        else {
+          // Never mind. It will be round again in a moment.
+          const back = smooth(0, BACK, since - long),
+            a = from + round * back
+          t.pos.set(Math.sin(a), 0, Math.cos(a)).multiplyScalar(lerp(end.length(), near.length(), back))
+          t.pos.y = lerp(end.y, near.y, back)
+          if (since > long + BACK) {
+            since = 0
+            pass++
+            e?.tone({ from: 1100, to: 620, time: 1.4, type: 'sine', gain: 0.08, attack: 0.4, wobble: [6, 14], room: 0.5 }) // prettier-ignore
+          }
+        }
         const r = t.pos.length()
         t.pos.multiplyScalar(Math.max(r, 1.5) / r)
-        if (s >= 1) {
-          // Never mind. It will be round again in a moment.
-          t.behave = null
-          p.intoOrbit(t)
-        }
+        if (long === undefined) t.pos.y += 0.03 * Math.sin(since * 2.2)
       }
       t.leanZ.x = Math.sin(time * 2.2) * 0.5 * (1 - k * 0.6)
     }
